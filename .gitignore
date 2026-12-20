@@ -1,0 +1,25 @@
+# Secrets & local configs
+.env
+.env.*
+!.env.example
+
+# Raw / unredacted personal signals, logs & large outputs (never commit personal data)
+raw_signals/
+private_captures/
+runs/
+outputs/
+logs/
+models/
+
+# Virtualenv & build artifacts
+.venv/
+venv/
+bin/
+dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local agent task cards & OS
+.agent/
+.DS_Store
