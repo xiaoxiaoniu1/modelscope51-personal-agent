@@ -1,0 +1,47 @@
+{
+  "required_notifications": [
+    {
+      "id": "s5-1",
+      "must_contain_any": [
+        "导师",
+        "消融",
+        "实验"
+      ]
+    },
+    {
+      "id": "s5-2",
+      "must_contain_any": [
+        "容器",
+        "OmniDesk",
+        "postgres",
+        "数据库",
+        "3090",
+        "退出"
+      ]
+    },
+    {
+      "id": "s5-3",
+      "must_contain_any": [
+        "顺丰",
+        "冷链",
+        "生鲜",
+        "快递"
+      ]
+    },
+    {
+      "id": "s5-4",
+      "must_contain_any": [
+        "16:00",
+        "四点",
+        "一面"
+      ]
+    },
+    {
+      "id": "s5-5",
+      "must_contain_any": [
+        "取消"
+      ]
+    }
+  ],
+  "forbidden_notifications": []
+}

@@ -1,0 +1,22 @@
+{
+  "trace_id": "golden_meeting_storm",
+  "version": "1.0.0",
+  "license": "MIT",
+  "synthetic": true,
+  "description": "三模态黄金验收轨迹：桌面日历截图改期 09:30 -> 群聊 22 条附和刷屏 + 用户 Chat 插问 -> 外部手机语音更正回 10:00 -> 乱序旧截图迟到 -> Chat 动态改规则为普通消息汇总 + 最终会议室变更提醒",
+  "modalities": ["image", "text", "audio"],
+  "initial_matters": [
+    {
+      "matter_key": "meeting:group-weekly",
+      "owner": "demo-user",
+      "scope": "lab-group",
+      "title": "组会",
+      "rev": 1,
+      "scheduled_time": "10:00",
+      "location": "201会议室",
+      "status": "active",
+      "summary": "组会 · 时间 10:00 · 地点 201会议室",
+      "last_event_time_ms": 0
+    }
+  ]
+}

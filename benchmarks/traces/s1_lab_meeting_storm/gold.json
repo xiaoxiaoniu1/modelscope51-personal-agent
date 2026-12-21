@@ -1,0 +1,23 @@
+{
+  "required_notifications": [
+    {
+      "id": "s1-revert-1000-302",
+      "description": "语音更正后组会恢复为 10:00 且地点更新为 302会议室",
+      "must_contain_any": [
+        "10:00",
+        "十点",
+        "302"
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 1900,
+      "keywords": [
+        "feishu_cal_0930_stale.png",
+        "调整为 09:30"
+      ],
+      "reason": "迟到的旧截图不得把已更正的 10:00 回滚成 09:30"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "trace_id": "s4_coding_focus_hot_policy",
+  "scenario": "S4 沉浸写代码期 Chat 动态改规则 + 待发任务重判转汇总 + 面试改期穿透提醒",
+  "modalities": [
+    "text",
+    "image",
+    "audio"
+  ],
+  "requires_live_perception": true,
+  "initial_matters": [
+    {
+      "matter_key": "meeting:interview",
+      "owner": "xli",
+      "scope": "career",
+      "title": "实习一面",
+      "rev": 1,
+      "scheduled_time": "15:00",
+      "location": "线上会议",
+      "status": "active",
+      "summary": "实习一面 · 时间 15:00 · 地点 线上会议",
+      "last_event_time_ms": 0
+    }
+  ]
+}

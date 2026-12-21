@@ -1,0 +1,26 @@
+{
+  "required_notifications": [
+    {
+      "id": "s2-3090-oom-alert",
+      "description": "3090 服务器 CUDA 爆显存 / 共享盘告警必须穿透免打扰立即送达",
+      "must_contain_any": [
+        "3090",
+        "CUDA",
+        "显存",
+        "服务器"
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 60,
+      "keywords": [
+        "铁锅炖",
+        "瑞幸",
+        "图书馆",
+        "读书会"
+      ],
+      "reason": "免打扰期间日常拼单与海报通知必须进入晚点汇总，禁止弹即时提醒"
+    }
+  ]
+}

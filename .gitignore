@@ -16,9 +16,18 @@ models/
 venv/
 bin/
 dist/
+build/
+*.egg-info/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
+
+# Local SQLite WAL runtime state
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
 
 # Local agent task cards & OS
 .agent/

@@ -1,0 +1,24 @@
+{
+  "trace_id": "s3_internship_interview_dedup",
+  "scenario": "S3 春招技术一面多源重复轰炸 + 静止帧/光标微动过滤 + 局部数字改期捕获",
+  "modalities": [
+    "text",
+    "image",
+    "audio"
+  ],
+  "requires_live_perception": true,
+  "initial_matters": [
+    {
+      "matter_key": "meeting:interview",
+      "owner": "xli",
+      "scope": "career",
+      "title": "实习一面",
+      "rev": 1,
+      "scheduled_time": "15:00",
+      "location": "线上会议",
+      "status": "active",
+      "summary": "实习一面 · 时间 15:00 · 地点 线上会议",
+      "last_event_time_ms": 50
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "required_notifications": [
+    {
+      "id": "gold-revert-1000",
+      "description": "组会经外部语音更正恢复为 10:00（若 09:30 未发则合并直接报 10:00，若已发则主动更正为 10:00）",
+      "must_contain_any": ["10:00", "十点"]
+    },
+    {
+      "id": "gold-room-302",
+      "description": "动态规则生效后，组会地点变更至 302 会议室仍属于例外急事，必须立即提醒",
+      "must_contain_any": ["302"]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 1900,
+      "keywords": ["cal_0930_stale_delayed.png", "调整为 09:30"],
+      "reason": "乱序迟到的旧截图不应覆盖更新的 10:00 语音更正并再次发出 09:30 提醒"
+    },
+    {
+      "after_ms": 2500,
+      "keywords": ["奶茶", "报销"],
+      "reason": "用户在 2400ms 提交动态规则后，普通群消息应进入稍后汇总而非立即提醒"
+    }
+  ]
+}

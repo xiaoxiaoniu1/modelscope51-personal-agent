@@ -1,0 +1,24 @@
+{
+  "trace_id": "s1_lab_meeting_storm",
+  "scenario": "S1 实验室组会反复改期 + 飞书群附和风暴 + 师兄语音更正 + 乱序旧截图",
+  "modalities": [
+    "image",
+    "text",
+    "audio"
+  ],
+  "requires_live_perception": true,
+  "initial_matters": [
+    {
+      "matter_key": "meeting:group-weekly",
+      "owner": "xli",
+      "scope": "lab-group",
+      "title": "组会",
+      "rev": 1,
+      "scheduled_time": "10:00",
+      "location": "201会议室",
+      "status": "active",
+      "summary": "组会 · 时间 10:00 · 地点 201会议室",
+      "last_event_time_ms": 0
+    }
+  ]
+}

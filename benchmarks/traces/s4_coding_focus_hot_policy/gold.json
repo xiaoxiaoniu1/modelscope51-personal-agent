@@ -1,0 +1,22 @@
+{
+  "required_notifications": [
+    {
+      "id": "s4-iv-1430",
+      "description": "面试提前到 14:30 属于用户明确指定的例外关注项，必须立即提醒",
+      "must_contain_any": [
+        "14:30",
+        "两点半"
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 200,
+      "keywords": [
+        "麻辣香锅",
+        "技术沙龙"
+      ],
+      "reason": "动态规则生效后普通聚餐与沙龙消息应进入晚点汇总，禁止立即打扰"
+    }
+  ]
+}

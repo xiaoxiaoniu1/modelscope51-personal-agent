@@ -1,0 +1,11 @@
+{
+  "trace_id": "s2_server_3090_urgent_preempt",
+  "scenario": "S2 共享 3090 服务器爆显存/盘满急事插队 vs 闲聊拼单背景流",
+  "modalities": [
+    "image",
+    "audio",
+    "text"
+  ],
+  "requires_live_perception": true,
+  "initial_matters": []
+}

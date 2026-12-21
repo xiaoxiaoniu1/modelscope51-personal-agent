@@ -1,0 +1,13 @@
+{
+  "required_notifications": [
+    {
+      "id": "s3-interview-1530",
+      "description": "跨截图、短信、语音三次重复描述 15:30 改期，应合并发出 1 次 15:30 提醒",
+      "must_contain_any": [
+        "15:30",
+        "三点半"
+      ]
+    }
+  ],
+  "forbidden_notifications": []
+}

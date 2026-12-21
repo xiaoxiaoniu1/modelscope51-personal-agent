@@ -1,0 +1,12 @@
+{
+  "trace_id": "s5_five_urgent_collision_boundary",
+  "scenario": "S5 边界反例：5 件完全独立高优急事短时撞车（披露无冗余流下达不到 80% Token 降幅的诚实边界）",
+  "modalities": [
+    "text",
+    "image",
+    "audio"
+  ],
+  "is_boundary_counterexample": true,
+  "requires_live_perception": true,
+  "initial_matters": []
+}
