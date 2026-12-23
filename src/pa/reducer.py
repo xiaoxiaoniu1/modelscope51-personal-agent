@@ -79,6 +79,17 @@ def extract_times(text: str) -> list[str]:
         hits.append((m.start(), f"{hh:02d}:{mm:02d}"))
 
     occupied: list[tuple[int, int]] = []
+    is_pm = bool(re.search(r"下午|傍晚|今晚|晚上", scrubbed))
+    for m_num in re.finditer(r"(?<!\d)([0-2]?\d)\s*[点點](?:(半)|([0-5]?\d)\s*分?)?", scrubbed):
+        hh = int(m_num.group(1))
+        if hh > 23:
+            continue
+        if is_pm and 1 <= hh <= 11:
+            hh += 12
+        mm = 30 if m_num.group(2) else (int(m_num.group(3)) if m_num.group(3) else 0)
+        occupied.append((m_num.start(), m_num.end()))
+        hits.append((m_num.start(), f"{hh:02d}:{mm:02d}"))
+
     for phrase in sorted(_CN_TIME_MAP, key=len, reverse=True):
         norm = _CN_TIME_MAP[phrase]
         start = 0
@@ -271,19 +282,24 @@ class MatterReducer:
         cue = _SCHEDULE_RE.search(text)
         if cue:
             title = _schedule_title(text, cue)
-            if title == cue.group() and env.subject:
-                title = env.subject if title in env.subject else f"{env.subject} {title}"
-            key = f"meeting:{_slug(title)}"
-            if title != cue.group():
-                candidates = [m for m in self.matters.values() if _slug(m.title) == _slug(title)]
-            else:
+            if title == cue.group():
                 candidates = [
                     m for m in self.matters.values()
-                    if title.lower() in m.title.lower() and not m.matter_key.startswith("thread:")
+                    if cue.group().lower() in m.title.lower() and not m.matter_key.startswith("thread:")
                 ]
-            if candidates:
-                return candidates[0].matter_key, candidates[0].title, len(candidates) > 1
-            return key, title, False
+                if candidates:
+                    scoped = [m for m in candidates if m.scope == env.scope]
+                    chosen = scoped if len(scoped) == 1 and len(candidates) == 1 else candidates
+                    if len(scoped) == 1 and len({m.title for m in candidates}) == 1:
+                        chosen = scoped
+                    return chosen[0].matter_key, chosen[0].title, len(chosen) > 1
+                if env.subject:
+                    title = env.subject if title in env.subject else f"{env.subject} {title}"
+            else:
+                candidates = [m for m in self.matters.values() if _slug(m.title) == _slug(title)]
+                if candidates:
+                    return candidates[0].matter_key, candidates[0].title, len(candidates) > 1
+            return f"meeting:{_slug(title)}", title, False
 
         alert = _ALERT_RE.search(text)
         urgent = _URGENT_RE.search(text)

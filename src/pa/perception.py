@@ -233,10 +233,18 @@ def _clean_ocr_text(raw: str) -> str:
     return txt
 
 
+_TRAD_TO_SIMP = str.maketrans(
+    "點實習組會議廢復機變號車檢醫診師試麥鐘場備剛請為門開關電腦報錯務時間處線鐵廳樓課學術進發過還後裏裡東棟櫃臺體統網際",
+    "点实习组会议废复机变号车检医诊师试麦钟场备刚请为门开关电脑报错务时间处线铁厅楼课学术进发过还后里里东栋柜台体统网际",
+)
+
+
 def _clean_asr_text(raw: str) -> str:
     lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
     txt = " ".join(lines)
     txt = re.sub(r"\[[^\]]*\]", "", txt).strip()
+    txt = txt.translate(_TRAD_TO_SIMP)
+    txt = re.sub(r"\b([A-Za-z])-(\d{1,3})\b", r"\1\2", txt)
     return txt
 
 
