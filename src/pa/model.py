@@ -1,24 +1,25 @@
-"""
-Model-agnostic low-concurrency gateway (concurrency=1 or 2) with:
-- Online Latency Regression Estimator (`T_est = t0 + beta_in * N_in + beta_out * N_out`) & utilization `rho_t`
-- Client-Driven SSE Stream Preemption (`abort_event`) freeing single-slot GPUs in ~10-30ms when Chat arrives
-- Prefix-KV-Cache Zero-Waste Continuation (`continue_final_message=True`) resuming interrupted background work
-- Guided JSON Schema (`response_format`) support for universal structured matter extraction & policy AST compilation
-"""
+"""Low-concurrency model gateway, interruptible OpenAI SSE and version-aware recovery."""
 
 from __future__ import annotations
 
 import asyncio
+import http.client
 import json
 import math
+import os
 import re
+import socket
+import threading
 import time
+import urllib.error
 import urllib.request
 from collections import deque
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from contextlib import suppress
+from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
-from pa.schema import UsageRecord
+from pa.schema import BackendCapabilities, RecoveryAction, RecoveryDecision, UsageRecord
 from pa.store import SQLiteStore
 
 _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
@@ -40,6 +41,29 @@ def estimate_tokens(text: str) -> int:
     return max(4, cjk + math.ceil(other / 3.6))
 
 
+class TokenizerAdapter:
+    """Local counts are estimates even with a model-specific tokenizer."""
+
+    usage_source = "tokenizer_estimated"
+
+    def __init__(self) -> None:
+        self.tokenizer = None
+        path = os.getenv("PA_TOKENIZER_JSON")
+        if path and os.path.isfile(path):
+            try:
+                from tokenizers import Tokenizer
+            except ImportError:
+                return
+            self.tokenizer = Tokenizer.from_file(path)
+
+    def count(self, text: str) -> int:
+        if not text:
+            return 0
+        if self.tokenizer is None:
+            return estimate_tokens(text)
+        return len(self.tokenizer.encode(text, add_special_tokens=False).ids)
+
+
 @dataclass(slots=True)
 class GenerationRequest:
     request_id: str
@@ -52,6 +76,12 @@ class GenerationRequest:
     temperature: float = 0.0
     json_schema: dict[str, Any] | None = None
     preemptible: bool = True
+    bound_matter_key: str = ""
+    bound_matter_rev: int | None = None
+    bound_policy_rev: int | None = None
+    deadline_ms: int | None = None
+    allow_prefix_resume: bool = True
+    recovery_validator: Callable[[GenerationRequest, str, int], RecoveryDecision] | None = None
 
 
 @dataclass(slots=True)
@@ -60,6 +90,9 @@ class GenerationResult:
     usage: UsageRecord
     was_preempted_and_resumed: bool = False
     preempt_count: int = 0
+    recovery_action: RecoveryAction = RecoveryAction.NONE
+    incomplete: bool = False
+    discarded_or_rerouted: bool = False
 
 
 class PreemptedStreamInterrupt(Exception):
@@ -120,6 +153,7 @@ class OnlineLatencyEstimator:
 
 class ModelBackend(Protocol):
     model_id: str
+    capabilities: BackendCapabilities
 
     async def generate(
         self,
@@ -132,255 +166,38 @@ class ModelBackend(Protocol):
     ) -> GenerationResult: ...
 
 
-class MockLowConcurrencyBackend:
-    """
-    Deterministic single/dual-slot inference simulator supporting fine-grained token-step preemption,
-    Prefix-KV-Cache continuation (`cached_tokens`), and Guided-JSON responses for offline CI testing.
-    """
+_SOCKET_ERRORS = (OSError, ValueError, http.client.HTTPException, urllib.error.URLError)
 
-    def __init__(
-        self,
-        model_id: str = "mock-qwen3-4b-q4",
-        speedup: float = 10.0,
-        prefill_tok_per_s: float = 950.0,
-        decode_tok_per_s: float = 55.0,
-        base_overhead_ms: float = 35.0,
-    ) -> None:
-        self.model_id = model_id
-        self.speedup = max(0.1, speedup)
-        self.prefill_tok_per_s = prefill_tok_per_s
-        self.decode_tok_per_s = decode_tok_per_s
-        self.base_overhead_ms = base_overhead_ms
 
-    async def generate(
-        self,
-        req: GenerationRequest,
-        submitted_ms: int,
-        now_ms_fn,
-        abort_event: asyncio.Event | None = None,
-        assistant_prefix: str = "",
-        attempt: int = 1,
-    ) -> GenerationResult:
-        base_prompt_tokens = estimate_tokens(req.system_prompt) + estimate_tokens(req.user_prompt) + 8
-        prefix_tokens = estimate_tokens(assistant_prefix) if assistant_prefix else 0
-        prompt_tokens = base_prompt_tokens + prefix_tokens
-        cached_tokens = (base_prompt_tokens + prefix_tokens - 4) if assistant_prefix else 0
+class _InterruptibleHandler(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
+    """Expose the socket before urllib blocks reading even the HTTP headers."""
 
-        full_reply = self._synthesize_response(req)
-        if assistant_prefix and full_reply.startswith(assistant_prefix):
-            remaining_reply = full_reply[len(assistant_prefix) :]
-        elif assistant_prefix:
-            remaining_reply = full_reply[min(len(full_reply) // 2, len(assistant_prefix)) :]
-        else:
-            remaining_reply = full_reply
+    def __init__(self, register: Callable[[socket.socket], None]) -> None:
+        super().__init__()
+        self.register = register
 
-        target_completion_tokens = min(req.max_tokens, max(1, estimate_tokens(remaining_reply)))
-        uncached_prompt = max(4, prompt_tokens - cached_tokens)
-        prefill_ms = (self.base_overhead_ms * (0.35 if cached_tokens else 1.0)) + (
-            uncached_prompt / self.prefill_tok_per_s
-        ) * 1000.0
+    def do_open(self, http_class, req, **kwargs):
+        register = self.register
 
-        await asyncio.sleep((prefill_ms / 1000.0) / self.speedup)
-        first_token_ms = now_ms_fn()
+        class Connection(http_class):
+            def getresponse(self):
+                register(self.sock)
+                return super().getresponse()
 
-        # Stream decode in slices of ~8 tokens so foreground preemption interrupts mid-generation realistically!
-        slice_size = 6
-        generated_toks = 0
-        total_chars = max(1, len(remaining_reply))
-        while generated_toks < target_completion_tokens:
-            step = min(slice_size, target_completion_tokens - generated_toks)
-            step_ms = (step / self.decode_tok_per_s) * 1000.0
-            await asyncio.sleep((step_ms / 1000.0) / self.speedup)
-            generated_toks += step
-            if (
-                abort_event is not None
-                and abort_event.is_set()
-                and generated_toks < target_completion_tokens
-            ):
-                cut_chars = max(4, int(total_chars * (generated_toks / target_completion_tokens)))
-                partial_chunk = remaining_reply[:cut_chars]
-                now_t = now_ms_fn()
-                p_usage = UsageRecord(
-                    trace_id=req.trace_id,
-                    request_id=req.request_id,
-                    attempt=attempt,
-                    purpose=req.purpose,
-                    lane=req.lane,
-                    model_id=self.model_id,
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=generated_toks,
-                    cached_tokens=cached_tokens,
-                    submitted_ms=submitted_ms,
-                    first_token_ms=max(submitted_ms + 1, first_token_ms),
-                    done_ms=max(first_token_ms + 1, now_t),
-                    status="preempted",
-                )
-                raise PreemptedStreamInterrupt(
-                    partial_text=assistant_prefix + partial_chunk,
-                    partial_usage=p_usage,
-                )
+        return super().do_open(Connection, req, **kwargs)
 
-        done_ms = now_ms_fn()
-        usage = UsageRecord(
-            trace_id=req.trace_id,
-            request_id=req.request_id,
-            attempt=attempt,
-            purpose=req.purpose,
-            lane=req.lane,
-            model_id=self.model_id,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=target_completion_tokens,
-            cached_tokens=cached_tokens,
-            submitted_ms=submitted_ms,
-            first_token_ms=max(submitted_ms + 1, first_token_ms),
-            done_ms=max(first_token_ms + 1, done_ms),
-            status="resumed_ok" if assistant_prefix else "ok",
-        )
-        return GenerationResult(text=assistant_prefix + remaining_reply, usage=usage)
 
-    @staticmethod
-    def _synthesize_response(req: GenerationRequest) -> str:
-        u = req.user_prompt
-        if req.purpose == "policy_compile":
-            ttl = 30
-            if "两小时" in u or "2小时" in u or "120分钟" in u:
-                ttl = 120
-            elif "一小时" in u or "1小时" in u or "60分钟" in u:
-                ttl = 60
-            elif "40分钟" in u:
-                ttl = 40
-            topics = [
-                kw
-                for kw in ("组会", "面试", "一面", "服务器", "3090", "报错", "CI", "GitHub", "航班", "登机口", "导师")
-                if kw.lower() in u.lower()
-            ]
-            route = "ignore" if "忽略" in u else ("silent_record" if "静默" in u else "digest")
-            return json.dumps(
-                {
-                    "ttl_minutes": ttl,
-                    "default_route": route,
-                    "notify_topics": topics or ["紧急事项"],
-                    "allow_critical_override": True,
-                },
-                ensure_ascii=False,
-            )
-
-        if req.purpose == "semantic_extract":
-            return MockLowConcurrencyBackend._synthesize_semantic_json(u)
-
-        if req.purpose == "chat_qa":
-            m_lines = [
-                ln.strip()
-                for ln in u.splitlines()
-                if any(
-                    tag in ln
-                    for tag in ("meeting:", "incident:", "urgent:", "ci:", "flight:", "组会", "一面", "服务器", "登机口")
-                )
-            ]
-            if m_lines:
-                return "根据当前最新事项状态：" + "；".join(m_lines[:3]) + "。如需查看原始截图或语音证据可随时展开。"
-            return "当前未检测到待变更的紧急事项，一切按原计划进行。"
-
-        if req.purpose in ("digest", "long_digest"):
-            items = [ln.strip() for ln in u.splitlines() if ln.strip().startswith("- ")]
-            base = f"【稍后汇总】共整理 {len(items)} 条延后消息：" + "；".join(items[:5])
-            if req.purpose == "long_digest":
-                return (
-                    base
-                    + "。详细归档说明：各会话非紧急讨论、链接海报与日常拼单信息均已按用户免打扰策略折叠归档，"
-                    "未占用前台通知通道；如需按原始时间戳展开对应群聊记录与截图证据链，可在审计面板按事项键检索。"
-                )
-            return base
-
-        # Signal judgement
-        if any(
-            ack in u
-            for ack in ("收到\n", "内容: 收到", "内容: +1", "内容: 好的", "内容: ok", "内容: 明白", "内容: 了解", "内容: \n")
-        ):
-            return '{"action":"ignore","reason":"静音或群聊附和无实质事项变更"}'
-        if "PR #412" in u or "CI" in u or "actions" in u.lower():
-            return "【CI故障告警】GitHub PR #412 集成测试流水线失败，请及时检查构建日志。"
-        if "登机口" in u or "CA1502" in u:
-            gate = "B12" if ("改回" in u or "还是" in u or "恢复" in u or "B12" in u.split("C05")[-1]) else "C05"
-            return f"【航班登机口提醒】CA1502 航班最新登机口确认变更为 {gate}。"
-        if any(k in u for k in ("3090", "CUDA", "爆显存", "共享盘")):
-            return "【3090服务器紧急告警】共享盘达 99% 且训练进程发生 CUDA out of memory 退出，请立即处理！"
-        if any(k in u for k in ("omnidesk-postgres", "Exited", "数据库容器", "容器服务告警")):
-            return "【容器故障告警】OmniDesk postgres 数据库容器异常退出 (code 137)！"
-        if "导师" in u or "消融实验" in u:
-            return "【导师急事提醒】导师要求 11:00 前发送消融实验对比表。"
-        if "顺丰" in u or "冷链" in u or "生鲜" in u or "升先" in u:
-            return "【生鲜快递急取】顺丰冷链已到北邮西门，请在半小时内取件。"
-        if "取消" in u:
-            return "【紧急提醒】组会已确认取消，改为线上提交周报。"
-        if "一面" in u or "实习" in u:
-            for t_cand in ("14:30", "两点半", "15:30", "三点半", "16:00", "15:00"):
-                if t_cand in u:
-                    return f"【实习一面时间提醒】AI Agent 研发实习一面最新时间：{t_cand}。"
-        if "302" in u and ("10:00" in u or "十点" in u):
-            return "【组会更正提醒】此前 09:30 改期作废，组会恢复为 10:00，地点更新为 302会议室。"
-        if "302" in u:
-            return "【组会变动提醒】组会时间 10:00，地点更新为 302会议室。"
-        if ("还是十点" in u or "10:00" in u) and ("作废" in u or "reverted" in u or "09:30" in u):
-            return "【组会时间恢复提醒】此前 09:30 改期已作废，组会恢复为 10:00。"
-        if "09:30" in u or "九点半" in u:
-            return "【组会改期提醒】组会时间调整为 09:30。"
-        return '{"action":"digest","summary":"普通办公消息已记录待汇总"}'
-
-    @staticmethod
-    def _synthesize_semantic_json(u: str) -> str:
-        sig_part = u.split("【新到达信号", 1)[-1] if "【新到达信号" in u else u
-        ops: list[dict[str, str]] = []
-        if "PR #412" in sig_part or "412" in sig_part:
-            ops.append(
-                {
-                    "op": "upsert",
-                    "matter_key": "ci:pr-412",
-                    "title": "GitHub PR #412 CI",
-                    "scheduled_time": "",
-                    "location": "GitHub Actions",
-                    "urgency": "critical",
-                    "notify_text": "【CI故障告警】GitHub PR #412 单元测试与构建失败，请及时排查。",
-                }
-            )
-        if "1502" in sig_part or "登机口" in sig_part:
-            is_rev = any(k in sig_part for k in ("恢复为B12", "还是B12", "改回B12", "作废"))
-            gate = "B12" if is_rev else ("C05" if "C05" in sig_part else "B12")
-            ops.append(
-                {
-                    "op": "revert" if is_rev else "upsert",
-                    "matter_key": "flight:ca1502",
-                    "title": "CA1502航班登机",
-                    "scheduled_time": "",
-                    "location": f"登机口{gate}",
-                    "urgency": "critical",
-                    "notify_text": f"【航班登机口变动】CA1502 航班最新登机口为 {gate}。",
-                }
-            )
-        if not ops:
-            ops.append(
-                {
-                    "op": "noop",
-                    "matter_key": "general:chat",
-                    "title": "普通消息",
-                    "scheduled_time": "",
-                    "location": "",
-                    "urgency": "low",
-                    "notify_text": "",
-                }
-            )
-        return json.dumps({"operations": ops}, ensure_ascii=False)
+def _has_meaningful_text(text: str) -> bool:
+    # Both a think tag and a filler can be split across SSE frames.
+    visible = strip_think_blocks(text)
+    if "<think>".startswith(visible):
+        return False
+    visible = re.sub(r"^(?:(?:好的?|嗯+|当然|让我看看|ok(?:ay)?|sure)\b|[\s，。！、：,.!:…-])+", "", visible, flags=re.I)
+    return bool(visible)
 
 
 class OpenAICompatibleBackend:
-    """
-    Standard OpenAI-compatible streaming client for vLLM, PolyStrata, llama.cpp, or Ollama.
-    Supports:
-    - Real SSE TTFT measurement & server-reported `cached_tokens` accounting
-    - Mid-stream socket close (`abort_event`) for <20ms single-slot GPU preemption
-    - `continue_final_message=True` Prefix-KV-Cache continuation from interrupted assistant output
-    - Guided JSON Schema (`response_format`) for universal matter extraction & policy AST compilation
-    """
+    """OpenAI-compatible streaming backend with explicit server capabilities."""
 
     def __init__(
         self,
@@ -388,11 +205,23 @@ class OpenAICompatibleBackend:
         model_id: str = "qwen3-4b",
         api_key: str = "EMPTY",
         timeout_s: float = 60.0,
+        capabilities: BackendCapabilities | None = None,
+        backend_profile: str = "vllm",
     ) -> None:
+        if backend_profile not in ("vllm", "polystrata", "llamacpp", "generic_openai"):
+            raise ValueError(f"Unknown backend profile: {backend_profile}")
         self.base_url = base_url.rstrip("/")
         self.model_id = model_id
         self.api_key = api_key
         self.timeout_s = timeout_s
+        self.capabilities = capabilities or BackendCapabilities(
+            supports_stream_abort=True,
+            supports_continue_final_message=backend_profile == "vllm",
+            supports_prefix_cache_stats=True,
+            supports_guided_json=True,
+            supports_chat_template_kwargs=backend_profile == "vllm",
+        )
+        self.tokenizer = TokenizerAdapter()
 
     async def generate(
         self,
@@ -403,170 +232,219 @@ class OpenAICompatibleBackend:
         assistant_prefix: str = "",
         attempt: int = 1,
     ) -> GenerationResult:
-        messages: list[dict[str, str]] = [
+        if not self.capabilities.supports_stream_abort:
+            abort_event = None
+        if (not self.capabilities.supports_continue_final_message
+                or not req.allow_prefix_resume or req.json_schema is not None):
+            assistant_prefix = ""
+
+        messages = [
             {"role": "system", "content": req.system_prompt},
             {"role": "user", "content": req.user_prompt},
         ]
-        rem_tokens = req.max_tokens
-        if assistant_prefix:
-            messages.append({"role": "assistant", "content": assistant_prefix})
-            rem_tokens = max(16, req.max_tokens - estimate_tokens(assistant_prefix))
-
         payload: dict[str, Any] = {
             "model": self.model_id,
             "messages": messages,
-            "max_tokens": rem_tokens,
+            "max_tokens": req.max_tokens,
             "temperature": req.temperature,
             "stream": True,
             "stream_options": {"include_usage": True},
         }
-        is_local = any(h in self.base_url for h in ("127.0.0.1", "localhost", "10.", "192.168."))
-        if is_local:
+        if self.capabilities.supports_chat_template_kwargs:
             payload["chat_template_kwargs"] = {"enable_thinking": False}
-            if assistant_prefix:
-                payload["continue_final_message"] = True
-                payload["add_generation_prompt"] = False
+        if assistant_prefix:
+            messages.append({"role": "assistant", "content": assistant_prefix})
+            payload["max_tokens"] = max(1, req.max_tokens - self.tokenizer.count(assistant_prefix))
+            payload["continue_final_message"] = True
+            payload["add_generation_prompt"] = False
+        if req.json_schema is not None:
+            payload["response_format"] = {"type": "json_schema", "json_schema": req.json_schema}
 
-        if req.json_schema is not None and not assistant_prefix:
-            payload["response_format"] = {
-                "type": "json_schema",
-                "json_schema": req.json_schema,
-            }
-
-        def _stream_call() -> tuple[str, int | None, int, int, int, bool]:
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            http_req = urllib.request.Request(
-                f"{self.base_url}/chat/completions",
-                data=body,
-                method="POST",
-                headers={
-                    "Content-Type": "application/json",
-                    "Authorization": f"Bearer {self.api_key}",
-                },
-            )
-            chunks: list[str] = []
-            first_visible_ns: int | None = None
-            p_tok = 0
-            c_tok = 0
-            cached_tok = 0
-            aborted = False
-            resp = urllib.request.urlopen(http_req, timeout=self.timeout_s)
-            try:
-                for raw_line in resp:
-                    if abort_event is not None and abort_event.is_set() and chunks:
-                        aborted = True
-                        resp.close()
-                        break
-                    line = raw_line.decode("utf-8", errors="ignore").strip()
-                    if not line.startswith("data:"):
-                        continue
-                    data_str = line[5:].strip()
-                    if data_str == "[DONE]":
-                        break
-                    obj = json.loads(data_str)
-                    choices = obj.get("choices") or []
-                    if choices:
-                        delta = choices[0].get("delta") or {}
-                        content = delta.get("content") or ""
-                        if content:
-                            if first_visible_ns is None and content.strip():
-                                first_visible_ns = time.monotonic_ns()
-                            chunks.append(content)
-                    usage_obj = obj.get("usage")
-                    if isinstance(usage_obj, dict):
-                        p_tok = int(usage_obj.get("prompt_tokens") or p_tok)
-                        c_tok = int(usage_obj.get("completion_tokens") or c_tok)
-                        details = usage_obj.get("prompt_tokens_details") or {}
-                        cached_tok = int(details.get("cached_tokens") or cached_tok)
-            finally:
-                try:
-                    resp.close()
-                except Exception:
-                    pass
-
-            raw_joined = "".join(chunks)
-            if aborted:
-                new_text = strip_think_blocks(raw_joined, strip_edges=False).lstrip("\n")
-            elif assistant_prefix:
-                new_text = strip_think_blocks(raw_joined, strip_edges=False)
-            else:
-                new_text = strip_think_blocks(raw_joined, strip_edges=True)
-            if p_tok == 0:
-                p_tok = (
-                    estimate_tokens(req.system_prompt)
-                    + estimate_tokens(req.user_prompt)
-                    + (estimate_tokens(assistant_prefix) if assistant_prefix else 0)
-                )
-            if c_tok == 0:
-                c_tok = estimate_tokens(new_text)
-            return new_text, first_visible_ns, p_tok, c_tok, cached_tok, aborted
-
-        t0_ns = time.monotonic_ns()
-        t0_clock_ms = now_ms_fn()
-        new_text, first_ns, p_tok, c_tok, cached_tok, aborted = await asyncio.to_thread(_stream_call)
-        done_ms = now_ms_fn()
-        if first_ns is not None:
-            first_ms = t0_clock_ms + max(1, int((first_ns - t0_ns) / 1_000_000))
-        else:
-            first_ms = done_ms
-
-        if aborted:
-            combined_text = (assistant_prefix + new_text) if assistant_prefix else new_text
-        else:
-            combined_text = (assistant_prefix + new_text).strip() if assistant_prefix else new_text
-        if aborted:
-            p_usage = UsageRecord(
-                trace_id=req.trace_id,
-                request_id=req.request_id,
-                attempt=attempt,
-                purpose=req.purpose,
-                lane=req.lane,
-                model_id=self.model_id,
-                prompt_tokens=p_tok,
-                completion_tokens=c_tok,
-                cached_tokens=cached_tok,
-                submitted_ms=submitted_ms,
-                first_token_ms=min(done_ms, max(submitted_ms, first_ms)),
-                done_ms=max(submitted_ms + 1, done_ms),
-                status="preempted",
-            )
-            raise PreemptedStreamInterrupt(partial_text=combined_text, partial_usage=p_usage)
-
-        usage = UsageRecord(
-            trace_id=req.trace_id,
-            request_id=req.request_id,
-            attempt=attempt,
-            purpose=req.purpose,
-            lane=req.lane,
-            model_id=self.model_id,
-            prompt_tokens=p_tok,
-            completion_tokens=c_tok,
-            cached_tokens=cached_tok,
-            submitted_ms=submitted_ms,
-            first_token_ms=min(done_ms, max(submitted_ms, first_ms)),
-            done_ms=max(submitted_ms + 1, done_ms),
-            status="resumed_ok" if assistant_prefix else "ok",
+        http_req = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(payload, ensure_ascii=False).encode(),
+            method="POST",
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"},
         )
-        return GenerationResult(text=combined_text, usage=usage)
+        lock = threading.Lock()
+        active_resp_holder: list[Any] = []
+        abort_requested_ns_holder: list[int] = []
+        abort_requested_ms = None
+        chunks: list[str] = []
+        server_request_id = ""
+        reported = {}
+        first_visible_ns = first_meaningful_ns = None
+        started = now_ms_fn()
+        start_ns = time.monotonic_ns()
+
+        def register(sock: socket.socket) -> None:
+            with lock:
+                if abort_requested_ns_holder:
+                    raise OSError("stream cancelled before response")
+                active_resp_holder[:] = [sock]
+
+        def interrupt() -> None:
+            nonlocal abort_requested_ms
+            with lock:
+                if abort_requested_ns_holder:
+                    return
+                abort_requested_ns_holder.append(time.monotonic_ns())
+                abort_requested_ms = now_ms_fn()
+                sock = active_resp_holder[0] if active_resp_holder else None
+            # HTTPResponse.close() alone can wait for the buffered reader's
+            # lock. Shutdown wakes the reader, which owns and closes the response.
+            if sock is not None:
+                with suppress(*_SOCKET_ERRORS):
+                    sock.shutdown(socket.SHUT_RDWR)
+
+        async def watch_abort(event: asyncio.Event) -> None:
+            await event.wait()
+            interrupt()
+
+        def _stream_call() -> None:
+            nonlocal first_visible_ns, first_meaningful_ns, server_request_id, reported
+            try:
+                if abort_event is None:
+                    resp = urllib.request.urlopen(http_req, timeout=self.timeout_s)
+                else:
+                    opener = urllib.request.build_opener(_InterruptibleHandler(register))
+                    if abort_event.is_set():
+                        return
+                    resp = opener.open(http_req, timeout=self.timeout_s)
+                try:
+                    for raw_line in resp:
+                        if abort_event is not None and abort_event.is_set():
+                            break
+                        line = raw_line.decode("utf-8", errors="ignore").strip()
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        if not data:
+                            continue
+                        obj = json.loads(data)
+                        server_request_id = str(obj.get("id") or server_request_id)
+                        choices = obj.get("choices") or []
+                        if choices:
+                            delta = choices[0].get("delta") or {}
+                            content = delta.get("content") or ""
+                            if content:
+                                chunks.append(content)
+                                if first_visible_ns is None and content.strip():
+                                    first_visible_ns = time.monotonic_ns()
+                                if first_meaningful_ns is None and _has_meaningful_text("".join(chunks)):
+                                    first_meaningful_ns = time.monotonic_ns()
+                        usage = obj.get("usage")
+                        if isinstance(usage, dict) and int(usage.get("prompt_tokens") or 0) > 0:
+                            reported = usage
+                finally:
+                    resp.close()
+            except _SOCKET_ERRORS:
+                if abort_event is None or not abort_event.is_set():
+                    raise
+            finally:
+                with lock:
+                    active_resp_holder.clear()
+
+        watcher = asyncio.create_task(watch_abort(abort_event)) if abort_event is not None else None
+        try:
+            await asyncio.to_thread(_stream_call)
+        except asyncio.CancelledError:
+            if abort_event is not None:
+                abort_event.set()
+                interrupt()
+            raise
+        finally:
+            if watcher is not None:
+                watcher.cancel()
+                with suppress(asyncio.CancelledError):
+                    await watcher
+
+        aborted = abort_event is not None and abort_event.is_set()
+        if aborted and abort_requested_ms is None:
+            interrupt()
+        done = now_ms_fn()
+
+        def event_ms(ns: int) -> int:
+            return min(done, started + (ns - start_ns) // 1_000_000)
+
+        raw = "".join(chunks)
+        combined = assistant_prefix + strip_think_blocks(raw, strip_edges=False)
+        if reported:
+            prompt_tokens = int(reported["prompt_tokens"])
+            completion_tokens = int(reported.get("completion_tokens") or 0)
+            details = reported.get("prompt_tokens_details") or {}
+            cached_tokens = int(details.get("cached_tokens") or 0)
+        else:
+            prompt_tokens = sum(self.tokenizer.count(m["content"]) for m in messages)
+            completion_tokens = self.tokenizer.count(raw)
+            cached_tokens = 0
+        usage = UsageRecord(
+            trace_id=req.trace_id, request_id=req.request_id, attempt=attempt, purpose=req.purpose,
+            lane=req.lane, model_id=self.model_id, prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens, cached_tokens=cached_tokens, submitted_ms=submitted_ms,
+            first_token_ms=event_ms(first_visible_ns) if first_visible_ns is not None else done,
+            first_meaningful_token_ms=event_ms(first_meaningful_ns) if first_meaningful_ns is not None else None,
+            done_ms=done, exec_started_ms=started, abort_requested_ms=abort_requested_ms,
+            stream_closed_ms=done if aborted else None, server_request_id=server_request_id,
+            usage_source="server_reported" if reported else self.tokenizer.usage_source,
+            status="preempted" if aborted else "resumed_ok" if assistant_prefix else "ok",
+        )
+        if aborted:
+            raise PreemptedStreamInterrupt(combined, usage)
+        return GenerationResult(combined.strip(), usage)
 
 
 @dataclass(slots=True)
 class GatewayPreemptionStats:
     preemptions_triggered: int = 0
     resumes_completed: int = 0
+    restarts_completed: int = 0
+    discards_completed: int = 0
+    reroutes_completed: int = 0
+    corrections_triggered: int = 0
+    cache_miss_fallbacks: int = 0
+    incomplete_aborts: int = 0
     cached_tokens_on_resume: int = 0
     total_cached_tokens: int = 0
 
 
+class VersionAwareRecoveryController:
+    """Validate against live business state, then apply transport constraints."""
+
+    @staticmethod
+    def decide(
+        req: GenerationRequest, partial_text: str, now_ms: int, mode: str, capabilities: BackendCapabilities
+    ) -> RecoveryDecision:
+        if mode == "version_aware_resume" and req.recovery_validator is not None:
+            decision = req.recovery_validator(req, partial_text, now_ms)
+        elif mode == "version_aware_resume" and req.deadline_ms is not None and now_ms > req.deadline_ms:
+            return RecoveryDecision(RecoveryAction.DISCARD, "expired")
+        elif mode in ("prefix_resume", "version_aware_resume"):
+            decision = RecoveryDecision(RecoveryAction.RESUME, "continue partial generation")
+        else:
+            return RecoveryDecision(RecoveryAction.RESTART, "restart from token zero")
+
+        if decision.action == RecoveryAction.RESUME and (
+            req.json_schema is not None or not capabilities.supports_continue_final_message
+            or not req.allow_prefix_resume or not partial_text.strip()
+        ):
+            return replace(decision, action=RecoveryAction.RESTART, reason="prefix continuation unavailable")
+        return decision
+
+
+@dataclass(slots=True)
+class _Waiter:
+    rank: int
+    slack_ms: int
+    lane: str
+    enqueued_ms: int
+    ready: asyncio.Future[bool]
+
+
 class PriorityModelGateway:
-    """
-    Shared low-concurrency admission & preemption controller (concurrency = 1 or 2).
-    - Orders Foreground waiters by Online Least-Slack-Time (`slack = deadline - now - T_est`).
-    - Supports three single-slot preemption policies for rigorous ablation:
-        * 'none'          : Passive non-preemptive wait at request boundary
-        * 'abort_restart' : Preempt active background SSE stream, restart from token 0 later
-        * 'prefix_resume' : Preempt active background SSE stream, resume via Prefix KV Cache continuation
-    """
+    """Shared admission, least-slack scheduling, preemption and per-attempt accounting."""
 
     def __init__(
         self,
@@ -576,15 +454,20 @@ class PriorityModelGateway:
         reserve_foreground_slot: bool = True,
         preempt_mode: str = "prefix_resume",
         now_ms_fn=None,
+        max_preempt_attempts: int = 3,
+        max_bg_wait_ms: int = 10_000,
     ) -> None:
         if concurrency < 1:
             raise ValueError("concurrency must be >= 1")
-        if preempt_mode not in ("none", "abort_restart", "prefix_resume"):
+        if preempt_mode not in ("none", "abort_restart", "prefix_resume", "version_aware_resume"):
             raise ValueError(f"Unsupported preempt_mode: {preempt_mode}")
         self.backend = backend
         self.store = store
         self.concurrency = concurrency
         self.preempt_mode = preempt_mode
+        self.max_preempt_attempts = max_preempt_attempts
+        self.max_bg_wait_ms = max_bg_wait_ms
+        self.capabilities = getattr(backend, "capabilities", BackendCapabilities())
         if reserve_foreground_slot and concurrency >= 2:
             self.max_background_slots = concurrency - 1
         else:
@@ -596,12 +479,11 @@ class PriorityModelGateway:
 
         self._active_total = 0
         self._active_bg = 0
-        self._active_bg_abort_events: dict[str, asyncio.Event] = {}
-        self._seq = 0
-        self._waiters: list[tuple[int, int, int, asyncio.Future[None], str]] = []
+        self._active_bg_abort_events: dict[asyncio.Event, bool] = {}
+        self._waiters: list[_Waiter] = []
 
     def current_utilization(self) -> float:
-        queued_bg = sum(1 for _, _, _, fut, ln in self._waiters if not fut.done() and ln == "background")
+        queued_bg = sum(w.lane == "background" and not w.ready.done() for w in self._waiters)
         return self.estimator.rolling_utilization(
             now_ms=self._now_ms_fn(),
             concurrency=self.concurrency,
@@ -616,110 +498,137 @@ class PriorityModelGateway:
         slack_ms: int = 0,
         respect_priority: bool = True,
     ) -> GenerationResult:
+        if deadline_ms is not None:
+            req = replace(req, deadline_ms=deadline_ms)
+        if req.lane == "background" and not self.capabilities.supports_stream_abort:
+            req = replace(req, max_tokens=min(req.max_tokens, 96))
         est_in = estimate_tokens(req.system_prompt) + estimate_tokens(req.user_prompt)
         est_dur = self.estimator.predict_ms(est_in, min(req.max_tokens, 64))
         now_0 = self._now_ms_fn()
-        computed_slack = (deadline_ms - now_0 - est_dur) if deadline_ms is not None else (slack_ms - est_dur)
+        computed_slack = (req.deadline_ms - now_0 if req.deadline_ms is not None else slack_ms) - est_dur
 
-        attempt = 1
-        assistant_prefix = ""
         preempt_count = 0
-        first_submitted_ms = now_0
+        partial_text = ""
+        last_partial: UsageRecord | None = None
 
         while True:
-            submitted_ms = first_submitted_ms if attempt == 1 else self._now_ms_fn()
-            # Trigger mid-stream background preemption if foreground arrives while single slot is busy with bg!
-            if (
-                respect_priority
-                and req.lane == "foreground"
-                and self._active_total >= self.concurrency
-                and self._active_bg > 0
-                and self.preempt_mode != "none"
-            ):
-                for ev in self._active_bg_abort_events.values():
-                    if not ev.is_set():
-                        ev.set()
+            submitted_ms = self._now_ms_fn() if preempt_count else now_0
+            if respect_priority and req.lane == "foreground" and self._active_total >= self.concurrency:
+                for event, aged in self._active_bg_abort_events.items():
+                    if not event.is_set() and (not aged or priority_rank == 0):
+                        event.set()
                         self.stats.preemptions_triggered += 1
                         break
 
-            await self._acquire(
-                req.lane,
-                priority_rank if respect_priority else 1,
-                computed_slack if respect_priority else 0,
+            aged = await self._acquire(
+                req.lane, priority_rank if respect_priority else 1, computed_slack if respect_priority else 0
             )
-            exec_started_ms = self._now_ms_fn()
-            abort_ev: asyncio.Event | None = None
-            if req.lane == "background" and req.preemptible and respect_priority and self.preempt_mode != "none":
-                abort_ev = asyncio.Event()
-                self._active_bg_abort_events[req.request_id] = abort_ev
-
+            started = self._now_ms_fn()
+            abort_ev = None
+            usage = None
+            action = RecoveryAction.NONE
+            assistant_prefix = ""
             try:
-                res = await self.backend.generate(
-                    req,
-                    submitted_ms=submitted_ms,
-                    now_ms_fn=self._now_ms_fn,
-                    abort_event=abort_ev,
-                    assistant_prefix=assistant_prefix,
-                    attempt=attempt,
-                )
-                self.store.record_usage(res.usage)
-                self.estimator.observe(res.usage, exec_started_ms=exec_started_ms)
-                self.stats.total_cached_tokens += res.usage.cached_tokens
-                if preempt_count > 0:
+                if last_partial is not None:
+                    decision = VersionAwareRecoveryController.decide(
+                        req, partial_text, started, self.preempt_mode, self.capabilities
+                    )
+                    action = decision.action
+                    if action in (RecoveryAction.DISCARD, RecoveryAction.REROUTE):
+                        if action == RecoveryAction.DISCARD:
+                            self.stats.discards_completed += 1
+                        else:
+                            self.stats.reroutes_completed += 1
+                        return GenerationResult(
+                            "", last_partial, preempt_count=preempt_count,
+                            recovery_action=action, discarded_or_rerouted=True,
+                        )
+                    if action == RecoveryAction.RESUME:
+                        assistant_prefix = partial_text
+                    else:
+                        if action == RecoveryAction.CORRECT:
+                            self.stats.corrections_triggered += 1
+                        req = replace(
+                            req,
+                            user_prompt=decision.updated_user_prompt or req.user_prompt,
+                            system_prompt=decision.updated_system_prompt or req.system_prompt,
+                            bound_matter_rev=decision.latest_matter_rev if decision.latest_matter_rev is not None
+                            else req.bound_matter_rev,
+                            bound_policy_rev=decision.latest_policy_rev if decision.latest_policy_rev is not None
+                            else req.bound_policy_rev,
+                        )
+
+                if (req.lane == "background" and req.preemptible and respect_priority
+                        and self.preempt_mode != "none" and self.capabilities.supports_stream_abort):
+                    abort_ev = asyncio.Event()
+                    self._active_bg_abort_events[abort_ev] = aged
+
+                generation = asyncio.create_task(self.backend.generate(
+                    req, submitted_ms=submitted_ms, now_ms_fn=self._now_ms_fn,
+                    abort_event=abort_ev, assistant_prefix=assistant_prefix, attempt=preempt_count + 1,
+                ))
+                try:
+                    res = await asyncio.shield(generation)
+                except asyncio.CancelledError:
+                    # Let the backend account for work up to socket close (or
+                    # request boundary for non-abortable calls) before release.
+                    if abort_ev is not None:
+                        abort_ev.set()
+                    try:
+                        usage = (await generation).usage
+                    except PreemptedStreamInterrupt as intr:
+                        usage = intr.partial_usage
+                    usage.status = "cancelled"
+                    raise
+                usage = res.usage
+                self.estimator.observe(usage, exec_started_ms=started)
+                if assistant_prefix:
                     self.stats.resumes_completed += 1
-                    self.stats.cached_tokens_on_resume += res.usage.cached_tokens
-                    res.was_preempted_and_resumed = True
-                    res.preempt_count = preempt_count
+                    if not usage.cached_tokens:
+                        self.stats.cache_miss_fallbacks += 1
+                elif preempt_count:
+                    self.stats.restarts_completed += 1
+                res.was_preempted_and_resumed = bool(assistant_prefix)
+                res.preempt_count = preempt_count
+                res.recovery_action = action
                 return res
             except PreemptedStreamInterrupt as intr:
-                self.store.record_usage(intr.partial_usage)
-                self.stats.total_cached_tokens += intr.partial_usage.cached_tokens
+                usage = last_partial = intr.partial_usage
+                partial_text = intr.partial_text
                 preempt_count += 1
-                attempt += 1
-                if self.preempt_mode == "prefix_resume":
-                    assistant_prefix = intr.partial_text
-                else:
-                    assistant_prefix = ""
-                if attempt > 4:
-                    # Safety cap: return partial result if preempted repeatedly
-                    return GenerationResult(
-                        text=intr.partial_text,
-                        usage=intr.partial_usage,
-                        was_preempted_and_resumed=True,
-                        preempt_count=preempt_count,
-                    )
+                if preempt_count > self.max_preempt_attempts:
+                    self.stats.incomplete_aborts += 1
+                    usage.status = "incomplete_aborted"
+                    return GenerationResult("", usage, preempt_count=preempt_count, incomplete=True)
             finally:
-                self._active_bg_abort_events.pop(req.request_id, None)
+                if abort_ev is not None:
+                    self._active_bg_abort_events.pop(abort_ev)
                 self._release(req.lane)
+                # Only attempts that actually ran have a new ledger row.
+                if usage is not None:
+                    usage.slot_released_ms = self._now_ms_fn()
+                    usage.exec_started_ms = started
+                    usage.recovery_action = action.value
+                    self.stats.total_cached_tokens += usage.cached_tokens
+                    if assistant_prefix:
+                        self.stats.cached_tokens_on_resume += usage.cached_tokens
+                    self.store.record_usage(usage)
 
-    async def _acquire(self, lane: str, priority_rank: int, slack_ms: int) -> None:
-        if self._can_dispatch(lane) and not self._has_higher_waiter(lane, priority_rank, slack_ms):
-            self._active_total += 1
-            if lane == "background":
-                self._active_bg += 1
-            return
-
-        loop = asyncio.get_running_loop()
-        fut: asyncio.Future[None] = loop.create_future()
-        self._seq += 1
-        self._waiters.append((priority_rank, slack_ms, self._seq, fut, lane))
-        self._waiters.sort(key=lambda item: (item[0], item[1], item[2]))
-        await fut
-
-    def _can_dispatch(self, lane: str) -> bool:
-        if self._active_total >= self.concurrency:
-            return False
-        if lane == "background" and self._active_bg >= self.max_background_slots:
-            return False
-        return True
-
-    def _has_higher_waiter(self, lane: str, priority_rank: int, slack_ms: int) -> bool:
-        for w_rank, w_slack, _, fut, _ in self._waiters:
-            if not fut.done() and (w_rank, w_slack) < (priority_rank, slack_ms):
-                return True
-        if lane == "background":
-            return any(not fut.done() and w_lane == "foreground" for _, _, _, fut, w_lane in self._waiters)
-        return False
+    async def _acquire(self, lane: str, priority_rank: int, slack_ms: int) -> bool:
+        ready = asyncio.get_running_loop().create_future()
+        waiter = _Waiter(priority_rank, slack_ms, lane, self._now_ms_fn(), ready)
+        self._waiters.append(waiter)
+        self._wake_next()
+        try:
+            return await ready
+        except asyncio.CancelledError:
+            if ready.cancelled():
+                if waiter in self._waiters:
+                    self._waiters.remove(waiter)
+            else:
+                # Cancelled just after the waiter was granted its slot.
+                self._release(lane)
+            raise
 
     def _release(self, lane: str) -> None:
         self._active_total -= 1
@@ -728,17 +637,30 @@ class PriorityModelGateway:
         self._wake_next()
 
     def _wake_next(self) -> None:
-        i = 0
-        while i < len(self._waiters):
-            _, _, _, fut, w_lane = self._waiters[i]
-            if fut.done():
-                self._waiters.pop(i)
+        if self._active_total >= self.concurrency or not self._waiters:
+            return
+        now = self._now_ms_fn()
+
+        def aged(w: _Waiter) -> bool:
+            return w.lane == "background" and w.rank > 0 and now - w.enqueued_ms >= self.max_bg_wait_ms
+
+        def order(w: _Waiter) -> tuple[int, float]:
+            # Stable FIFO among aged jobs, behind critical (rank 0) traffic.
+            return (1, -math.inf) if aged(w) else (w.rank, w.slack_ms)
+
+        for waiter in sorted(self._waiters, key=order):
+            if self._active_total >= self.concurrency:
+                break
+            if waiter.ready.done():
+                self._waiters.remove(waiter)
                 continue
-            if self._can_dispatch(w_lane):
-                self._waiters.pop(i)
-                self._active_total += 1
-                if w_lane == "background":
-                    self._active_bg += 1
-                fut.set_result(None)
-                continue
-            i += 1
+            if waiter.lane == "background":
+                if self._active_bg >= self.max_background_slots:
+                    continue
+                self._active_bg += 1
+            self._waiters.remove(waiter)
+            self._active_total += 1
+            waiter.ready.set_result(aged(waiter))
+
+
+from pa.mock_backend import MockLowConcurrencyBackend as MockLowConcurrencyBackend  # noqa: E402
