@@ -3,12 +3,25 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from dataclasses import asdict, replace
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
+
+from pa import evaluator
+from pa.model import GenerationRequest, GenerationResult, MockLowConcurrencyBackend, estimate_tokens
 from pa.policy import PolicyEngine
 from pa.reducer import MatterReducer, is_low_value_ack, select_effective_time
-from pa.replay import run_conformal_pareto_sweep, run_preemption_benchmark, run_replay
-from pa.schema import ActionRoute, ChangeKind, MatterState, Modality, SignalEnvelope
+from pa.replay import (
+    PREEMPT_MODES, load_trace_bundle, run_conformal_pareto_sweep, run_preemption_benchmark, run_replay, run_stress_test,
+)
+from pa.scheduler import POLICIES, PersonalAgentRuntime
+from pa.schema import (
+    ActionRoute, ChangeKind, ChatTurn, MatterState, Modality, RecoveryAction, SignalEnvelope, UsageRecord,
+)
+from pa.store import SQLiteStore
 from pa.wake_gate import ConformalWakeGate, WakeAction
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -150,7 +163,8 @@ def test_end_to_end_golden_trace_achieves_80pct_token_saving_and_nonblocking_cha
     assert token_saving >= 0.80, f"Expected >=80% token saving, got {token_saving:.2%}"
     assert rep_a.critical_recall == 1.0
     assert rep_a.false_interruptions == 0
-    assert rep_a.delivered_digest_count == 1
+    assert rep_a.delivered_digest_count == 1 and rep_a.digest_recall == 1.0
+    _check_scoring(rep_a, GOLDEN_TRACE)
     # Single-slot Chat TTFT under storm must be dramatically lower in A than FCFS B0
     assert rep_a.chat_ttft_p50_ms < rep_b0.chat_ttft_p50_ms * 0.4
 
@@ -165,22 +179,25 @@ def test_live_ocr_and_whisper_multimodal_pipeline() -> None:
     assert by_id["cal-iv-f3-cursor"].skipped_by_tier2 is True
     assert by_id["mic-silence-01"].engine == "vad-silence-gate"
     assert "15:30" in by_id["cal-iv-f4-1530"].extracted_text
-    assert "三点半" in by_id["voice-memo-iv-1530"].extracted_text or "15:30" in by_id["voice-memo-iv-1530"].extracted_text
+    assert select_effective_time(by_id["voice-memo-iv-1530"].extracted_text) == "15:30"
 
-    rep_s1_b0 = asyncio.run(run_replay(s1_trace, policy_mode="direct", concurrency=1, speedup=25.0, live_perception=True))
-    rep_s1_a = asyncio.run(run_replay(s1_trace, policy_mode="matter", concurrency=1, speedup=25.0, live_perception=True))
+    bundle = load_trace_bundle(s1_trace, live_perception=True)
+    rep_s1_b0 = asyncio.run(run_replay(s1_trace, "direct", speedup=25, preloaded_bundle=bundle))
+    rep_s1_a = asyncio.run(run_replay(s1_trace, "matter", speedup=25, preloaded_bundle=bundle))
     assert (1.0 - rep_s1_a.total_tokens / rep_s1_b0.total_tokens) >= 0.85
     assert rep_s1_a.critical_recall == 1.0
     assert rep_s1_a.false_interruptions == 0
 
 
 def test_conformal_wake_gate_calibration_and_load_modulation() -> None:
-    traces_root = REPO_ROOT / "benchmarks" / "traces"
+    traces_root = REPO_ROOT / "benchmarks" / "calibration"
     results = run_conformal_pareto_sweep(traces_root, alphas=(0.02, 0.05, 0.15))
     assert len(results) == 3
     for r in results:
         assert r.empirical_fnr <= r.alpha + 1e-6
-        assert r.empirical_suppression_rate >= 0.40
+        assert (r.num_calibration, r.num_positives) == (216, 72)
+        assert r.true_negative_filter_rate > 0.50
+        assert r.dataset_hash and r.config_hash
 
     gate = ConformalWakeGate(alpha=0.03, tau_alpha=0.25)
     marginal_env = SignalEnvelope(
@@ -201,7 +218,17 @@ def test_conformal_wake_gate_calibration_and_load_modulation() -> None:
 
 def test_single_slot_stream_preemption_and_prefix_cache_resume() -> None:
     rows = asyncio.run(run_preemption_benchmark(backend_kind="mock", speedup=15.0))
-    by_mode = {r.preempt_mode: r for r in rows}
+    assert len(rows) == 8
+    for scenario in ("valid_state", "invalidated_state"):
+        group = [r for r in rows if r.scenario == scenario]
+        assert {r.preempt_mode for r in group} == set(PREEMPT_MODES)
+        assert len({(r.prompt_bytes, r.prompt_tokens) for r in group}) == 1
+        assert len({r.nonce for r in group}) == 4
+    invalid = {r.preempt_mode: r for r in rows if r.scenario == "invalidated_state"}
+    assert invalid["version_aware_resume"].recovery_action == "discard"
+    assert invalid["version_aware_resume"].total_logical_tokens < invalid["prefix_resume"].total_logical_tokens
+    by_mode = {r.preempt_mode: r for r in rows if r.scenario == "valid_state"}
+    assert by_mode["version_aware_resume"].recovery_action == "resume"
 
     # Preemption must drastically cut single-slot user Chat TTFT vs passive non-preemptive wait
     assert by_mode["prefix_resume"].chat_ttft_ms < by_mode["none"].chat_ttft_ms * 0.35
@@ -212,22 +239,331 @@ def test_single_slot_stream_preemption_and_prefix_cache_resume() -> None:
 
 def test_unseen_domain_guided_json_matter_graph_and_policy_ast() -> None:
     s6_trace = REPO_ROOT / "benchmarks" / "traces" / "s6_unseen_domains_ci_and_flight"
-    rep_b0 = asyncio.run(
-        run_replay(s6_trace, policy_mode="direct", concurrency=1, speedup=20.0, live_perception=True)
-    )
-    rep_a = asyncio.run(
-        run_replay(
-            s6_trace,
-            policy_mode="matter",
-            concurrency=1,
-            speedup=20.0,
-            live_perception=True,
-            semantic_mode="hybrid",
-            use_llm_policy_compiler=True,
-        )
-    )
-    assert (1.0 - rep_a.total_tokens / rep_b0.total_tokens) >= 0.65
-    assert rep_a.critical_recall == 1.0
-    assert rep_a.false_interruptions == 0
+    bundle = load_trace_bundle(s6_trace, live_perception=True)
+    reports = [asyncio.run(run_replay(s6_trace, mode, speedup=20, preloaded_bundle=bundle,
+                                      use_llm_policy_compiler=True)) for mode in ("direct", "matter")]
+    for report in reports:
+        assert any(u["purpose"] == "policy_compile" for u in report.usage_ledger)
+        _check_accounting(report)
+        _check_scoring(report, s6_trace)
+    assert reports[1].total_tokens < reports[0].total_tokens
+    assert reports[1].delivered_notify_count >= 1
+    assert reports[1].false_interruptions == reports[1].wrong_fact_notifications == 0
+    assert reports[1].chat_accuracy == 1.0
+    assert any(u["purpose"] == "semantic_extract" for u in reports[1].usage_ledger)
 
 
+def _check_scoring(report, trace):
+    score = evaluator.evaluate_run(trace, report.outbox_items, report.chat_replies)
+    for name, value in asdict(score).items():
+        assert getattr(report, name) == value
+
+
+def _check_accounting(report):
+    assert report.total_tokens == sum(u["prompt_tokens"] + u["completion_tokens"] for u in report.usage_ledger)
+    assert report.total_tokens == report.cached_tokens + report.uncached_prompt_tokens + report.completion_tokens
+    assert report.total_tokens == report.server_reported_tokens + report.estimated_tokens + report.mock_simulated_tokens
+    assert all(u["run_id"] == report.run_id for u in report.usage_ledger)
+
+
+def _event(i, text, at=0):
+    return SignalEnvelope(f"private-event-{i}", "office", Modality.TEXT, text, at, at, at,
+                          evidence_ref=f"media/private-file-{i}.png")
+
+
+@pytest.mark.parametrize("mode", [*POLICIES, "window"])
+def test_fair_context_aliases_digest_and_isolation(mode, tmp_path, monkeypatch):
+    prompts = []
+    generate = MockLowConcurrencyBackend.generate
+
+    async def capture(self, req, **kwargs):
+        prompts.append(req)
+        return await generate(self, req, **kwargs)
+
+    monkeypatch.setattr(MockLowConcurrencyBackend, "generate", capture)
+    bundle = ({"initial_matters": [{"matter_key": "lesson", "title": "排练", "location": "J731"}]},
+              [_event(1, "重要的公告资料可以在新建的资料库中查看。"), _event(2, "之后才出现的消息", 600)],
+              [ChatTurn("p", 0, "只提醒我火警，其他晚点汇总"), ChatTurn("q", 350, "排练在哪？")], {}, [])
+    opts = dict(speedup=25, db_path=str(tmp_path / "runs.db"), preloaded_bundle=bundle,
+                ablation={"no_wake_gate": True}, max_context_tokens=100)
+    runs = [asyncio.run(run_replay(tmp_path, mode, **opts)) for _ in range(2)]
+    assert runs[0].run_id != runs[1].run_id
+    for report in runs:
+        _check_accounting(report)
+        if mode == "chat_only":
+            assert report.llm_calls_signal == 0
+        else:
+            assert report.delivered_digest_count == 1
+            assert any(o["route"] == "digest" and "media/private-file-2.png" in o["evidence_refs"]
+                       for o in report.outbox_items)
+        if mode in ("window", "custom_window"):
+            assert report.policy_mode == "custom_window"
+        if mode == "deterministic_no_crc":
+            assert report.metadata["config"]["tau_drop"] == 0.24
+            assert report.metadata["config"]["preempt_mode"] == "none"
+    assert len(prompts) == sum(r.llm_calls_total for r in runs)
+    for req in prompts:
+        prompt = req.user_prompt + req.system_prompt
+        assert "private-event-" not in prompt and "private-file-" not in prompt and "media/" not in prompt
+        if req.purpose == "chat_qa":
+            context = req.user_prompt.split("快照:\n")[1].split("\n\n")[0]
+            assert "J731" in context and "之后才出现" not in context
+            assert estimate_tokens(context) <= 100
+            if mode not in ("matter", "deterministic_no_crc"):
+                assert "资料库" in context and "ev#001" in context
+        if req.purpose in ("signal_direct", "signal_batch", "digest"):
+            assert "ref#" in req.user_prompt
+
+
+def test_physical_gold_isolation(monkeypatch):
+    calls = []
+    generate = MockLowConcurrencyBackend.generate
+    load = evaluator.load_gold
+
+    async def capture(self, req, **kwargs):
+        result = await generate(self, req, **kwargs)
+        calls.append(req.purpose)
+        return result
+
+    def after_runtime(path):
+        calls.append("scored")
+        return load(path)
+
+    monkeypatch.setattr(MockLowConcurrencyBackend, "generate", capture)
+    monkeypatch.setattr(evaluator, "load_gold", after_runtime)
+    bundle = load_trace_bundle(GOLDEN_TRACE)
+    assert bundle[3] is None and not calls
+    report = asyncio.run(run_replay(GOLDEN_TRACE, "matter", preloaded_bundle=bundle, speedup=20))
+    assert calls[-2:] == ["digest", "scored"] and calls.count("scored") == 1
+    assert len(calls) == report.llm_calls_total + 1
+
+
+def test_s12_dependent_vs_independent_chat():
+    trace, = (REPO_ROOT / "benchmarks/blind_test").glob("s12_*")
+    report = asyncio.run(run_replay(trace, "matter", speedup=15))
+    turns = {c["query_kind"]: c for c in report.chat_replies}
+    assert turns["independent"]["waited_dependency_ms"] == 0
+    assert turns["dependent"]["waited_dependency_ms"] > 0
+    assert report.chat_accuracy == 1 and report.chat_first_correct_fact_p50_ms is not None
+    assert all(c["first_visible_token_ms"] <= c["first_meaningful_token_ms"] <= c["done_ms"]
+               for c in turns.values())
+    _check_accounting(report)
+    _check_scoring(report, trace)
+
+
+def test_version_aware_recovery_decisions_and_digest():
+    store = SQLiteStore()
+    try:
+        runtime = PersonalAgentRuntime("matter", SimpleNamespace(concurrency=1), store, lambda: 0)
+        delta = runtime.reducer.apply(_event(1, "排练改到 13:00"))
+        state = runtime.reducer.matters[delta.matter_key]
+        req = GenerationRequest("req", "t", "signal_matter", "background", "", "",
+                                bound_matter_key=delta.matter_key, bound_matter_rev=delta.rev, bound_policy_rev=1)
+        validate = runtime._make_recovery_validator(replace(delta))
+        assert validate(req, "", 0).action == RecoveryAction.RESUME
+        other = runtime.reducer.apply(_event(2, "讲座通知"))
+        batch = [delta, other]
+        verify = runtime._make_recovery_validator(batch=batch)
+        assert verify(req, "", 0).action == RecoveryAction.RESUME
+        state.rev += 1
+        state.summary = "排练改到 14:00"
+        decision = validate(req, "", 1)
+        assert decision.action == RecoveryAction.RESTART and "14:00" in decision.updated_user_prompt
+        assert verify(req, "", 1).action == RecoveryAction.RESTART and batch == [other]
+        assert runtime._make_recovery_validator(delta)(req, "", 1).action == RecoveryAction.DISCARD
+        runtime._dispatched.clear()
+        runtime._publish(delta, delta.new_summary, runtime.policy_engine.active_rule(0))
+        decision = runtime._make_recovery_validator(replace(delta))(req, "", 2)
+        assert decision.action == RecoveryAction.CORRECT and "[更正]" in decision.updated_user_prompt
+        assert "private-file-" not in decision.updated_user_prompt
+        runtime.policy_engine.apply_chat_customization("只提醒我紧急故障，其他忽略", 3)
+        assert verify(req, "", 3).action == RecoveryAction.DISCARD
+        assert validate(replace(req, bound_matter_rev=state.rev), "", 3).action == RecoveryAction.DISCARD
+        state.status = "cancelled"
+        assert validate(req, "", 4).action == RecoveryAction.DISCARD
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize("outcome", ["reroute", "incomplete", "restart"])
+def test_runtime_recovery_never_publishes_partial(outcome):
+    async def scenario():
+        store = SQLiteStore()
+        captured = []
+
+        async def execute(req, **kwargs):
+            captured.append(req)
+            usage = UsageRecord("t", req.request_id, 1, req.purpose, req.lane, "test", 2, 1, 0, 1, 2, 3)
+            if req.purpose == "digest":
+                return GenerationResult("已汇总", usage)
+            assert req.bound_matter_rev == 1 and req.bound_policy_rev == 1
+            if outcome == "incomplete":
+                return GenerationResult("半句", usage, incomplete=True)
+            if outcome == "reroute":
+                await runtime.handle_chat(ChatTurn("p", 0, "只提醒我系统报错，其他晚点汇总"))
+                decision = req.recovery_validator(req, "半句", 2)
+                assert decision.action == RecoveryAction.REROUTE
+                return GenerationResult("", usage, discarded_or_rerouted=True, recovery_action=decision.action)
+            await runtime.ingest_signal(_event(2, "排练改到 16:00", 1))
+            decision = req.recovery_validator(req, "半句", 2)
+            assert decision.action == RecoveryAction.RESTART and "16:00" in decision.updated_user_prompt
+            return GenerationResult("排练 16:00", usage, recovery_action=decision.action)
+
+        try:
+            gateway = SimpleNamespace(concurrency=1, current_utilization=lambda: 0, execute=execute)
+            runtime = PersonalAgentRuntime("matter", gateway, store, lambda: 3, window_ms=0)
+            await runtime.ingest_signal(_event(1, "排练改到 15:00"))
+            await runtime.flush_and_drain()
+            entry, = store.list_outbox()
+            assert "半句" not in entry["content"]
+            if outcome == "incomplete":
+                assert "[降级模板]" in entry["content"] and "15:00" in entry["content"]
+            elif outcome == "reroute":
+                assert entry["route"] == "digest" and runtime.metrics.revoked_outbox_count == 1
+                assert captured[-1].bound_policy_rev == 2
+            else:
+                assert entry["matter_rev"] == 2 and entry["evidence_refs"] == ["media/private-file-2.png"]
+                assert len(captured) == 1
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+def test_open_loop_smoke_and_no_chat_metrics():
+    report = asyncio.run(run_stress_test(speedup=100))
+    stress = report.stress
+    assert stress["duration_ms"] == 60_000 and stress["drain_ms"] >= 0
+    assert stress["chat_ttft_ms"] and stress["chat_ttft_p95_ms"] is None
+    assert max(s["active"] for s in stress["samples"]) == 1
+    assert stress["peak_rss_bytes"] > 0
+    _check_accounting(report)
+    empty = asyncio.run(run_replay(".", "direct", preloaded_bundle=({}, [], [], {}, [])))
+    assert empty.chat_ttft_p50_ms is None and empty.critical_notify_p50_ms is None
+
+
+def test_prompt_privacy_and_real_gateway_reroute(monkeypatch):
+    from pa.model import PriorityModelGateway
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        store = SQLiteStore()
+        backend = MockLowConcurrencyBackend(speedup=10)
+        generate = backend.generate
+        started = asyncio.Event()
+        prompts = []
+
+        def clock():
+            return int((loop.time() - start) * 10000)
+
+        async def capture(req, **opts):
+            prompts.append(req)
+            if req.purpose == "signal_matter":
+                started.set()
+                assert opts["abort_event"] is not None
+                await asyncio.wait_for(opts["abort_event"].wait(), timeout=1)
+            return await generate(req, **opts)
+
+        monkeypatch.setattr(backend, "generate", capture)
+        gateway = PriorityModelGateway(backend, store, now_ms_fn=clock)
+        runtime = PersonalAgentRuntime("matter", gateway, store, clock, window_ms=0, semantic_mode="rule",
+                                       use_llm_policy_compiler=True, ablation={"no_wake_gate": True})
+        try:
+            await runtime.ingest_signal(_event(1, "排练改到 16:00"))
+            await asyncio.wait_for(started.wait(), timeout=1)
+            await runtime.handle_chat(ChatTurn("p", clock(), "只提醒我系统报错，其他晚点汇总"))
+            await runtime.flush_and_drain()
+            assert gateway.stats.reroutes_completed == 1
+            digest, = store.list_outbox()
+            assert digest["route"] == "digest" and digest["evidence_refs"] == ["media/private-file-1.png"]
+            runtime.semantic_mode = "llm"
+            await runtime.ingest_signal(_event(2, "项目 X77 故障 private-event-2 media/private-file-2.png"))
+            await runtime.handle_chat(ChatTurn("q", clock(), "X77 现在状态如何？"))
+            await runtime.flush_and_drain()
+            assert not runtime._in_flight_batches and not runtime._tasks
+            mappings = dict(store.conn.execute("SELECT opaque_id, raw_value FROM opaque_mappings WHERE run_id=?",
+                                               (store.run_id,)))
+            assert mappings["ev#002"] == "private-event-2" and mappings["ref#002"] == "media/private-file-2.png"
+            purposes = {req.purpose for req in prompts}
+            assert purposes == {"signal_matter", "digest", "policy_compile", "semantic_extract", "chat_qa"}
+            for req in prompts:
+                visible = req.system_prompt + req.user_prompt
+                assert "private-event" not in visible and "private-file" not in visible
+                if req.purpose == "semantic_extract":
+                    assert "ev#002" in visible and "ref#002" in visible
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+def test_window_exact_dedup_and_model_requested_digest():
+    messages = [_event(1, "公园新开了书店"), _event(2, "公园新开了书店")]
+    payload = ({}, messages, [], {}, [])
+    for mode in ("direct", "direct_priority", "window"):
+        result = asyncio.run(run_replay(".", mode, preloaded_bundle=payload, speedup=50))
+        digest, = result.outbox_items
+        assert digest["route"] == "digest"
+        assert result.llm_calls_signal == (2 if mode == "window" else 3)
+        assert len(digest["evidence_refs"]) == (1 if mode == "window" else 2)
+
+
+def test_calibration_labels_held_out_and_required(tmp_path):
+    from pa.replay import evaluate_thresholds
+
+    folder = tmp_path / "custom"
+    folder.mkdir()
+    (folder / "manifest.json").write_text("{}")
+    (folder / "events.jsonl").write_text(json.dumps(_event(1, "收到").to_dict()))
+    with pytest.raises(FileNotFoundError):
+        run_conformal_pareto_sweep(tmp_path)
+    labels = folder / "event_labels.json"
+    labels.write_text(json.dumps({"private-event-1": {"is_critical_positive": True}}))
+    rows = run_conformal_pareto_sweep(tmp_path, (0.03,))
+    assert rows[0].num_positives == 1 and rows[0].pass_all_fallback
+    labels.write_text(json.dumps({"private-event-1": {"is_critical_positive": False}}))
+    held_out, = evaluate_thresholds(tmp_path, rows)
+    assert held_out["permanent_drop_fnr"] is None
+    assert held_out["true_negative_filter_rate"] == held_out["overall_wake_suppression_rate"] == 0
+
+
+def test_unrelated_chat_preempts_without_waiting_for_guided_extraction():
+    async def scenario():
+        store = SQLiteStore()
+        ready, release = asyncio.Event(), asyncio.Event()
+        now = 0
+
+        async def execute(req, **kwargs):
+            nonlocal now
+            usage = UsageRecord("t", req.request_id, 1, req.purpose, req.lane, "test", 2, 1, 0, 1, 2, 3)
+            if req.purpose == "semantic_extract":
+                assert req.lane == "background" and req.preemptible
+                ready.set()
+                await release.wait()
+                now = 10
+                return GenerationResult(json.dumps({"operations": [{
+                    "op": "upsert", "source_event_ids": ["ev#001"], "title": "排练",
+                    "matter_key": "topic:one", "location": "Q98", "notify_text": "排练在 Q98",
+                }]}), usage)
+            assert req.lane == "foreground" and kwargs["respect_priority"]
+            return GenerationResult(req.user_prompt, usage)
+
+        gateway = SimpleNamespace(concurrency=1, current_utilization=lambda: 0, execute=execute)
+        runtime = PersonalAgentRuntime("matter", gateway, store, lambda: now, semantic_mode="llm",
+                                       ablation={"no_wake_gate": True}, speedup=0.1)
+        try:
+            await runtime.ingest_signal(_event(1, "排练地点改为 Q98"))
+            dependent = asyncio.create_task(runtime.handle_chat(ChatTurn("q", 0, "排练地点在哪里？")))
+            await asyncio.wait_for(ready.wait(), 0.5)
+            assert not dependent.done()
+            independent = await asyncio.wait_for(runtime.handle_chat(ChatTurn("i", 0, "请问天气怎么样？")), 0.5)
+            assert independent.waited_dependency_ms == 0 and "Q98" not in independent.reply
+            release.set()
+            response = await dependent
+            assert response.waited_dependency_ms == 10 and "Q98" in response.reply
+            await runtime.flush_and_drain()
+        finally:
+            store.close()
+
+    asyncio.run(scenario())

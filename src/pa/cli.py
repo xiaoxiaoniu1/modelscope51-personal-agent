@@ -1,325 +1,174 @@
-"""CLI entry point (`pa perceive`, `pa calibrate`, `pa benchmark-preempt`, `pa replay`, `pa compare`, `pa suite`)."""
+"""Command line for replay, calibration, comparison and stress measurement."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from pa.replay import (
-    ReplayReport,
-    load_trace_bundle,
-    run_conformal_pareto_sweep,
-    run_preemption_benchmark,
-    run_replay,
+    PREEMPT_MODES, STAGES, ReplayReport, evaluate_thresholds, load_trace_bundle, load_trace_signals,
+    run_conformal_pareto_sweep, run_preemption_benchmark, run_replay, run_stress_test,
 )
+from pa.scheduler import POLICIES, AblationConfig
+
+
+def _rate(value):
+    return f"{value:.2%}" if value is not None else "N/A"
 
 
 def _format_markdown_comparison(reports: list[ReplayReport]) -> str:
-    b0 = next((r for r in reports if r.policy_mode == "direct"), reports[0])
+    first = reports[0]
+    baseline = next((r.total_tokens for r in reports if r.policy_mode == "direct"), None)
     lines = [
-        f"### Trace `{b0.trace_id}` · Concurrency = `{b0.concurrency}` · Model = `{b0.model_id}`",
+        f"### Trace `{first.trace_id}` · Concurrency = `{first.concurrency}` · Model = `{first.model_id}`",
         "",
-        "| Policy | LLM Calls (All / Signal) | Logical Tokens (All / Signal / Cached) | Token Saving (All / Signal) | Chat TTFT p50 | Critical Recall | False Interruptions | Revoked / Corrected |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Policy | Calls | All Logical Tokens | Cached / Uncached Prompt / Completion | Token Saving "
+        "| Chat TTFT p50 | QA Accuracy | On-Time / Eventual Recall | False Interruptions | Digest Recall |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    labels = {
-        "direct": "**B0** `direct` (逐条直推)",
-        "window": "**B2** `window` (窗口合批)",
-        "matter": "**A** `matter` (保形门控+事项图+抢占)",
-    }
     for r in reports:
-        all_save = (1.0 - r.total_tokens / b0.total_tokens) * 100.0 if b0.total_tokens else 0.0
-        sig_save = (1.0 - r.signal_tokens / b0.signal_tokens) * 100.0 if b0.signal_tokens else 0.0
-        save_col = "参照基线" if r.policy_mode == "direct" else f"**{all_save:.1f}%** / {sig_save:.1f}%"
+        saving = _rate(1 - r.total_tokens / baseline if baseline and r.policy_mode != "chat_only" else None)
+        ttft = f"{r.chat_ttft_p50_ms} ms" if r.chat_ttft_p50_ms is not None else "N/A"
         lines.append(
-            f"| {labels.get(r.policy_mode, r.policy_mode)} "
-            f"| {r.llm_calls_total} / {r.llm_calls_signal} "
-            f"| {r.total_tokens:,} / {r.signal_tokens:,} / {r.cached_tokens:,} "
-            f"| {save_col} "
-            f"| {r.chat_ttft_p50_ms} ms "
-            f"| {r.critical_recall * 100:.0f}% "
-            f"| {r.false_interruptions} ({r.false_interruption_rate * 100:.0f}%) "
-            f"| {r.revoked_outbox_count} / {r.correction_count} |"
+            f"| {POLICIES[r.policy_mode]} | {r.llm_calls_total} | {r.total_tokens:,} "
+            f"| {r.cached_tokens:,} / {r.uncached_prompt_tokens:,} / {r.completion_tokens:,} "
+            f"| {saving} | {ttft} | {_rate(r.chat_accuracy)} | {_rate(r.critical_recall)} / "
+            f"{_rate(r.eventual_critical_recall)} | {r.false_interruptions} | {_rate(r.digest_recall)} |"
         )
     return "\n".join(lines)
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="pa",
-        description="Low-concurrency Personal Agent runtime: Conformal Wake Gate, Guided-JSON Matter Graph & Stream Preemption",
-    )
+def build_parser():
+    parser = argparse.ArgumentParser(prog="pa")
     sub = parser.add_subparsers(dest="cmd", required=True)
-
-    def _add_common_args(p: argparse.ArgumentParser, include_trace: bool = True) -> None:
-        if include_trace:
-            p.add_argument("--trace", default="benchmarks/traces/s1_lab_meeting_storm")
-        p.add_argument("--concurrency", type=int, default=1, choices=[1, 2])
+    default_trace = "benchmarks/traces/s1_lab_meeting_storm"
+    perceive = sub.add_parser("perceive")
+    perceive.add_argument("--trace", default=default_trace)
+    perceive.add_argument("--use-source-priors", action="store_true")
+    cal = sub.add_parser("calibrate")
+    cal.add_argument("--calibration-root", default="benchmarks/calibration")
+    cal.add_argument("--eval-root", default="benchmarks/blind_test")
+    cal.add_argument("--traces-root", "--dev-root", default="benchmarks/traces")
+    for name in ("benchmark-preempt", "replay", "compare", "suite", "stress"):
+        p = sub.add_parser(name)
         p.add_argument("--backend", default="mock", choices=["mock", "openai"])
         p.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
-        p.add_argument("--model", default=None)
+        p.add_argument("--backend-profile", default="vllm")
+        p.add_argument("--model")
         p.add_argument("--api-key", default="EMPTY")
-        p.add_argument("--db-path", default=":memory:")
         p.add_argument("--speedup", type=float, default=10.0)
+        p.add_argument("--json", action="store_true")
+        if name == "benchmark-preempt":
+            p.add_argument("--stage", choices=STAGES, default="mid")
+            p.add_argument("--cache-state", choices=["cold", "warm"], default="cold")
+            p.add_argument("--seed", type=int, default=0)
+            continue
+        if name in ("replay", "compare"):
+            p.add_argument("--trace", default=default_trace)
+        if name in ("replay", "stress"):
+            p.add_argument("--policy", default="matter", choices=[*POLICIES, "window"])
+        if name == "suite":
+            p.add_argument("--traces-root", default="benchmarks/traces")
+        if name == "stress":
+            p.add_argument("--intensity", default="smoke_60s",
+                           choices=["light", "near_saturated", "overloaded", "smoke_60s"])
+            p.add_argument("--stress-root", default="benchmarks/stress")
+            p.add_argument("--sample-interval-ms", type=int, default=250)
+        p.add_argument("--concurrency", type=int, default=1, choices=[1, 2])
+        p.add_argument("--db-path", default=":memory:")
         p.add_argument("--window-ms", type=int, default=800)
-        p.add_argument("--preempt-mode", default="prefix_resume", choices=["none", "abort_restart", "prefix_resume"])
+        p.add_argument("--preempt-mode", default="version_aware_resume", choices=PREEMPT_MODES)
         p.add_argument("--semantic-mode", default="hybrid", choices=["hybrid", "llm", "rule"])
-        p.add_argument("--llm-policy", action="store_true", help="Compile NL policy via Guided-JSON LLM AST compiler")
-        p.add_argument("--alpha", type=float, default=0.03, help="Conformal missed-wake risk bound alpha")
+        p.add_argument("--llm-policy", action="store_true")
+        p.add_argument("--alpha", type=float, default=0.03)
+        p.add_argument("--max-context-tokens", type=int, default=600)
+        p.add_argument("--max-wait-s", type=float, default=5.0)
         p.add_argument("--live-perception", action="store_true", default=None)
-
-    p_perceive = sub.add_parser("perceive", help="Run Coarse-to-Fine OCR & Whisper ASR on a trace")
-    p_perceive.add_argument("--trace", default="benchmarks/traces/s1_lab_meeting_storm")
-
-    p_cal = sub.add_parser("calibrate", help="Run Split Conformal Risk Control Pareto sweep across alpha bounds")
-    p_cal.add_argument("--traces-root", default="benchmarks/traces")
-
-    p_pre = sub.add_parser(
-        "benchmark-preempt",
-        help="Benchmark single-slot SSE stream preemption + Prefix KV Cache continuation",
-    )
-    p_pre.add_argument("--backend", default="mock", choices=["mock", "openai"])
-    p_pre.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
-    p_pre.add_argument("--model", default=None)
-    p_pre.add_argument("--api-key", default="EMPTY")
-    p_pre.add_argument("--speedup", type=float, default=5.0)
-
-    p_replay = sub.add_parser("replay", help="Run a single policy on a multimodal trace")
-    _add_common_args(p_replay)
-    p_replay.add_argument("--policy", default="matter", choices=["direct", "window", "matter"])
-    p_replay.add_argument("--json", action="store_true")
-
-    p_cmp = sub.add_parser("compare", help="Run B0 (direct), B2 (window), and A (matter) side-by-side")
-    _add_common_args(p_cmp)
-
-    p_suite = sub.add_parser("suite", help="Run full B0 vs B2 vs A benchmark across all S1..S6 scenarios")
-    _add_common_args(p_suite, include_trace=False)
-    p_suite.add_argument("--traces-root", default="benchmarks/traces")
-
+        p.add_argument("--use-source-priors", action="store_true")
+        p.add_argument("--ablation", choices=list(AblationConfig.__dataclass_fields__))
     return parser
+
+
+def _calibrate(args):
+    target = Path(args.calibration_root) / "wake_gate_calibration.json"
+    rows = run_conformal_pareto_sweep(args.calibration_root, output_path=target)
+    print(f"{target} · n={rows[0].num_calibration} · positives={rows[0].num_positives}")
+    print("| Split | α | τ drop | Permanent Drop FNR | True Negative Filter Rate "
+          "| Overall Wake Suppression Rate | Pass-All Fallback |")
+    print("|---|---:|---:|---:|---:|---:|---|")
+    for split, metrics in (("calibration", map(asdict, rows)),
+                           ("blind", evaluate_thresholds(args.eval_root, rows)),
+                           ("dev", evaluate_thresholds(args.traces_root, rows))):
+        for row in metrics:
+            print(f"| {split} | {row['alpha']:.2f} | {row['tau_alpha']:.5f} | {_rate(row['permanent_drop_fnr'])} "
+                  f"| {_rate(row['true_negative_filter_rate'])} | {_rate(row['overall_wake_suppression_rate'])} "
+                  f"| {row['pass_all_fallback']} |")
+    print("N/A indicates missing event labels or an empty denominator.")
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-
     if args.cmd == "perceive":
-        manifest, _, _, _, p_stats = load_trace_bundle(args.trace, live_perception=True)
-        print(f"### Coarse-to-Fine Multimodal Perception · `{manifest.get('trace_id')}`\n")
-        print("| Event ID | Modality | Media File | Engine | Filter / Recheck | Conf. | Latency | Extracted Text |")
-        print("|---|---|---|---|---|---:|---:|---|")
-        for p in p_stats:
-            state = (
-                "Tier-1 Pixel Skip"
-                if p.skipped_by_tier1
-                else (
-                    "Tier-2 OCR Diff Skip"
-                    if p.skipped_by_tier2
-                    else ("Fine ROI 2.2x Rechecked" if p.fine_roi_rechecked else "Coarse Extracted")
-                )
-            )
-            print(
-                f"| `{p.event_id}` | `{p.modality}` | `{p.evidence_ref}` | `{p.engine}` "
-                f"| {state} | {p.min_confidence:.2f} | {p.latency_ms} ms | {p.extracted_text or '(静音跳过)'} |"
-            )
+        _, _, _, stats = load_trace_signals(args.trace, True, use_source_priors=args.use_source_priors)
+        for item in stats:
+            print(json.dumps(asdict(item), ensure_ascii=False))
         return 0
-
     if args.cmd == "calibrate":
-        rows = run_conformal_pareto_sweep(args.traces_root)
-        print("### Split Conformal Risk Control (CRC) Wake Gate Pareto Curve\n")
-        print("| Target Risk Bound `α` | Calibrated Threshold `τ_α` | Empirical Missed-Wake FNR | Empirical Recall | Wake Suppression Rate |")
-        print("|---:|---:|---:|---:|---:|")
-        for r in rows:
-            print(
-                f"| `{r.alpha:.2f}` | `{r.tau_alpha:.4f}` | `{r.empirical_fnr * 100:.2f}%` "
-                f"| `{(1.0 - r.empirical_fnr) * 100:.2f}%` | **`{r.empirical_suppression_rate * 100:.1f}%`** |"
-            )
+        _calibrate(args)
         return 0
-
+    opts = dict(backend_kind=args.backend, model_id=args.model, base_url=args.base_url,
+                api_key=args.api_key, speedup=args.speedup, backend_profile=args.backend_profile)
     if args.cmd == "benchmark-preempt":
-        rows = asyncio.run(
-            run_preemption_benchmark(
-                backend_kind=args.backend,
-                model_id=args.model,
-                base_url=args.base_url,
-                api_key=args.api_key,
-                speedup=args.speedup,
-            )
-        )
-        print("### Single-Slot (`concurrency=1`) Stream Preemption & Prefix-KV-Cache Resume Ablation\n")
-        print("| Preemption Policy | User Chat TTFT | Bg Total Completion | Decoded Tokens | Uncached Compute Tokens | Resume Cached Tokens | Preempt / Resume | Output Integrity |")
-        print("|---|---:|---:|---:|---:|---:|---:|---|")
-        for r in rows:
-            uncached_compute = max(0, r.total_logical_tokens - r.cached_tokens_on_resume)
-            print(
-                f"| `{r.preempt_mode}` | **{r.chat_ttft_ms} ms** | {r.bg_total_done_ms} ms "
-                f"| **{r.total_decoded_tokens:,}** "
-                f"| **{uncached_compute:,}** (logical {r.total_logical_tokens:,}) | **{r.cached_tokens_on_resume:,}** "
-                f"| {r.preemptions_triggered} / {r.resumes_completed} | `{r.bg_output_preview}...` |"
-            )
-        return 0
-
-    if args.cmd == "replay":
-        rep = asyncio.run(
-            run_replay(
-                trace_dir=args.trace,
-                policy_mode=args.policy,
-                concurrency=args.concurrency,
-                backend_kind=args.backend,
-                model_id=args.model,
-                base_url=args.base_url,
-                api_key=args.api_key,
-                db_path=args.db_path,
-                speedup=args.speedup,
-                window_ms=args.window_ms,
-                live_perception=args.live_perception,
-                preempt_mode=args.preempt_mode,
-                semantic_mode=args.semantic_mode,
-                use_llm_policy_compiler=args.llm_policy,
-                conformal_alpha=args.alpha,
-            )
-        )
+        rows = asyncio.run(run_preemption_benchmark(**opts, stage=args.stage, seed=args.seed,
+                                                     cache_state=args.cache_state))
         if args.json:
-            print(
-                json.dumps(
-                    {
-                        "trace_id": rep.trace_id,
-                        "policy": rep.policy_mode,
-                        "concurrency": rep.concurrency,
-                        "llm_calls_total": rep.llm_calls_total,
-                        "total_tokens": rep.total_tokens,
-                        "signal_tokens": rep.signal_tokens,
-                        "cached_tokens": rep.cached_tokens,
-                        "preemptions_triggered": rep.preemptions_triggered,
-                        "chat_ttft_p50_ms": rep.chat_ttft_p50_ms,
-                        "critical_recall": rep.critical_recall,
-                        "false_interruptions": rep.false_interruptions,
-                        "revoked_outbox_count": rep.revoked_outbox_count,
-                        "chat_replies": rep.chat_replies,
-                        "outbox_items": rep.outbox_items,
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                )
-            )
+            print(json.dumps(list(map(asdict, rows)), ensure_ascii=False))
         else:
-            print(_format_markdown_comparison([rep]))
+            print("| Scenario | Policy | Chat TTFT | Background | Logical Tokens | Decoded | Recovery |")
+            print("|---|---|---:|---:|---:|---:|---|")
+            for r in rows:
+                print(f"| {r.scenario} | {r.preempt_mode} | {r.chat_ttft_ms} ms | {r.bg_total_done_ms} ms "
+                      f"| {r.total_logical_tokens} | {r.total_decoded_tokens} | {r.recovery_action} |")
         return 0
 
-    if args.cmd == "compare":
-        bundle = load_trace_bundle(args.trace, live_perception=args.live_perception)
-        reports: list[ReplayReport] = []
-        for mode in ("direct", "window", "matter"):
-            db_target = ":memory:" if args.db_path == ":memory:" else f"{args.db_path}.{mode}.sqlite3"
-            rep = asyncio.run(
-                run_replay(
-                    trace_dir=args.trace,
-                    policy_mode=mode,
-                    concurrency=args.concurrency,
-                    backend_kind=args.backend,
-                    model_id=args.model,
-                    base_url=args.base_url,
-                    api_key=args.api_key,
-                    db_path=db_target,
-                    speedup=args.speedup,
-                    window_ms=args.window_ms,
-                    preempt_mode=args.preempt_mode,
-                    semantic_mode=args.semantic_mode,
-                    use_llm_policy_compiler=args.llm_policy,
-                    conformal_alpha=args.alpha,
-                    preloaded_bundle=bundle,
-                )
-            )
-            reports.append(rep)
-        print(_format_markdown_comparison(reports))
+    inputs = dict(live_perception=args.live_perception, use_source_priors=args.use_source_priors,
+                  ablation={args.ablation: True} if args.ablation else None)
+    opts.update(**inputs, concurrency=args.concurrency, db_path=args.db_path, window_ms=args.window_ms,
+                preempt_mode=args.preempt_mode, semantic_mode=args.semantic_mode,
+                use_llm_policy_compiler=args.llm_policy, conformal_alpha=args.alpha,
+                max_context_tokens=args.max_context_tokens, max_wait_s=args.max_wait_s)
+    if args.cmd == "stress":
+        report = asyncio.run(run_stress_test(args.intensity, args.policy, args.stress_root,
+                                             args.sample_interval_ms, **opts))
+        if args.json:
+            print(json.dumps(asdict(report), ensure_ascii=False))
+        else:
+            print(_format_markdown_comparison([report]))
+            print(json.dumps(report.stress))
         return 0
-
     if args.cmd == "suite":
-        root = Path(args.traces_root).expanduser().resolve()
-        scenario_dirs = sorted(p for p in root.iterdir() if p.is_dir() and p.name.startswith("s"))
-        rows_md: list[str] = [
-            f"### Multimodal Benchmark Suite (`concurrency={args.concurrency}`, `semantic={args.semantic_mode}`, `preempt={args.preempt_mode}`)",
-            "",
-            "| Scenario | B0 Tokens (Calls) | B2 Tokens (Saving) | A Tokens (All / Signal Saving) | A Cached Toks | B0 → A Chat TTFT | A Recall / False Int. | Note |",
-            "|---|---:|---:|---:|---:|---:|---:|---|",
-        ]
-        sum_b0 = 0
-        sum_a = 0
-        sum_cached = 0
-        sum_b0_main = 0
-        sum_a_main = 0
-        sum_cached_main = 0
-        for sdir in scenario_dirs:
-            bundle = load_trace_bundle(sdir, live_perception=True)
-            manifest = bundle[0]
-            is_boundary = bool(manifest.get("is_boundary_counterexample", False))
-            reps: dict[str, ReplayReport] = {}
-            for mode in ("direct", "window", "matter"):
-                db_target = (
-                    ":memory:"
-                    if args.db_path == ":memory:"
-                    else f"{args.db_path}.{sdir.name}.{mode}.sqlite3"
-                )
-                reps[mode] = asyncio.run(
-                    run_replay(
-                        trace_dir=sdir,
-                        policy_mode=mode,
-                        concurrency=args.concurrency,
-                        backend_kind=args.backend,
-                        model_id=args.model,
-                        base_url=args.base_url,
-                        api_key=args.api_key,
-                        db_path=db_target,
-                        speedup=args.speedup,
-                        window_ms=args.window_ms,
-                        preempt_mode=args.preempt_mode,
-                        semantic_mode=args.semantic_mode,
-                        use_llm_policy_compiler=args.llm_policy,
-                        conformal_alpha=args.alpha,
-                        preloaded_bundle=bundle,
-                    )
-                )
-            b0, b2, a = reps["direct"], reps["window"], reps["matter"]
-            s_b2 = (1.0 - b2.total_tokens / b0.total_tokens) * 100.0
-            s_a_all = (1.0 - a.total_tokens / b0.total_tokens) * 100.0
-            s_a_sig = (1.0 - a.signal_tokens / b0.signal_tokens) * 100.0
-            sum_b0 += b0.total_tokens
-            sum_a += a.total_tokens
-            sum_cached += a.cached_tokens
-            if not is_boundary:
-                sum_b0_main += b0.total_tokens
-                sum_a_main += a.total_tokens
-                sum_cached_main += a.cached_tokens
-            note = "边界反例(无冗余急事撞车)" if is_boundary else str(manifest.get("tag", "日常多模态高频流"))
-            rows_md.append(
-                f"| `{sdir.name}` | {b0.total_tokens:,} ({b0.llm_calls_total}) "
-                f"| {b2.total_tokens:,} ({s_b2:.1f}%) "
-                f"| **{a.total_tokens:,}** (**{s_a_all:.1f}%** / {s_a_sig:.1f}%) "
-                f"| {a.cached_tokens:,} "
-                f"| {b0.chat_ttft_p50_ms} → **{a.chat_ttft_p50_ms} ms** "
-                f"| {a.critical_recall * 100:.0f}% / {a.false_interruptions} "
-                f"| {note} |"
-            )
-        if sum_b0_main > 0:
-            main_save = (1.0 - sum_a_main / sum_b0_main) * 100.0
-            net_main_save = (1.0 - max(0, sum_a_main - sum_cached_main) / sum_b0_main) * 100.0
-            all_save = (1.0 - sum_a / sum_b0) * 100.0
-            main_note = (
-                f"逻辑达标 (≥80%, 扣缓存净省 {net_main_save:.1f}%)"
-                if main_save >= 80.0
-                else f"逻辑降幅 {main_save:.1f}% (扣缓存净省 {net_main_save:.1f}%)"
-            )
-            rows_md.append(
-                f"| **合计 (日常与跨领域主场景)** | **{sum_b0_main:,}** | — | **{sum_a_main:,}** (**{main_save:.1f}%**) | **{sum_cached_main:,}** | — | — | {main_note} |"
-            )
-            rows_md.append(
-                f"| **合计 (含 S5 极端反例)** | **{sum_b0:,}** | — | **{sum_a:,}** (**{all_save:.1f}%**) | **{sum_cached:,}** | — | — | 含零冗余压力边界 |"
-            )
-        print("\n".join(rows_md))
-        return 0
-
-    return 1
+        traces = sorted(p.parent for p in Path(args.traces_root).glob("*/manifest.json")
+                        if json.loads(p.read_text()).get("counted_in_suite", True))
+    else:
+        traces = [Path(args.trace)]
+    totals = dict.fromkeys(POLICIES, 0)
+    for trace in traces:
+        bundle = load_trace_bundle(trace, **inputs)
+        modes = [args.policy] if args.cmd == "replay" else POLICIES
+        reports = [asyncio.run(run_replay(trace, mode, preloaded_bundle=bundle, **opts)) for mode in modes]
+        for r in reports:
+            totals[r.policy_mode] += r.total_tokens
+        if args.json:
+            for r in reports:
+                print(json.dumps({**asdict(r), "policy": r.policy_mode}, ensure_ascii=False))
+        else:
+            print(_format_markdown_comparison(reports))
+    if args.cmd == "suite" and not args.json and totals["direct"]:
+        print(f"Token Saving (A vs B0, all traces) = {1 - totals['matter']/totals['direct']:.2%}")
+    return 0
 
 
 if __name__ == "__main__":

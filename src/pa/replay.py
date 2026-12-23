@@ -1,35 +1,45 @@
-"""
-Open-loop multimodal replay engine, single-slot Preemption + Prefix-Cache Resume benchmark,
-Conformal Risk Pareto calibration sweep, and isolated gold evaluator.
-"""
+"""Open-loop signal replay, independent calibration and measured preemption experiments."""
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import random
+import resource
+import shutil
 import statistics
+import subprocess
+import sys
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
+from pa import evaluator, perception
 from pa.model import (
-    GenerationRequest,
-    MockLowConcurrencyBackend,
-    ModelBackend,
-    OpenAICompatibleBackend,
-    PriorityModelGateway,
+    GenerationRequest, MockLowConcurrencyBackend, ModelBackend, OpenAICompatibleBackend,
+    PriorityModelGateway, TokenizerAdapter,
 )
 from pa.perception import MultimodalPerceptionPipeline, PerceptionResult
-from pa.scheduler import PersonalAgentRuntime
-from pa.schema import ActionRoute, ChatTurn, MatterState, Modality, SignalEnvelope
+from pa.reducer import MatterReducer
+from pa.scheduler import AblationConfig, PersonalAgentRuntime
+from pa.schema import (
+    ActionRoute, ChatTurn, MatterState, Modality, PolicyException, PolicyRule,
+    RecoveryAction, RecoveryDecision, RunMetadata, SignalEnvelope,
+)
 from pa.store import SQLiteStore
-from pa.wake_gate import ConformalCalibrationResult, ConformalWakeGate
+from pa.wake_gate import ConformalCalibrationResult, ConformalWakeGate, save_calibration_artifact
+
+PREEMPT_MODES = ("none", "abort_restart", "prefix_resume", "version_aware_resume")
+STAGES = ("prefill", "early", "mid", "late", "multi")
+SCENARIOS = ("valid_state", "invalidated_state")
 
 
 @dataclass(slots=True)
-class ReplayReport:
+class ReplayReport(evaluator.EvaluationResult):
     trace_id: str
+    run_id: str
     policy_mode: str
     concurrency: int
     model_id: str
@@ -39,24 +49,373 @@ class ReplayReport:
     total_tokens: int
     signal_tokens: int
     cached_tokens: int
+    uncached_prompt_tokens: int
+    completion_tokens: int
+    preempted_tokens: int
+    restart_tokens: int
+    resume_tokens: int
+    server_reported_tokens: int
+    estimated_tokens: int
+    mock_simulated_tokens: int
     preemptions_triggered: int
-    chat_ttft_p50_ms: int
-    chat_ttft_max_ms: int
-    delivered_notify_count: int
-    delivered_digest_count: int
+    recovery_stats: dict[str, int]
+    chat_ttft_max_ms: int | None
+    critical_notify_p50_ms: int | None
     revoked_outbox_count: int
-    correction_count: int
-    critical_recall: float
-    false_interruptions: int
-    false_interruption_rate: float
-    outbox_items: list[dict[str, Any]]
-    chat_replies: list[dict[str, Any]]
+    perception_calls: int
+    perception_total_ms: int
+    outbox_items: list[dict]
+    chat_replies: list[dict]
     perception_stats: list[PerceptionResult]
+    usage_ledger: list[dict]
+    event_decisions: list[dict]
+    metadata: dict = field(default_factory=dict)
+    stress: dict = field(default_factory=dict)
+
+
+def _cpu_perception(pipeline, env, base):
+    """Retry failed native GPU initialization using installed CPU engines."""
+    path = base / env.evidence_ref
+    start = time.monotonic()
+    same_text = False
+    if env.modality == Modality.AUDIO:
+        args = [shutil.which("whisper-cli") or "whisper-cpp", "-ng", "-m", str(perception.DEFAULT_WHISPER_MODEL),
+                "-f", str(path), "-l", "zh", "-nt", "-np"]
+        if pipeline.whisper_prompt:
+            args.extend(["--prompt", pipeline.whisper_prompt])
+        result = subprocess.run(args, check=True, capture_output=True, text=True)
+        text = perception._clean_asr_text(result.stdout)
+        engine = "whisper.cpp-cpu"
+    else:
+        result = subprocess.run(["tesseract", str(path), "stdout", "-l", "chi_sim+eng"],
+                                check=True, capture_output=True, text=True)
+        text = perception._clean_ocr_text(result.stdout)
+        engine = "tesseract-cpu"
+        norm = perception._normalize_for_text_diff(text)
+        env.frame_hash = "ocrsha:" + hashlib.sha256(norm.encode()).hexdigest()[:16]
+        src = env.source
+        if env.event_time_ms >= int(pipeline._prev_pixel_sha_by_source.get(f"{src}:ts", 0)):
+            same_text = pipeline._prev_norm_ocr_by_source.get(src) == norm
+            pipeline._prev_norm_ocr_by_source[src] = norm
+            pipeline._prev_pixel_sha_by_source[src] = perception.compute_file_sha256(path)
+            pipeline._prev_pixel_sha_by_source[f"{src}:ts"] = str(env.event_time_ms)
+            pipeline._prev_semantic_hash_by_source[src] = env.frame_hash
+    elapsed = int((time.monotonic() - start) * 1000)
+    return replace(env, observed_text=text), PerceptionResult(
+        env.event_id, env.modality, env.evidence_ref, False, same_text, text, env.frame_hash, elapsed, engine,
+    )
+
+
+def _read_lines(path):
+    return [json.loads(s) for s in path.read_text(encoding="utf-8").splitlines() if s.strip()]
+
+
+def load_trace_signals(trace_dir: str | Path, live_perception: bool | None = None, *,
+                       ablation: dict[str, bool] | None = None, use_source_priors: bool = False):
+    base = Path(trace_dir).expanduser().resolve()
+    manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
+    events = [SignalEnvelope.from_dict(row) for row in _read_lines(base / "events.jsonl")]
+    chat_file = base / "chat.jsonl"
+    chats = [ChatTurn.from_dict(row) for row in _read_lines(chat_file)] if chat_file.exists() else []
+    media = (Modality.IMAGE, Modality.AUDIO)
+    if live_perception is None:
+        live_perception = manifest.get("requires_live_perception") or any(
+            e.modality in media and not e.observed_text.strip() for e in events
+        )
+    a = AblationConfig(**(ablation or {}))
+    priors = use_source_priors or a.with_source_priors
+    stats = []
+    pipeline = MultimodalPerceptionPipeline(
+        confidence_threshold=0 if a.no_roi_recheck else 0.82,
+        whisper_prompt=manifest.get("whisper_prompt", "") if priors else "",
+    )
+    events.sort(key=lambda e: e.ingest_time_ms)
+    for i, env in enumerate(events):
+        if env.modality not in media or not env.evidence_ref:
+            continue
+        if not (base / env.evidence_ref).is_file():
+            raise FileNotFoundError(base / env.evidence_ref)
+        if not live_perception:
+            continue
+        if a.no_frame_diff:
+            pipeline._prev_pixel_sha_by_source.clear()
+            pipeline._prev_norm_ocr_by_source.clear()
+        start = time.monotonic()
+        try:
+            events[i], result = pipeline.process_envelope(env, base, update_ready_time=False)
+        except subprocess.CalledProcessError as exc:
+            if sys.platform != "darwin" or Path(exc.cmd[0]).name not in (
+                "macos_vision_ocr", "whisper-cli", "whisper-cpp"
+            ):
+                raise
+            events[i], result = _cpu_perception(pipeline, env, base)
+            result.latency_ms = int((time.monotonic() - start) * 1000)
+        stats.append(result)
+    events.sort(key=lambda e: e.ready_time_ms)
+    chats.sort(key=lambda c: c.at_ms)
+    return manifest, events, chats, stats
+
+
+def load_trace_bundle(trace_dir, live_perception=None, **kwargs):
+    """Keep the legacy five-tuple interface, with no answer key in the input."""
+    manifest, events, chats, stats = load_trace_signals(trace_dir, live_perception, **kwargs)
+    return manifest, events, chats, None, stats
+
+
+def build_backend(backend_kind: str, model_id: str | None = None,
+                  base_url: str = "http://127.0.0.1:8000/v1", api_key: str = "EMPTY",
+                  speedup: float = 10.0, backend_profile: str = "vllm") -> ModelBackend:
+    if backend_kind == "mock":
+        return MockLowConcurrencyBackend(model_id=model_id or "mock-qwen3-4b-q4", speedup=speedup)
+    if backend_kind == "openai":
+        return OpenAICompatibleBackend(base_url=base_url, model_id=model_id or "qwen3-4b",
+                                       api_key=api_key, backend_profile=backend_profile)
+    raise ValueError(f"Unknown backend_kind: {backend_kind}")
+
+
+def _initial(manifest):
+    return [MatterState(**{"owner": "demo-user", "scope": "group-chat", **row})
+            for row in manifest.get("initial_matters", [])]
+
+
+def _policy(manifest):
+    raw = manifest.get("initial_policy")
+    if not raw:
+        return None
+    exceptions = [PolicyException(**{**e, "action": ActionRoute(e["action"])}) for e in raw.get("exceptions", [])]
+    return PolicyRule(**{"policy_rev": 1, **raw, "exceptions": exceptions,
+                         "default_action": ActionRoute(raw.get("default_action", "notify"))})
+
+
+async def run_replay(
+    trace_dir: str | Path, policy_mode: str, concurrency: int = 1, backend_kind: str = "mock",
+    model_id: str | None = None, base_url: str = "http://127.0.0.1:8000/v1", api_key: str = "EMPTY",
+    db_path: str = ":memory:", speedup: float = 10.0, window_ms: int = 800,
+    live_perception: bool | None = None, preempt_mode: str = "version_aware_resume",
+    semantic_mode: str = "hybrid", use_llm_policy_compiler: bool = False, conformal_alpha: float = 0.03,
+    preloaded_bundle=None, ablation: dict[str, bool] | None = None, max_context_tokens: int = 600,
+    use_source_priors: bool = False, max_wait_s: float = 5.0, backend_profile: str = "vllm",
+    git_commit: str = "", dataset_hash: str = "", sample_interval_ms: int = 0,
+) -> ReplayReport:
+    bundle = preloaded_bundle or load_trace_bundle(
+        trace_dir, live_perception, ablation=ablation, use_source_priors=use_source_priors,
+    )
+    manifest, events, chats, supplied_gold, perception_results = bundle
+    trace_id = str(manifest.get("trace_id", Path(trace_dir).name))
+    speed = 1.0 if backend_kind == "openai" and speedup == 10.0 else max(0.1, speedup)
+    store = SQLiteStore(db_path)
+    started = time.monotonic()
+    samples = []
+    tasks = []
+    runtime = None
+
+    def clock():
+        return int((time.monotonic() - started) * 1000 * speed)
+
+    async def sample():
+        while True:
+            usage = resource.getrusage(resource.RUSAGE_SELF)
+            samples.append({"at_ms": clock(), "queue_depth": len(gateway._waiters),
+                            "active": gateway._active_total, "cpu_seconds": time.process_time() - cpu_start,
+                            "peak_rss_bytes": usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)})
+            await asyncio.sleep(sample_interval_ms / 1000 / speed)
+
+    try:
+        backend = build_backend(backend_kind, model_id, base_url, api_key, speed, backend_profile)
+        gateway = PriorityModelGateway(backend, store, concurrency, policy_mode != "direct", preempt_mode, clock)
+        runtime = PersonalAgentRuntime(
+            policy_mode, gateway, store, clock, trace_id, _initial(manifest), _policy(manifest),
+            window_ms, speed, semantic_mode, use_llm_policy_compiler, conformal_alpha,
+            max_context_tokens, max_wait_s, ablation, use_source_priors, preempt_mode,
+        )
+        config = dict(speedup=speed, window_ms=window_ms, semantic_mode=runtime.semantic_mode,
+                      preempt_mode=gateway.preempt_mode, conformal_alpha=conformal_alpha,
+                      calibration_source=runtime.wake_gate.calibration_source, tau_drop=runtime.wake_gate.tau_drop,
+                      max_context_tokens=max_context_tokens, max_wait_s=max_wait_s, ablation=ablation or {},
+                      use_source_priors=runtime.use_source_priors, use_llm_policy_compiler=use_llm_policy_compiler,
+                      backend_profile=backend_profile if backend_kind == "openai" else "mock",
+                      capabilities=asdict(gateway.capabilities))
+        metadata = RunMetadata(store.run_id, trace_id, runtime.policy_mode, concurrency, backend.model_id,
+                               backend_kind, git_commit, dataset_hash or manifest.get("sha256", ""),
+                               json.dumps(config, sort_keys=True), datetime.now(timezone.utc).isoformat())
+        store.save_run_metadata(metadata)
+        # Stable order for equal timestamps: all ready observations, then foreground arrivals.
+        arrivals = [(e.ready_time_ms, e) for e in events] + [(q.at_ms, q) for q in chats]
+        arrivals.sort(key=lambda pair: pair[0])
+        started = time.monotonic()
+        cpu_start = time.process_time()
+        sampler = asyncio.create_task(sample()) if sample_interval_ms else None
+        if sampler:
+            tasks.append(sampler)
+        for at, item in arrivals:
+            if at > clock():
+                await asyncio.sleep((at - clock()) / 1000 / speed)
+            if isinstance(item, ChatTurn):
+                tasks.append(asyncio.create_task(runtime.handle_chat(item)))
+                await asyncio.sleep(0)
+            else:
+                await runtime.ingest_signal(replace(item, metadata=dict(item.metadata)))
+        stream_end = arrivals[-1][0] if arrivals else 0
+        if sampler:
+            stream_end = max(stream_end, manifest.get("duration_ms", 0))
+            await asyncio.sleep(max(0, stream_end - clock()) / 1000 / speed)
+        await asyncio.gather(*(t for t in tasks if t is not sampler))
+        await runtime.flush_and_drain()
+        drain = max(0, clock() - stream_end)
+        cpu = time.process_time() - cpu_start
+        if sampler:
+            sampler.cancel()
+            await asyncio.gather(sampler, return_exceptions=True)
+        usages = store.list_usage()
+        outbox = store.list_outbox()
+        # The only file reader of evaluation labels is the post-run scorer.
+        gold = supplied_gold if supplied_gold is not None else evaluator.load_gold(trace_dir)
+        report = _evaluate_run(trace_id, runtime.policy_mode, concurrency, backend.model_id,
+                               runtime, gateway, usages, outbox, gold, perception_results)
+        report.metadata = {**asdict(metadata), "config": config}
+        if sampler:
+            latencies = [q["ttft_ms"] for q in report.chat_replies if not q["is_policy_update"]]
+            percentiles = statistics.quantiles(latencies, n=100, method="inclusive") if len(latencies) >= 20 else []
+            report.stress = dict(
+                samples=samples, duration_ms=stream_end, drain_ms=drain, cpu_seconds=cpu,
+                peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024),
+                background_starvation_count=sum(u.lane == "background" and u.exec_started_ms is not None
+                                                and u.exec_started_ms - u.submitted_ms >= gateway.max_bg_wait_ms
+                                                for u in usages),
+                chat_ttft_ms=latencies if not percentiles else [],
+                chat_ttft_p50_ms=report.chat_ttft_p50_ms,
+                chat_ttft_p95_ms=percentiles[94] if percentiles else None,
+                chat_ttft_p99_ms=percentiles[98] if percentiles else None,
+            )
+        return report
+    finally:
+        if runtime is not None:
+            tasks.extend(runtime._tasks)
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        store.close()
+
+
+async def run_stress_test(intensity="smoke_60s", policy_mode="matter", stress_root="benchmarks/stress",
+                          sample_interval_ms=250, **kwargs):
+    if sample_interval_ms <= 0:
+        raise ValueError("Sampling interval must be positive")
+    path = Path(stress_root) / ("stress_" + intensity.removeprefix("stress_"))
+    return await run_replay(path, policy_mode, sample_interval_ms=sample_interval_ms, **kwargs)
+
+
+def _evaluate_run(trace_id, policy_mode, concurrency, model_id, runtime, gateway, usages, outbox,
+                  gold, perception_results) -> ReplayReport:
+    replies = [{**asdict(c), "ttft_ms": c.ttft_ms} for c in runtime.metrics.chat_responses]
+    score = evaluator.evaluate_run(gold, outbox, replies)
+    signal = [u for u in usages if u.purpose not in ("chat_qa", "policy_compile", "policy_parse")]
+    stats = gateway.stats
+    store = getattr(runtime, "store", None)
+    return ReplayReport(
+        **asdict(score), trace_id=trace_id, run_id=store.run_id if store else "", policy_mode=policy_mode,
+        concurrency=concurrency, model_id=model_id, total_signals=runtime.metrics.total_signals,
+        llm_calls_total=len(usages), llm_calls_signal=len(signal),
+        total_tokens=sum(u.total_tokens for u in usages), signal_tokens=sum(u.total_tokens for u in signal),
+        cached_tokens=sum(u.cached_tokens for u in usages),
+        uncached_prompt_tokens=sum(u.uncached_prompt_tokens for u in usages),
+        completion_tokens=sum(u.completion_tokens for u in usages),
+        preempted_tokens=sum(u.total_tokens for u in usages if u.status in ("preempted", "incomplete_aborted")),
+        restart_tokens=sum(u.total_tokens for u in usages if u.recovery_action in ("restart", "correct")),
+        resume_tokens=sum(u.total_tokens for u in usages if u.recovery_action == "resume"),
+        server_reported_tokens=sum(u.total_tokens for u in usages if u.usage_source == "server_reported"),
+        estimated_tokens=sum(u.total_tokens for u in usages if u.usage_source == "tokenizer_estimated"),
+        mock_simulated_tokens=sum(u.total_tokens for u in usages if u.usage_source == "mock_simulated"),
+        preemptions_triggered=stats.preemptions_triggered,
+        recovery_stats=asdict(stats) if hasattr(stats, "__dataclass_fields__") else vars(stats),
+        chat_ttft_max_ms=max((r["ttft_ms"] for r in replies if not r["is_policy_update"]), default=None),
+        critical_notify_p50_ms=int(statistics.median(score.critical_notify_latency_ms))
+        if score.critical_notify_latency_ms else None,
+        revoked_outbox_count=runtime.metrics.revoked_outbox_count,
+        perception_calls=sum(not p.skipped_by_tier1 and p.engine != "vad-silence-gate" for p in perception_results),
+        perception_total_ms=sum(p.latency_ms for p in perception_results),
+        outbox_items=outbox, chat_replies=replies, perception_stats=perception_results,
+        usage_ledger=[asdict(u) for u in usages], event_decisions=store.list_decisions() if store else [],
+    )
+
+
+def _scores(root, *, calibration):
+    gate = ConformalWakeGate(tau_alpha=0, use_urgent_hint=False)
+    digest = hashlib.sha256()
+    scores = []
+    for manifest_path in sorted(Path(root).glob("*/manifest.json")):
+        folder = manifest_path.parent
+        manifest, events, _, _ = load_trace_signals(folder)
+        if not manifest.get("counted_in_suite", True):
+            continue
+        if calibration and manifest.get("split", "calibration") != "calibration":
+            raise ValueError(f"Not a calibration trace: {folder}")
+        path = folder / "event_labels.json"
+        labels = json.loads(path.read_text()) if path.exists() or calibration else None
+        if labels is not None and set(labels) != {e.event_id for e in events}:
+            raise ValueError(f"Incomplete label coverage: {folder}")
+        for source in (manifest_path, folder / "events.jsonl", path):
+            if source.exists():
+                digest.update(hashlib.sha256(source.read_bytes()).digest())
+        reducer = MatterReducer(_initial(manifest))
+        gate.reset_stream_state()
+        for env in events:
+            label = labels[env.event_id]["is_critical_positive"] if labels is not None else None
+            if labels is not None and type(label) is not bool:
+                raise ValueError(f"Expected a boolean label for {env.event_id}")
+            scores.append((gate.decide(env, reducer.matters).score, label))
+            reducer.apply(env)
+    if not scores:
+        raise ValueError(f"No traces in {root}")
+    return scores, digest.hexdigest()
+
+
+def run_conformal_pareto_sweep(
+    calibration_root: str | Path = "benchmarks/calibration",
+    alphas: tuple[float, ...] = (0.01, 0.03, 0.05, 0.10, 0.20, 0.30),
+    *, output_path: str | Path | None = None,
+) -> list[ConformalCalibrationResult]:
+    scores, dataset_hash = _scores(calibration_root, calibration=True)
+    gate = ConformalWakeGate(tau_alpha=0, use_urgent_hint=False)
+    config = dict(bias=gate.bias, weights=gate.weights, use_source_priors=False, order="ready_time_ms",
+                  context="sequential_reducer", window_size=16)
+    config_hash = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
+    results = [gate.calibrate_from_labeled_scores(scores, alpha, dataset_hash, config_hash) for alpha in alphas]
+    if output_path is not None:
+        path = Path(output_path)
+        save_calibration_artifact(path, scores, alphas, dataset_hash, {**config, "config_hash": config_hash})
+        data = json.loads(path.read_text())
+        data.update(num_samples=len(scores), num_positives=sum(pos for _, pos in scores))
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return results
+
+
+def evaluate_thresholds(root, results):
+    scores, _ = _scores(root, calibration=False)
+    positives = [s for s, y in scores if y is True]
+    negatives = [s for s, y in scores if y is False]
+    complete = len(positives) + len(negatives) == len(scores)
+    for result in results:
+        tau = result.tau_alpha
+        yield dict(alpha=result.alpha, tau_alpha=tau, pass_all_fallback=result.pass_all_fallback,
+                   num_samples=len(scores), num_labeled=len(positives) + len(negatives),
+                   permanent_drop_fnr=sum(s < tau for s in positives) / len(positives)
+                   if complete and positives else None,
+                   true_negative_filter_rate=sum(s < tau for s in negatives) / len(negatives)
+                   if complete and negatives else None,
+                   overall_wake_suppression_rate=sum(s < tau for s, _ in scores) / len(scores))
 
 
 @dataclass(slots=True)
 class PreemptionBenchmarkRow:
     preempt_mode: str
+    scenario: str
+    stage: str
+    cache_state: str
+    nonce: str
+    prompt_bytes: int
+    prompt_tokens: int
     chat_ttft_ms: int
     bg_total_done_ms: int
     total_logical_tokens: int
@@ -64,444 +423,103 @@ class PreemptionBenchmarkRow:
     cached_tokens_on_resume: int
     preemptions_triggered: int
     resumes_completed: int
+    recovery_action: str
     bg_output_preview: str
-
-
-def load_trace_bundle(
-    trace_dir: str | Path,
-    live_perception: bool | None = None,
-) -> tuple[
-    dict[str, Any],
-    list[SignalEnvelope],
-    list[ChatTurn],
-    dict[str, Any],
-    list[PerceptionResult],
-]:
-    base = Path(trace_dir).expanduser().resolve()
-    manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
-
-    raw_events: list[SignalEnvelope] = []
-    needs_perception = bool(manifest.get("requires_live_perception", False))
-    for line in (base / "events.jsonl").read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        env = SignalEnvelope.from_dict(json.loads(line))
-        if env.evidence_ref and not env.evidence_ref.startswith(("im://", "http://", "https://")):
-            media_path = base / env.evidence_ref
-            if not media_path.exists():
-                raise FileNotFoundError(f"Missing multimodal evidence file referenced in trace: {media_path}")
-        if env.modality in (Modality.IMAGE, Modality.AUDIO) and not env.observed_text.strip():
-            needs_perception = True
-        raw_events.append(env)
-
-    run_live = needs_perception if live_perception is None else live_perception
-    perception_results: list[PerceptionResult] = []
-
-    if run_live:
-        pipeline = MultimodalPerceptionPipeline()
-        raw_events.sort(key=lambda e: e.ingest_time_ms)
-        perceived_events: list[SignalEnvelope] = []
-        for env in raw_events:
-            p_env, p_res = pipeline.process_envelope(env, trace_dir=base, update_ready_time=False)
-            perceived_events.append(p_env)
-            if env.modality in (Modality.IMAGE, Modality.AUDIO):
-                perception_results.append(p_res)
-        events = perceived_events
-    else:
-        events = raw_events
-
-    events.sort(key=lambda e: e.ready_time_ms)
-
-    chats: list[ChatTurn] = []
-    chat_file = base / "chat.jsonl"
-    if chat_file.exists():
-        for line in chat_file.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line:
-                chats.append(ChatTurn.from_dict(json.loads(line)))
-    chats.sort(key=lambda c: c.at_ms)
-
-    gold_file = base / "gold.json"
-    gold = json.loads(gold_file.read_text(encoding="utf-8")) if gold_file.exists() else {}
-    return manifest, events, chats, gold, perception_results
-
-
-def build_backend(
-    backend_kind: str,
-    model_id: str | None = None,
-    base_url: str = "http://127.0.0.1:8000/v1",
-    api_key: str = "EMPTY",
-    speedup: float = 10.0,
-) -> ModelBackend:
-    if backend_kind == "mock":
-        return MockLowConcurrencyBackend(
-            model_id=model_id or "mock-qwen3-4b-q4",
-            speedup=speedup,
-        )
-    if backend_kind == "openai":
-        return OpenAICompatibleBackend(
-            base_url=base_url,
-            model_id=model_id or "qwen3-4b",
-            api_key=api_key,
-        )
-    raise ValueError(f"Unknown backend_kind: {backend_kind}")
-
-
-async def run_replay(
-    trace_dir: str | Path,
-    policy_mode: str,
-    concurrency: int = 1,
-    backend_kind: str = "mock",
-    model_id: str | None = None,
-    base_url: str = "http://127.0.0.1:8000/v1",
-    api_key: str = "EMPTY",
-    db_path: str = ":memory:",
-    speedup: float = 10.0,
-    window_ms: int = 800,
-    live_perception: bool | None = None,
-    preempt_mode: str = "prefix_resume",
-    semantic_mode: str = "hybrid",
-    use_llm_policy_compiler: bool = False,
-    conformal_alpha: float = 0.03,
-    preloaded_bundle: tuple[dict[str, Any], list[SignalEnvelope], list[ChatTurn], dict[str, Any], list[PerceptionResult]] | None = None,
-) -> ReplayReport:
-    if preloaded_bundle is not None:
-        manifest, events, chats, gold, perception_results = preloaded_bundle
-    else:
-        manifest, events, chats, gold, perception_results = load_trace_bundle(
-            trace_dir, live_perception=live_perception
-        )
-    trace_id = str(manifest.get("trace_id", Path(trace_dir).name))
-
-    effective_speedup = 1.0 if backend_kind == "openai" and speedup == 10.0 else max(0.1, speedup)
-    t0 = time.monotonic()
-
-    def trace_clock_ms() -> int:
-        return int((time.monotonic() - t0) * 1000.0 * effective_speedup)
-
-    store = SQLiteStore(db_path=db_path)
-    try:
-        backend = build_backend(
-            backend_kind=backend_kind,
-            model_id=model_id,
-            base_url=base_url,
-            api_key=api_key,
-            speedup=effective_speedup,
-        )
-        gateway = PriorityModelGateway(
-            backend=backend,
-            store=store,
-            concurrency=concurrency,
-            reserve_foreground_slot=(policy_mode != "direct"),
-            preempt_mode=preempt_mode if policy_mode == "matter" else "none",
-            now_ms_fn=trace_clock_ms,
-        )
-
-        init_matters = [
-            MatterState(
-                matter_key=m["matter_key"],
-                owner=m.get("owner", "demo-user"),
-                scope=m.get("scope", "group-chat"),
-                title=m["title"],
-                rev=int(m.get("rev", 1)),
-                scheduled_time=m.get("scheduled_time", ""),
-                location=m.get("location", ""),
-                status=m.get("status", "active"),
-                summary=m.get("summary", ""),
-                last_event_time_ms=int(m.get("last_event_time_ms", 0)),
-            )
-            for m in manifest.get("initial_matters", [])
-        ]
-
-        runtime = PersonalAgentRuntime(
-            policy_mode=policy_mode,
-            gateway=gateway,
-            store=store,
-            now_ms_fn=trace_clock_ms,
-            trace_id=trace_id,
-            initial_matters=init_matters,
-            window_ms=window_ms,
-            speedup=effective_speedup,
-            semantic_mode=semantic_mode,
-            use_llm_policy_compiler=use_llm_policy_compiler,
-            conformal_alpha=conformal_alpha,
-        )
-
-        async def _feed_events() -> None:
-            for env in events:
-                wait_ms = env.ready_time_ms - trace_clock_ms()
-                if wait_ms > 0:
-                    await asyncio.sleep((wait_ms / 1000.0) / effective_speedup)
-                await runtime.ingest_signal(env)
-
-        chat_tasks: list[asyncio.Task] = []
-
-        async def _feed_chats() -> None:
-            for turn in chats:
-                wait_ms = turn.at_ms - trace_clock_ms()
-                if wait_ms > 0:
-                    await asyncio.sleep((wait_ms / 1000.0) / effective_speedup)
-                chat_tasks.append(asyncio.create_task(runtime.handle_chat(turn)))
-
-        await asyncio.gather(_feed_events(), _feed_chats())
-        if chat_tasks:
-            await asyncio.gather(*chat_tasks)
-        await runtime.flush_and_drain()
-
-        usages = store.list_usage()
-        outbox = store.list_outbox()
-        return _evaluate_run(
-            trace_id=trace_id,
-            policy_mode=policy_mode,
-            concurrency=concurrency,
-            model_id=backend.model_id,
-            runtime=runtime,
-            gateway=gateway,
-            usages=usages,
-            outbox=outbox,
-            gold=gold,
-            perception_results=perception_results,
-        )
-    finally:
-        store.close()
+    usage_ledger: list[dict]
+    warmup_ledger: list[dict]
+    recovery_stats: dict
+    chat_ttfts_ms: list[int]
 
 
 async def run_preemption_benchmark(
-    backend_kind: str = "mock",
-    model_id: str | None = None,
-    base_url: str = "http://127.0.0.1:8000/v1",
-    api_key: str = "EMPTY",
-    speedup: float = 1.0,
+    backend_kind: str = "mock", model_id: str | None = None,
+    base_url: str = "http://127.0.0.1:8000/v1", api_key: str = "EMPTY", speedup: float = 1.0,
+    cache_state: str = "cold", stage: str = "mid", seed: int = 0,
+    backend_profile: str = "vllm",
 ) -> list[PreemptionBenchmarkRow]:
-    """
-    Directly benchmark physical single-slot (concurrency=1) Head-of-Line Blocking elimination:
-    Starts a 220-token background multi-item digest on the single GPU slot, injects a live user Chat
-    query 220ms into decoding, and compares `none` vs `abort_restart` vs `prefix_resume`.
-    """
-    eff_speedup = 1.0 if backend_kind == "openai" else max(0.1, speedup)
-    results: list[PreemptionBenchmarkRow] = []
+    if cache_state not in ("cold", "warm") or stage not in STAGES:
+        raise ValueError("Unsupported cache state or injection stage")
+    speed = 1 if backend_kind == "openai" else max(0.1, speedup)
+    rng = random.Random(seed)
+    tokenizer = TokenizerAdapter()
+    items = "\n".join(f"- [{i}] 第{i}组请在周五 {9+i:02d}:00 前完成材料核对，向负责人提交记录并确认签收。"
+                      for i in range(1, 9))
+    rows = []
+    trials = [(scenario, mode) for scenario in SCENARIOS for mode in PREEMPT_MODES]
+    rng.shuffle(trials)
+    lengths = {}
+    used = set()
+    for scenario, mode in trials:
+        backend = build_backend(backend_kind, model_id, base_url, api_key, speed, backend_profile)
+        store = SQLiteStore()
+        start = time.monotonic()
 
-    long_bg_prompt = (
-        "请逐条详细归档总结以下 8 条实验室延后群聊与办公通知（每条写出主题、关键时间与建议跟进方式，约180字）：\n"
-        "- [1] 本周五下午 17:00 差旅与服务器耗材报销贴票截止，交至科研楼 201；\n"
-        "- [2] 下周三晚 19:30 开源社区 Agent Runtime 线上技术沙龙直播报名；\n"
-        "- [3] 学校图书馆新增 IEEE / ACM 大模型系统论文全文检索权限通知；\n"
-        "- [4] 实验室公共 NAS 备份目录月度巡检报告已生成，无异常；\n"
-        "- [5] 研究生教务系统本学期学术讲座打卡核对下周一截止；\n"
-        "- [6] 课题组周报汇总文档模板已更新至飞书知识库；\n"
-        "- [7] 校园网周日凌晨 02:00-04:00 核心交换机例行维护；\n"
-        "- [8] 北邮学苑食堂二楼晚餐拼单群消息归档。"
-    )
+        def clock():
+            return int((time.monotonic() - start) * 1000 * speed)
 
-    for mode in ("none", "abort_restart", "prefix_resume"):
-        t0 = time.monotonic()
+        gateway = PriorityModelGateway(backend, store, 1, False, mode, clock)
+        state = MatterState("task:submission", "demo-user", "office", "材料提交")
 
-        def clock_ms() -> int:
-            return int((time.monotonic() - t0) * 1000.0 * eff_speedup)
+        def validate(req, partial, now_ms):
+            if state.status == "cancelled" or state.rev != req.bound_matter_rev:
+                return RecoveryDecision(RecoveryAction.DISCARD, "submission cancelled")
+            return RecoveryDecision(RecoveryAction.RESUME, "still valid")
 
-        store = SQLiteStore(":memory:")
+        valid = scenario == "valid_state"
+        # Decimal digits are a subset of hex. Match both actual bytes and local token counts.
+        for _ in range(1000):
+            nonce = str(random.SystemRandom().randrange(10000000, 100000000))
+            if nonce in used:
+                continue
+            marker = f"[批次#{nonce}]"
+            bg = GenerationRequest(
+                "bg", "preempt", "long_digest" if valid else "signal_matter", "background",
+                marker + ("逐条归档以下八项通知，写出时间和跟进方式。" if valid else
+                          "为这次集体材料提交编写逐组提醒，列出每组时间和跟进方式。"),
+                items if valid else "新状态: " + items.replace("\n", "；"), max_tokens=360,
+                bound_matter_key=state.matter_key, bound_matter_rev=state.rev,
+                bound_policy_rev=1, recovery_validator=validate,
+            )
+            fg = GenerationRequest(
+                "fg", "preempt", "chat_qa", "foreground", marker + "简洁准确回答用户问题。",
+                "当前事项快照:\n- [日程] 今日讨论 14:00 在线举行\n用户提问: 讨论几点开始？",
+                max_tokens=48, preemptible=False,
+            )
+            size = tuple((len(s.encode()), tokenizer.count(s))
+                         for req in (bg, fg) for s in (req.system_prompt, req.user_prompt))
+            if size == lengths.setdefault(scenario, size):
+                used.add(nonce)
+                break
+        else:
+            raise RuntimeError("Could not construct equal-length prompts")
         try:
-            backend = build_backend(
-                backend_kind=backend_kind,
-                model_id=model_id,
-                base_url=base_url,
-                api_key=api_key,
-                speedup=eff_speedup,
-            )
-            gateway = PriorityModelGateway(
-                backend=backend,
-                store=store,
-                concurrency=1,
-                reserve_foreground_slot=False,
-                preempt_mode=mode,
-                now_ms_fn=clock_ms,
-            )
-
-            bg_req = GenerationRequest(
-                request_id=f"bg-{mode}",
-                trace_id="preempt-bench",
-                purpose="long_digest",
-                lane="background",
-                system_prompt="你是常驻个人助理后台汇总器。请对每条延后通知分别详细列出事项摘要、时间节点与建议处理动作。",
-                user_prompt=f"[归档批次: {mode}]\n{long_bg_prompt}",
-                max_tokens=320,
-                temperature=0.0,
-                preemptible=True,
-            )
-            fg_req = GenerationRequest(
-                request_id=f"fg-{mode}",
-                trace_id="preempt-bench",
-                purpose="chat_qa",
-                lane="foreground",
-                system_prompt="你是常驻个人助理。简洁准确回答用户问题。",
-                user_prompt="当前事项快照:\n- [meeting:group-weekly rev=3] 组会 10:00 @ 302会议室\n\n用户提问: 我今天组会几点在哪里开？",
-                max_tokens=48,
-                temperature=0.0,
-                preemptible=False,
-            )
-
-            bg_task = asyncio.create_task(gateway.execute(bg_req, priority_rank=2, slack_ms=8000))
-            # Inject foreground Chat mid-stream after background has decoded several KV blocks
-            inject_delay_s = 0.95 if backend_kind == "openai" else (0.28 / eff_speedup)
-            await asyncio.sleep(inject_delay_s)
-            chat_asked_ms = clock_ms()
-            fg_res = await gateway.execute(fg_req, priority_rank=0, slack_ms=200)
-            chat_ttft = max(1, fg_res.usage.first_token_ms - chat_asked_ms)
-            bg_res = await bg_task
-            bg_done = clock_ms()
-
-            usages = store.list_usage()
-            total_toks = sum(u.total_tokens for u in usages)
-            decoded_toks = sum(u.completion_tokens for u in usages)
-            results.append(
-                PreemptionBenchmarkRow(
-                    preempt_mode=mode,
-                    chat_ttft_ms=chat_ttft,
-                    bg_total_done_ms=bg_done,
-                    total_logical_tokens=total_toks,
-                    total_decoded_tokens=decoded_toks,
-                    cached_tokens_on_resume=gateway.stats.cached_tokens_on_resume,
-                    preemptions_triggered=gateway.stats.preemptions_triggered,
-                    resumes_completed=gateway.stats.resumes_completed,
-                    bg_output_preview=bg_res.text[:56].replace("\n", " "),
-                )
-            )
+            if cache_state == "warm":
+                for req in (bg, fg):
+                    await gateway.execute(replace(req, request_id="warm-" + req.request_id))
+            start = time.monotonic()
+            bg_task = asyncio.create_task(gateway.execute(bg, priority_rank=2, slack_ms=8000))
+            # Target offsets in simulated milliseconds. The ledger preserves actual prefill/decode progress.
+            offset = {"prefill": 15, "early": 390, "mid": 1550, "late": 3100, "multi": 620}[stage]
+            ttfts = []
+            for i in range(3 if stage == "multi" else 1):
+                await asyncio.sleep(offset / 1000 / speed)
+                if not valid and not i:
+                    state.rev += 1
+                    state.status = "cancelled"
+                answer = await gateway.execute(replace(fg, request_id=f"fg-{i}"), priority_rank=0, slack_ms=200)
+                ttfts.append(answer.usage.ttft_ms)
+            res = await bg_task
+            done = clock() if res.discarded_or_rerouted else res.usage.done_ms
+            ledger = store.list_usage()
+            usage = [u for u in ledger if not u.request_id.startswith("warm-")]
+            rows.append(PreemptionBenchmarkRow(
+                mode, scenario, stage, cache_state, nonce, sum(b for b, _ in size[:2]),
+                sum(t for _, t in size[:2]), ttfts[0], done, sum(u.total_tokens for u in usage),
+                sum(u.completion_tokens for u in usage), gateway.stats.cached_tokens_on_resume,
+                gateway.stats.preemptions_triggered, gateway.stats.resumes_completed, res.recovery_action,
+                res.text[:56].replace("\n", " "), [asdict(u) for u in usage],
+                [asdict(u) for u in ledger if u.request_id.startswith("warm-")], asdict(gateway.stats), ttfts,
+            ))
         finally:
             store.close()
-    return results
-
-
-def run_conformal_pareto_sweep(
-    traces_root: str | Path,
-    alphas: tuple[float, ...] = (0.01, 0.03, 0.05, 0.10, 0.20, 0.30),
-) -> list[ConformalCalibrationResult]:
-    """Evaluate Split Conformal Risk Control threshold calibration across risk bounds `alpha`."""
-    root = Path(traces_root).expanduser().resolve()
-    scenario_dirs = sorted(p for p in root.iterdir() if p.is_dir() and p.name.startswith("s"))
-
-    gate = ConformalWakeGate()
-    labeled_scores: list[tuple[float, bool]] = []
-    for sdir in scenario_dirs:
-        manifest, events, _, _, _ = load_trace_bundle(sdir, live_perception=True)
-        gate.reset_stream_state()
-        active_matters = {
-            m["matter_key"]: MatterState(
-                matter_key=m["matter_key"],
-                owner=m.get("owner", "demo-user"),
-                scope=m.get("scope", "group-chat"),
-                title=m["title"],
-                scheduled_time=m.get("scheduled_time", ""),
-                location=m.get("location", ""),
-                summary=m.get("summary", ""),
-            )
-            for m in manifest.get("initial_matters", [])
-        }
-        for env in events:
-            feat = gate.extract_features(env, active_matters)
-            score = gate.score_features(feat)
-            # Ground-truth label: substantive non-ack, non-empty, non-stationary event
-            txt = env.observed_text.strip()
-            is_pos = bool(txt) and feat.ack_template_flag < 0.5 and (
-                feat.polarity_shift > 0
-                or feat.alert_severity > 0
-                or feat.temporal_density > 0
-                or env.urgent_hint
-            )
-            labeled_scores.append((score, is_pos))
-
-    return [gate.calibrate_from_labeled_scores(labeled_scores, alpha=a) for a in alphas]
-
-
-def _evaluate_run(
-    trace_id: str,
-    policy_mode: str,
-    concurrency: int,
-    model_id: str,
-    runtime: PersonalAgentRuntime,
-    gateway: PriorityModelGateway,
-    usages,
-    outbox: list[dict[str, Any]],
-    gold: dict[str, Any],
-    perception_results: list[PerceptionResult],
-) -> ReplayReport:
-    total_tokens = sum(u.total_tokens for u in usages)
-    cached_tokens = sum(u.cached_tokens for u in usages)
-    signal_usages = [u for u in usages if u.purpose != "chat_qa"]
-    signal_tokens = sum(u.total_tokens for u in signal_usages)
-
-    qa_ttfts = [c.ttft_ms for c in runtime.metrics.chat_responses if not c.is_policy_update]
-    ttft_p50 = int(statistics.median(qa_ttfts)) if qa_ttfts else 0
-    ttft_max = max(qa_ttfts) if qa_ttfts else 0
-
-    delivered_notifies = [
-        o for o in outbox if o["status"] == "delivered" and o["route"] == ActionRoute.NOTIFY.value
-    ]
-    delivered_digests = [
-        o for o in outbox if o["status"] == "delivered" and o["route"] == ActionRoute.DIGEST.value
-    ]
-
-    required = gold.get("required_notifications", [])
-    matched_gold = 0
-    claimed_delivery_ids: set[str] = set()
-    for req_item in required:
-        must_contain_any = req_item.get("must_contain_any", [])
-        for d in delivered_notifies:
-            if d["delivery_id"] in claimed_delivery_ids:
-                continue
-            if any(kw.lower() in d["content"].lower() for kw in must_contain_any):
-                matched_gold += 1
-                claimed_delivery_ids.add(d["delivery_id"])
-                break
-    critical_recall = (matched_gold / len(required)) if required else 1.0
-
-    forbidden_after_ms: list[dict[str, Any]] = gold.get("forbidden_notifications", [])
-    false_interruptions = 0
-    for d in delivered_notifies:
-        is_forbidden = False
-        for rule in forbidden_after_ms:
-            after_ms = int(rule.get("after_ms", 0))
-            bad_kws = rule.get("keywords", [])
-            if int(d["trigger_ready_ms"]) >= after_ms and any(
-                kw in d["content"] or any(kw in ref for ref in d["evidence_refs"]) for kw in bad_kws
-            ):
-                is_forbidden = True
-                break
-        if is_forbidden or (required and d["delivery_id"] not in claimed_delivery_ids):
-            false_interruptions += 1
-
-    false_rate = (false_interruptions / len(delivered_notifies)) if delivered_notifies else 0.0
-
-    return ReplayReport(
-        trace_id=trace_id,
-        policy_mode=policy_mode,
-        concurrency=concurrency,
-        model_id=model_id,
-        total_signals=runtime.metrics.total_signals,
-        llm_calls_total=len(usages),
-        llm_calls_signal=len(signal_usages),
-        total_tokens=total_tokens,
-        signal_tokens=signal_tokens,
-        cached_tokens=cached_tokens,
-        preemptions_triggered=gateway.stats.preemptions_triggered,
-        chat_ttft_p50_ms=ttft_p50,
-        chat_ttft_max_ms=ttft_max,
-        delivered_notify_count=len(delivered_notifies),
-        delivered_digest_count=len(delivered_digests),
-        revoked_outbox_count=runtime.metrics.revoked_outbox_count,
-        correction_count=runtime.metrics.correction_sent_count,
-        critical_recall=critical_recall,
-        false_interruptions=false_interruptions,
-        false_interruption_rate=false_rate,
-        outbox_items=outbox,
-        chat_replies=[
-            {
-                "chat_id": c.chat_id,
-                "ttft_ms": c.ttft_ms,
-                "is_policy_update": c.is_policy_update,
-                "reply": c.reply,
-            }
-            for c in runtime.metrics.chat_responses
-        ],
-        perception_stats=perception_results,
-    )
+    return rows

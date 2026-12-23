@@ -1,34 +1,47 @@
-"""
-Personal Agent Runtime integrating:
-1. Split-Conformal Risk-Controlled Adaptive Wake Gate (`ConformalWakeGate`)
-2. MVCC Matter State Machine + Guided-JSON Universal Semantic Matter Graph (`semantic.py`)
-3. Cache-Aware Single-Slot SSE Stream Preemption & Prefix-KV-Cache Resume (`PriorityModelGateway`)
-4. Conversational Policy AST Compilation & Transactional SQLite Outbox `(matter_rev, policy_rev)` verification
-"""
+"""Event-driven baselines, versioned delivery and dependency-aware foreground chat."""
 
 from __future__ import annotations
 
 import asyncio
-import json
 import re
-from dataclasses import dataclass, field
+from copy import deepcopy
+from dataclasses import dataclass, field, replace
 
-from pa.model import GenerationRequest, PriorityModelGateway
-from pa.policy import PolicyEngine, looks_like_policy_instruction
-from pa.reducer import MatterReducer
+from pa.model import GenerationRequest, GenerationResult, PriorityModelGateway, TokenizerAdapter
+from pa.policy import PolicyEngine, looks_like_policy_instruction, parse_policy_instruction
+from pa.reducer import MatterReducer, select_effective_time
 from pa.schema import (
-    ActionRoute,
-    ChangeKind,
-    ChatTurn,
-    MatterDelta,
-    MatterState,
-    OutboxEntry,
-    PolicyRule,
-    SignalEnvelope,
+    ActionRoute, ChangeKind, ChatTurn, MatterDelta, MatterState, OutboxEntry,
+    PolicyRule, RecoveryAction, RecoveryDecision, SignalEnvelope,
 )
 from pa.semantic import compile_policy_ast_via_llm, extract_universal_matter_ops
 from pa.store import SQLiteStore
 from pa.wake_gate import ConformalWakeGate, WakeAction
+
+POLICIES = {
+    "direct": "B0 direct",
+    "direct_priority": "B1 direct_priority",
+    "custom_window": "B2 custom_window (自建固定窗基线)",
+    "deterministic_no_crc": "B3 deterministic_no_crc",
+    "chat_only": "C0 chat_only",
+    "matter": "A matter",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class AblationConfig:
+    no_wake_gate: bool = False
+    fixed_tau_gate: bool = False
+    no_load_modulation: bool = False
+    no_frame_diff: bool = False
+    no_matter_versioning: bool = False
+    no_event_time_watermark: bool = False
+    no_outbox_recheck: bool = False
+    no_stream_abort: bool = False
+    no_prefix_cache: bool = False
+    no_version_aware_recovery: bool = False
+    no_roi_recheck: bool = False
+    with_source_priors: bool = False
 
 
 @dataclass(slots=True)
@@ -40,6 +53,11 @@ class ChatResponseRecord:
     reply: str
     is_policy_update: bool = False
     policy_rev: int | None = None
+    first_visible_token_ms: int | None = None
+    first_meaningful_token_ms: int | None = None
+    first_correct_fact_ms: int | None = None
+    query_kind: str = "general"
+    waited_dependency_ms: int = 0
 
     @property
     def ttft_ms(self) -> int:
@@ -62,51 +80,37 @@ class RuntimeMetrics:
     chat_responses: list[ChatResponseRecord] = field(default_factory=list)
 
 
-_NON_INTERRUPT_RE = re.compile(r'"action"\s*:\s*"(ignore|digest|silent_record|none)"', re.IGNORECASE)
+_STOP = set("请问 现在 到底 什么 哪个 哪里 几点 怎么 状态 今天 我的 最新 多少 是哪 在哪 的是 有没有".split())
+_NON_INTERRUPT = re.compile(r'"action"\s*:\s*"(ignore|digest|silent_record|none)"', re.I)
 
 
-def _is_non_interrupting_llm_output(text: str) -> bool:
-    stripped = text.strip()
-    if not stripped:
-        return True
-    if _NON_INTERRUPT_RE.search(stripped):
-        return True
-    cleaned = re.sub(r"^```(?:json)?|```$", "", stripped, flags=re.MULTILINE).strip()
-    if cleaned.startswith("{") and cleaned.endswith("}"):
-        try:
-            obj = json.loads(cleaned)
-            if str(obj.get("action", "")).lower() in ("ignore", "digest", "silent_record", "none"):
-                return True
-        except json.JSONDecodeError:
-            pass
-    return False
+def _entities(text: str) -> set[str]:
+    words = set(re.findall(r"[a-z0-9]{2,}", text.lower()))
+    for word in re.findall(r"[\u4e00-\u9fff]+", text):
+        words.update(word[i:i+2] for i in range(len(word) - 1))
+    return words - _STOP
+
+
+def _signal_tokens(env: SignalEnvelope) -> set[str]:
+    tokens = _entities(f"{env.subject} {env.observed_text}")
+    if env.metadata.get("matter_key"):
+        tokens.add(env.metadata["matter_key"].lower())
+    return tokens
 
 
 class PersonalAgentRuntime:
-    """
-    Event-driven Personal Agent harness supporting fair comparison policies:
-    - 'direct' (B0): Official baseline — every input signal triggers one FCFS model call.
-    - 'window' (B2): Fixed window batching + exact dedup + foreground chat priority, no matter graph.
-    - 'matter' (A) : Conformal Wake Gate + Universal MVCC Matter Graph + Cache-Aware Preemptive Scheduling
-                     + Transactional pre-delivery (matter_rev, policy_rev) Outbox verification.
-    """
-
     def __init__(
-        self,
-        policy_mode: str,
-        gateway: PriorityModelGateway,
-        store: SQLiteStore,
-        now_ms_fn,
-        trace_id: str = "trace-001",
-        initial_matters: list[MatterState] | None = None,
-        initial_policy: PolicyRule | None = None,
-        window_ms: int = 800,
-        speedup: float = 10.0,
-        semantic_mode: str = "hybrid",  # hybrid | llm | rule
-        use_llm_policy_compiler: bool = False,
-        conformal_alpha: float = 0.03,
+        self, policy_mode: str, gateway: PriorityModelGateway, store: SQLiteStore, now_ms_fn,
+        trace_id: str = "trace-001", initial_matters: list[MatterState] | None = None,
+        initial_policy: PolicyRule | None = None, window_ms: int = 800, speedup: float = 10.0,
+        semantic_mode: str = "hybrid", use_llm_policy_compiler: bool = False,
+        conformal_alpha: float = 0.03, max_context_tokens: int = 600,
+        max_wait_s: float = 5.0, ablation: dict[str, bool] | None = None,
+        use_source_priors: bool = False, preempt_mode: str = "version_aware_resume",
     ) -> None:
-        if policy_mode not in ("direct", "window", "matter"):
+        if policy_mode == "window":
+            policy_mode = "custom_window"
+        if policy_mode not in POLICIES:
             raise ValueError(f"Unsupported policy_mode: {policy_mode}")
         if semantic_mode not in ("hybrid", "llm", "rule"):
             raise ValueError(f"Unsupported semantic_mode: {semantic_mode}")
@@ -117,589 +121,622 @@ class PersonalAgentRuntime:
         self.trace_id = trace_id
         self.window_ms = window_ms
         self.speedup = max(0.1, speedup)
-        self.semantic_mode = semantic_mode
+        if max_context_tokens < 0 or max_wait_s < 0:
+            raise ValueError("Context and dependency wait budgets must be nonnegative")
+        self.max_context_tokens = max_context_tokens
+        self.max_wait_s = max_wait_s
+        self.tokenizer = TokenizerAdapter()
+        self.ablation = a = AblationConfig(**(ablation or {}))
+        self.use_source_priors = use_source_priors or a.with_source_priors
         self.use_llm_policy_compiler = use_llm_policy_compiler
-
-        self.reducer = MatterReducer(initial_matters=initial_matters)
+        deterministic = policy_mode == "deterministic_no_crc"
+        self.stateful = deterministic or policy_mode == "matter"
+        self.semantic_mode = "rule" if deterministic else semantic_mode
+        if policy_mode != "matter" or a.no_stream_abort:
+            preempt_mode = "none"
+        elif a.no_version_aware_recovery and preempt_mode == "version_aware_resume":
+            preempt_mode = "prefix_resume"
+        if isinstance(gateway, PriorityModelGateway):
+            gateway.preempt_mode = preempt_mode
+            if policy_mode == "direct":
+                gateway.max_background_slots = gateway.concurrency
+        self.wake_gate = ConformalWakeGate(
+            alpha=conformal_alpha, enabled=not a.no_wake_gate,
+            tau_alpha=0.24 if deterministic or a.fixed_tau_gate else None,
+            enable_load_modulation=not (deterministic or a.no_load_modulation),
+            use_urgent_hint=self.use_source_priors,
+        )
+        self.metrics = RuntimeMetrics(policy_mode, gateway.concurrency)
+        self._aliases: dict[str, dict[str, str]] = {"ev": {}, "ref": {}}
+        self._redactions: dict[str, str] = {}
+        self.reducer = MatterReducer(deepcopy(initial_matters))
+        self._snapshots: dict[str, list[MatterState]] = {}
         for m in self.reducer.matters.values():
+            for ref in m.evidence_refs:
+                self._alias("ref", ref)
+            self._snapshots[m.matter_key] = [deepcopy(m)]
             self.store.save_matter_revision(m)
-        self.policy_engine = PolicyEngine(initial_rule=initial_policy)
+        self._initial_context = self.reducer.active_working_set_summary() if initial_matters else ""
+        self._delivery_states: dict[str, MatterState] = {}
+        self._observed_history: list[tuple[int, str, str]] = []
+        self.policy_engine = PolicyEngine(initial_policy)
         self.store.save_policy(self.policy_engine.active_rule(0))
-        self.wake_gate = ConformalWakeGate(alpha=conformal_alpha)
-
-        self.metrics = RuntimeMetrics(policy_name=policy_mode, concurrency=gateway.concurrency)
+        self._policy_lock = asyncio.Lock()
         self._req_counter = 0
         self._delivery_counter = 0
         self._tasks: set[asyncio.Task] = set()
-
         self._window_buffer: list[SignalEnvelope] = []
         self._window_flush_task: asyncio.Task | None = None
-        self._digest_buffer: list[MatterDelta] = []
-        self._pending_matter_deltas: dict[str, MatterDelta] = {}
-        self._matter_timers: dict[str, asyncio.Task] = {}
-
-        # Micro-batch buffer for Guided-JSON Universal Semantic Matter extraction on unseen domains
+        self._window_last: dict[tuple, str] = {}
         self._semantic_buffer: list[SignalEnvelope] = []
         self._semantic_timer: asyncio.Task | None = None
-        self._policy_compile_in_flight = 0
-        self._urgent_semantic_in_flight = 0
+        self._digest_buffer: list[MatterDelta] = []
+        self._pending_matter_deltas: dict[str, MatterDelta] = {}
+        self._latest: dict[str, MatterDelta] = {}
+        self._dispatched: dict[str, int] = {}
+        self._in_flight_batches: dict[str, tuple[asyncio.Event, set[str], str]] = {}
+
+    def _alias(self, kind: str, raw: str) -> str:
+        mapping = self._aliases[kind]
+        if raw not in mapping:
+            alias = f"{kind}#{len(mapping)+1:03d}"
+            mapping[raw] = alias
+            self.store.record_opaque_mapping(alias, kind, raw)
+            if raw:
+                self._redactions[raw] = alias
+                if kind == "ref" and "." in raw.rsplit("/", 1)[-1]:
+                    self._redactions[raw.rsplit("/", 1)[-1]] = alias
+        return mapping[raw]
+
+    def _clean(self, text: str) -> str:
+        for raw in sorted((key for key in self._redactions if key in text), key=len, reverse=True):
+            text = re.sub(r"(?<![a-zA-Z0-9])" + re.escape(raw) + r"(?![a-zA-Z0-9])",
+                          lambda _: self._redactions[raw], text)
+        return text
+
+    async def execute(self, req: GenerationRequest, **kwargs) -> GenerationResult:
+        """One prompt and admission boundary, including Stage B's guided requests."""
+        req = replace(req, user_prompt=self._clean(req.user_prompt),
+                      system_prompt=self._clean(req.system_prompt))
+        if req.purpose == "semantic_extract":
+            # Even urgent extraction must yield the only slot to unrelated chat.
+            req = replace(req, lane="background", preemptible=True)
+        if self.ablation.no_prefix_cache:
+            req = replace(req, allow_prefix_resume=False,
+                          system_prompt=f"[{self.store.run_id}/{req.request_id}] " + req.system_prompt)
+        kwargs["respect_priority"] = self.policy_mode != "direct"
+        return await self.gateway.execute(req, **kwargs)
 
     def _next_req_id(self, prefix: str) -> str:
         self._req_counter += 1
         return f"{prefix}-{self._req_counter:04d}"
 
-    def _next_delivery_id(self) -> str:
-        self._delivery_counter += 1
-        return f"out-{self._delivery_counter:04d}"
-
-    def _spawn(self, coro) -> asyncio.Task:
+    def _spawn(self, coro, tokens: set[str] | None = None, scope: str = "") -> asyncio.Task:
         task = asyncio.create_task(coro)
         self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        if tokens is not None:
+            batch_id = self._next_req_id("batch")
+            done = asyncio.Event()
+            self._in_flight_batches[batch_id] = done, tokens, scope
+
+            def finish(_):
+                self._in_flight_batches.pop(batch_id)
+                done.set()
+
+            task.add_done_callback(finish)
         return task
+
+    def _record(self, event_id, stage, decision, **details):
+        self.store.record_decision(event_id, stage, decision, at_ms=self.now_ms(),
+                                   opaque_event_id=self._aliases["ev"].get(event_id, ""), **details)
 
     async def ingest_signal(self, env: SignalEnvelope) -> None:
         self.metrics.total_signals += 1
-        if self.policy_mode == "direct":
-            self._spawn(self._handle_direct_b0(env))
+        alias = self._alias("ev", env.event_id)
+        ref = self._alias("ref", env.evidence_ref or env.event_id)
+        env.metadata.update(opaque_event_id=alias, opaque_evidence_ref=ref)
+        env = replace(env, observed_text=self._clean(env.observed_text),
+                      urgent_hint=self.use_source_priors and env.urgent_hint)
+        fresh = self.store.record_event_if_new(env)
+        if self.ablation.no_frame_diff:
+            env.frame_hash = ""
+        if self.ablation.no_event_time_watermark:
+            env.event_time_ms = env.ready_time_ms
+        self._observed_history.append((env.ready_time_ms, alias, env.observed_text.strip()))
+        self._record(env.event_id, "ingest", self.policy_mode)
+        if self.policy_mode == "chat_only":
             return
-
-        if not self.store.record_event_if_new(env):
+        if self.policy_mode in ("direct", "direct_priority"):
+            self._spawn(self._judge([env]))
+            return
+        if not fresh:
             self.metrics.duplicate_folded += 1
+            self._record(env.event_id, "dedup", "duplicate")
             return
-
-        if self.policy_mode == "window":
-            self._window_buffer.append(env)
-            if len(self._window_buffer) >= 8:
-                self._flush_window_now()
-            elif self._window_flush_task is None or self._window_flush_task.done():
-                self._window_flush_task = self._spawn(self._delayed_window_flush())
-            return
-
-        # ---------------------------------------------------------------------
-        # Full Scheme A:
-        # 1) Physical frame-hash dedup + Conformal Risk-Controlled Wake Gate
-        # ---------------------------------------------------------------------
-        if env.frame_hash:
-            prev_h = self.reducer._last_frame_hash_by_source.get(env.source)
-            if prev_h == env.frame_hash:
-                self.metrics.noise_folded += 1
+        if self.policy_mode == "custom_window":
+            channel = (env.owner, env.scope, env.source, env.subject, env.modality)
+            value = env.frame_hash or env.observed_text
+            if self._window_last.get(channel) == value:
+                self.metrics.duplicate_folded += 1
+                self._record(env.event_id, "dedup", "window_duplicate")
                 return
+            self._window_last[channel] = value
+            self._window_buffer.append(env)
+            if self._window_flush_task is None:
+                self._window_flush_task = self._spawn(self._timer(self.window_ms, self._flush_window))
+            return
 
-        rho_now = self.gateway.current_utilization()
-        gate_decision = self.wake_gate.decide(
-            env, active_matters=self.reducer.matters, utilization_rho=rho_now
-        )
-        if gate_decision.action == WakeAction.DROP_NOISE:
+        if env.frame_hash and self.reducer._last_frame_hash_by_source.get(env.source) == env.frame_hash:
+            self.metrics.noise_folded += 1
+            self._record(env.event_id, "dedup", "frame")
+            return
+        gate = self.wake_gate.decide(env, self.reducer.matters, self.gateway.current_utilization())
+        self._record(env.event_id, "wake", gate.action, score=gate.score,
+                     tau_drop=gate.tau_alpha, tau_defer=gate.tau_defer)
+        if gate.action == WakeAction.DROP_NOISE:
             self.metrics.noise_folded += 1
             self.metrics.conformal_gated += 1
-            if self.reducer._last_active_meeting_key and env.observed_text.strip():
-                m_obj = self.reducer.matters.get(self.reducer._last_active_meeting_key)
-                if m_obj is not None:
-                    m_obj.ack_count += 1
             return
-
-        if gate_decision.action == WakeAction.DEFER_DIGEST:
+        if gate.action == WakeAction.DEFER_DIGEST:
             self.metrics.load_deferred_count += 1
-            delta = self.reducer.apply(env)
-            if delta.change_kind not in (ChangeKind.NOISE_FOLDED, ChangeKind.UNCHANGED, ChangeKind.STALE_IGNORED):
-                self._digest_buffer.append(delta)
+
+        key, title, ambiguous = self.reducer.resolve_matter(env)
+        # Spoken times immediately before a known title are attributes, not a new entity.
+        if key not in self.reducer.matters and not ambiguous and "matter_key" not in env.metadata:
+            candidates = [m for m in self.reducer.matters.values() if m.scope == env.scope
+                          and m.title and title.endswith(m.title)
+                          and select_effective_time(title.removesuffix(m.title))]
+            if len(candidates) == 1:
+                key = candidates[0].matter_key
+                env.metadata["matter_key"] = key
+        features = gate.features
+        rule = self.policy_engine.active_rule(self.now_ms())
+        strong = (env.urgent_hint or features.polarity_shift or features.alert_severity >= 0.45
+                  or features.active_graph_overlap >= 0.25
+                  or any(k.lower() in env.observed_text.lower() for k in rule.focus_keywords))
+        if gate.action == WakeAction.DEFER_DIGEST:
+            self._route(self.reducer.apply(env), deferred=True)
             return
-
-        # ---------------------------------------------------------------------
-        # 2) Pure Guided-JSON LLM mode OR Hybrid (Fast structured + Universal LLM fallback for unseen domains)
-        # ---------------------------------------------------------------------
-        if self.semantic_mode == "llm":
-            self._enqueue_semantic_microbatch(env)
+        if self.semantic_mode == "llm" or (
+            self.semantic_mode == "hybrid" and (ambiguous or (key.startswith("thread:") and strong))
+        ):
+            if env.frame_hash:
+                self.reducer._last_frame_hash_by_source[env.source] = env.frame_hash
+            self._semantic_buffer.append(env)
+            if len(self._semantic_buffer) >= 5:
+                self._flush_semantic()
+            elif self._semantic_timer is None:
+                delay = min(900, 480 * (1 + 0.5 * max(0, self.gateway.current_utilization() - 0.5)))
+                self._semantic_timer = self._spawn(self._timer(delay, self._flush_semantic))
             return
-
-        if self.semantic_mode == "hybrid":
-            resolved_key, _, _ = self.reducer.resolve_matter(env)
-            rule_now = self.policy_engine.active_rule(self.now_ms())
-            matches_focus = any(
-                kw.lower() in env.observed_text.lower() for kw in rule_now.focus_keywords
-            )
-            if rule_now.default_action != ActionRoute.NOTIFY and rule_now.focus_keywords:
-                has_strong_semantic_cue = (
-                    matches_focus
-                    or env.urgent_hint
-                    or gate_decision.features.polarity_shift > 0
-                )
-            else:
-                has_strong_semantic_cue = (
-                    env.urgent_hint
-                    or gate_decision.features.polarity_shift > 0
-                    or gate_decision.features.alert_severity >= 0.45
-                    or gate_decision.features.active_graph_overlap >= 0.25
-                )
-            if resolved_key.startswith("thread:") and has_strong_semantic_cue:
-                self._enqueue_semantic_microbatch(env)
-                return
-
         delta = self.reducer.apply(env)
-        await self._route_and_schedule_delta(delta)
+        state = self.reducer.matters.get(delta.matter_key)
+        # A schedule word can occur in prose or a log. Never replace its only
+        # actionable evidence with a bare inferred title.
+        if (state and delta.changed_fields and delta.new_summary == state.title
+                and len(env.observed_text) > len(state.title)):
+            delta.new_summary = state.summary = env.observed_text
+        self._route(delta)
 
-    def _enqueue_semantic_microbatch(self, env: SignalEnvelope) -> None:
-        if env.frame_hash:
-            self.reducer._last_frame_hash_by_source[env.source] = env.frame_hash
-        self._semantic_buffer.append(env)
-        if len(self._semantic_buffer) >= 5:
-            batch = list(self._semantic_buffer)
-            self._semantic_buffer.clear()
-            self._spawn(self._run_semantic_microbatch(batch))
-        elif self._semantic_timer is None or self._semantic_timer.done():
-            self._semantic_timer = self._spawn(self._delayed_semantic_flush())
+    async def _timer(self, delay_ms, flush):
+        await asyncio.sleep(delay_ms / 1000 / self.speedup)
+        flush()
 
-    async def _delayed_semantic_flush(self) -> None:
-        # Adaptive micro-batch window: slightly longer when slot utilization is elevated
-        rho = self.gateway.current_utilization()
-        adaptive_ms = min(900, int(480 * (1.0 + 0.5 * max(0.0, rho - 0.5))))
-        await asyncio.sleep((adaptive_ms / 1000.0) / self.speedup)
-        if not self._semantic_buffer:
-            return
-        batch = list(self._semantic_buffer)
-        self._semantic_buffer.clear()
-        await self._run_semantic_microbatch(batch)
+    def _flush_window(self):
+        self._window_flush_task = None
+        batch, self._window_buffer = self._window_buffer, []
+        self._window_last.clear()
+        if batch:
+            self._spawn(self._judge(batch))
 
-    async def _run_semantic_microbatch(self, batch: list[SignalEnvelope]) -> None:
+    def _flush_semantic(self):
+        if self._semantic_timer and self._semantic_timer is not asyncio.current_task():
+            self._semantic_timer.cancel()
+        self._semantic_timer = None
+        batch, self._semantic_buffer = self._semantic_buffer, []
+        if batch:
+            tokens = set().union(*map(_signal_tokens, batch))
+            self._spawn(self._run_semantic_microbatch(batch), tokens, batch[0].scope)
+
+    async def _run_semantic_microbatch(self, batch):
         self.metrics.semantic_graph_calls += 1
-        is_urgent_batch = any(e.urgent_hint for e in batch)
-        if is_urgent_batch:
-            self._urgent_semantic_in_flight += 1
-        try:
-            rule = self.policy_engine.active_rule(self.now_ms())
-            extracted = await extract_universal_matter_ops(
-                gateway=self.gateway,
-                trace_id=self.trace_id,
-                req_id=self._next_req_id("sem"),
-                batch=batch,
-                matters=self.reducer.matters,
-                active_rule=rule,
-            )
-        finally:
-            if is_urgent_batch:
-                self._urgent_semantic_in_flight -= 1
-        # Fold intermediate intra-batch revisions of the same matter_key so only net state is emitted
-        net_by_key: dict[str, tuple[MatterDelta, str]] = {}
-        ordered_non_dup: list[tuple[MatterDelta, str]] = []
-        for delta, draft_text in extracted:
-            if delta.change_kind in (ChangeKind.STALE_IGNORED, ChangeKind.UNCHANGED):
-                ordered_non_dup.append((delta, draft_text))
-                continue
-            if delta.matter_key in net_by_key:
+        stats = {}
+        extracted = await extract_universal_matter_ops(
+            self, self.trace_id, self._next_req_id("sem"), batch, self.reducer.matters,
+            self.policy_engine.active_rule(self.now_ms()), stats_out=stats,
+        )
+        covered = set()
+        for delta, draft in extracted:
+            covered.update(delta.source_event_ids)
+            if delta.changed_fields and self.reducer.matters[delta.matter_key].rev != delta.rev:
                 self.metrics.revoked_outbox_count += 1
-            net_by_key[delta.matter_key] = (delta, draft_text)
+                self._record(delta.event_id, "semantic", "superseded")
+                continue
+            self._route(delta, draft=draft)
+        for env in batch:
+            if env.event_id not in covered:
+                reason = next((k for k, count in stats.items() if count), "uncovered")
+                self._record(env.event_id, "semantic", reason)
+                if reason != "explicit_noop":
+                    # This frame was registered on enqueue. Don't fold its own fallback.
+                    self._route(self.reducer.apply(replace(env, frame_hash="")))
 
-        final_items = ordered_non_dup + list(net_by_key.values())
-        for delta, draft_text in final_items:
-            if delta.change_kind == ChangeKind.STALE_IGNORED:
-                self.metrics.stale_ignored += 1
-                continue
-            if delta.change_kind == ChangeKind.UNCHANGED:
-                self.metrics.duplicate_folded += 1
-                continue
-            state = self.reducer.matters.get(delta.matter_key)
-            if state is not None:
-                self.store.save_matter_revision(state)
-            revoked = self.store.revoke_stale_pending(delta.matter_key, delta.rev)
+    def _route(self, delta: MatterDelta, draft: str = "", deferred: bool = False):
+        key = delta.matter_key
+        route, rule = self.policy_engine.decide_route(delta, self.now_ms())
+        if deferred and route == ActionRoute.NOTIFY and not delta.urgent:
+            route = ActionRoute.DIGEST
+        self._record(delta.event_id, "route", route, reason=delta.change_kind,
+                     matter_key=key, matter_rev=delta.rev, policy_rev=rule.policy_rev)
+        if not delta.changed_fields:
+            self.metrics.stale_ignored += delta.change_kind == ChangeKind.STALE_IGNORED
+            self.metrics.duplicate_folded += delta.change_kind == ChangeKind.UNCHANGED
+            self.metrics.noise_folded += delta.change_kind == ChangeKind.NOISE_FOLDED
+            return
+        state = self.reducer.matters[key]
+        self._snapshots.setdefault(key, []).append(deepcopy(state))
+        if self.ablation.no_matter_versioning:
+            # Keep the same extraction and watermark, but publish independent observations.
+            key = f"{key}:{self._aliases['ev'][delta.event_id]}"
+            state = replace(state, matter_key=key, rev=1)
+            self._delivery_states[key] = state
+            delta = replace(delta, matter_key=key, rev=1)
+        self._latest[key] = delta
+        pending = self._pending_matter_deltas.get(key)
+        if pending:
+            self.metrics.revoked_outbox_count += 1
+        if route != ActionRoute.NOTIFY:
+            self._pending_matter_deltas.pop(key, None)
+            _, revoked = self.store.commit_matter_and_outbox(state, None)
             self.metrics.revoked_outbox_count += revoked
-
-            route, latest_rule = self.policy_engine.decide_route(delta, self.now_ms())
             if route == ActionRoute.DIGEST:
                 self._digest_buffer.append(delta)
-                continue
-            if route != ActionRoute.NOTIFY:
-                continue
-
-            # Single-pass Guided-JSON already generated `draft_text` -> verify Outbox atomically & publish!
-            had_prior = self.store.has_delivered_earlier_rev(delta.matter_key, delta.rev)
-            content = f"[更正] {draft_text}" if had_prior else draft_text
-            delivery_id = self._next_delivery_id()
-            entry = OutboxEntry(
-                delivery_id=delivery_id,
-                owner="demo-user",
-                matter_key=delta.matter_key,
-                matter_rev=delta.rev,
-                policy_rev=latest_rule.policy_rev,
-                route=ActionRoute.NOTIFY,
-                content=content,
-                evidence_refs=[delta.evidence_ref],
-                trigger_ready_ms=delta.ready_time_ms,
-                created_ms=self.now_ms(),
-                status="pending",
-                is_correction=had_prior,
-            )
-            self.store.enqueue_outbox(entry)
-            latest_rev = self.reducer.matters[delta.matter_key].rev
-            ok, _ = self.store.verify_and_deliver(
-                delivery_id=delivery_id,
-                latest_matter_rev=latest_rev,
-                active_policy_rev=latest_rule.policy_rev,
-                allowed_route=route,
-                now_ms=self.now_ms(),
-            )
-            if not ok:
-                self.metrics.revoked_outbox_count += 1
-            elif had_prior:
-                self.metrics.correction_sent_count += 1
-
-    async def _route_and_schedule_delta(self, delta: MatterDelta) -> None:
-        if delta.change_kind == ChangeKind.NOISE_FOLDED:
-            self.metrics.noise_folded += 1
             return
-        if delta.change_kind == ChangeKind.STALE_IGNORED:
-            self.metrics.stale_ignored += 1
+        if draft:
+            self._pending_matter_deltas.pop(key, None)
+            self._dispatched[key] = delta.rev
+            self._publish(delta, draft, rule, state)
             return
-        if delta.change_kind == ChangeKind.UNCHANGED:
-            self.metrics.duplicate_folded += 1
+        self._pending_matter_deltas[key] = delta
+        tokens = _entities(f"{key} {state.title} {delta.new_summary}") | {key.lower()}
+        if pending:
+            for _, entities, scope in self._in_flight_batches.values():
+                if scope == delta.scope and key.lower() in entities:
+                    entities.update(tokens)
             return
+        self._spawn(self._settle_and_dispatch_matter(key), tokens if delta.urgent else None, delta.scope)
 
-        state = self.reducer.matters.get(delta.matter_key)
-        if state is not None:
-            self.store.save_matter_revision(state)
+    def _snapshot(self, asked_ms: int) -> str:
+        if self.stateful:
+            if any(m.updated_at_ms > asked_ms for m in self.reducer.matters.values()):
+                visible = [next((m for m in reversed(versions) if m.updated_at_ms <= asked_ms), None)
+                           for versions in self._snapshots.values()]
+                context = MatterReducer([m for m in visible if m]).active_working_set_summary()
+            else:
+                context = self.reducer.active_working_set_summary()
+        else:
+            context = self._initial_context
+            history = sorted(self._observed_history, key=lambda item: item[0])
+            lines = []
+            for ready, alias, text in reversed(history):
+                if ready > asked_ms or not text:
+                    continue
+                candidate = f"- [{alias}] {text}"
+                if self.tokenizer.count("\n".join([context, candidate, *lines])) > self.max_context_tokens:
+                    continue
+                lines.insert(0, candidate)
+            context = "\n".join(filter(None, [context, *lines]))
+        context = self._clean(context)
+        while context and self.tokenizer.count(context) > self.max_context_tokens:
+            context = context[:len(context) * self.max_context_tokens // self.tokenizer.count(context)]
+        return context
 
-        revoked = self.store.revoke_stale_pending(delta.matter_key, delta.rev)
-        self.metrics.revoked_outbox_count += revoked
-
-        route, _ = self.policy_engine.decide_route(delta, self.now_ms())
-        if route in (ActionRoute.IGNORE, ActionRoute.SILENT_RECORD):
-            return
-        if route == ActionRoute.DIGEST:
-            self._digest_buffer.append(delta)
-            return
-
-        prev_pending = self._pending_matter_deltas.get(delta.matter_key)
-        if prev_pending is not None and prev_pending.rev < delta.rev:
-            self.metrics.revoked_outbox_count += 1
-        self._pending_matter_deltas[delta.matter_key] = delta
-        old_timer = self._matter_timers.get(delta.matter_key)
-        if old_timer is None or old_timer.done():
-            self._matter_timers[delta.matter_key] = self._spawn(
-                self._settle_and_dispatch_matter(delta.matter_key)
-            )
+    async def _wait_dependencies(self, turn: ChatTurn) -> int:
+        tokens = _entities(turn.text) | {k.lower() for k in turn.related_matters}
+        if any(tokens & _signal_tokens(e) or e.scope in turn.related_matters for e in self._semantic_buffer):
+            self._flush_semantic()
+        for key, delta in self._pending_matter_deltas.items():
+            if tokens & _entities(delta.new_summary):
+                tokens.add(key.lower())
+        waits = [done.wait() for done, entities, scope in self._in_flight_batches.values()
+                 if tokens & entities or scope in turn.related_matters]
+        if not waits:
+            return 0
+        start = self.now_ms()
+        try:
+            await asyncio.wait_for(asyncio.gather(*waits), timeout=min(5.0, self.max_wait_s))
+        except TimeoutError:
+            pass
+        return self.now_ms() - start
 
     async def handle_chat(self, turn: ChatTurn) -> ChatResponseRecord:
-        asked_ms = self.now_ms()
-        if looks_like_policy_instruction(turn.text):
-            if self.use_llm_policy_compiler and self.policy_mode == "matter":
-                self._policy_compile_in_flight += 1
-                try:
-                    next_rev = self.policy_engine._next_rev
-                    self.policy_engine._next_rev += 1
+        asked = turn.at_ms
+        if turn.query_kind == "policy" or looks_like_policy_instruction(turn.text):
+            async with self._policy_lock:
+                engine = self.policy_engine
+                if self.use_llm_policy_compiler:
                     rule = await compile_policy_ast_via_llm(
-                        gateway=self.gateway,
-                        trace_id=self.trace_id,
-                        req_id=self._next_req_id("pol"),
-                        instruction_text=turn.text,
-                        next_rev=next_rev,
-                        now_ms=asked_ms,
-                        owner=turn.owner,
+                        self, self.trace_id, self._next_req_id("pol"), turn.text,
+                        engine._next_rev, asked, turn.owner,
                     )
-                    self.policy_engine._stack.append(rule)
-                finally:
-                    self._policy_compile_in_flight -= 1
-            else:
-                rule = self.policy_engine.apply_chat_customization(
-                    text=turn.text, now_ms=asked_ms, owner=turn.owner
-                )
-            commit_ms = self.now_ms()
-            self.store.save_policy(rule)
-            if self.policy_mode == "matter":
-                self._rejudge_pending_on_policy_change(commit_ms)
-            done_ms = self.now_ms()
-            ttl_desc = (
-                f"，有效期 {(rule.expires_at_ms - rule.created_at_ms) // 60000} 分钟"
-                if rule.expires_at_ms is not None
-                else ""
-            )
-            ack_reply = (
-                f"已更新规则 v{rule.policy_rev}：默认路由={rule.default_action.value}"
-                f"{ttl_desc}，关注主题={rule.focus_keywords or [e.kind_prefix for e in rule.exceptions]}。"
-            )
+                    # The guided schema has one polarity. Preserve distinct per-topic predicates.
+                    parsed = parse_policy_instruction(turn.text, rule.policy_rev, asked, turn.owner)
+                    if len({exc.required_polarity for exc in parsed.exceptions}) > 1:
+                        rule.exceptions = parsed.exceptions
+                        rule.focus_keywords = parsed.focus_keywords
+                    engine._next_rev += 1
+                    engine._stack.append(rule)
+                else:
+                    rule = engine.apply_chat_customization(turn.text, asked, turn.owner)
+                self.store.save_policy(rule)
+                for key, delta in list(self._pending_matter_deltas.items()):
+                    route, _ = engine.decide_route(delta, self.now_ms())
+                    if route != ActionRoute.NOTIFY:
+                        self._pending_matter_deltas.pop(key)
+                        self.metrics.revoked_outbox_count += 1
+                        self.store.commit_matter_and_outbox(self._state(key), None)
+                        if route == ActionRoute.DIGEST:
+                            self._digest_buffer.append(delta)
+            done = self.now_ms()
             rec = ChatResponseRecord(
-                chat_id=turn.chat_id,
-                asked_ms=asked_ms,
-                first_token_ms=done_ms,
-                done_ms=done_ms,
-                reply=ack_reply,
-                is_policy_update=True,
-                policy_rev=rule.policy_rev,
+                turn.chat_id, asked, done, done,
+                f"已更新规则 v{rule.policy_rev}，默认路由={rule.default_action.value}，关注主题={rule.focus_keywords}。",
+                True, rule.policy_rev, done, done, query_kind="policy",
             )
-            self.metrics.chat_responses.append(rec)
-            return rec
-
-        if self.policy_mode == "matter":
-            while self._urgent_semantic_in_flight > 0:
-                await asyncio.sleep(0.01)
-            context = self.reducer.active_working_set_summary()
         else:
-            context = "参见近期到达的办公通知、截图与语音消息。"
-
-        req = GenerationRequest(
-            request_id=self._next_req_id("chat"),
-            trace_id=self.trace_id,
-            purpose="chat_qa",
-            lane="foreground" if self.policy_mode != "direct" else "background",
-            system_prompt="你是常驻个人助理。依据当前最新事项状态简洁准确回答用户问题。",
-            user_prompt=f"当前事项快照:\n{context}\n\n用户提问: {turn.text}",
-            max_tokens=96,
-            preemptible=False,
-        )
-        res = await self.gateway.execute(
-            req,
-            priority_rank=0,
-            deadline_ms=turn.deadline_ms,
-            slack_ms=500,
-            respect_priority=(self.policy_mode != "direct"),
-        )
-        rec = ChatResponseRecord(
-            chat_id=turn.chat_id,
-            asked_ms=asked_ms,
-            first_token_ms=res.usage.first_token_ms,
-            done_ms=res.usage.done_ms,
-            reply=res.text,
-        )
+            waited = await self._wait_dependencies(turn) if self.stateful else 0
+            context = self._snapshot(asked)
+            req = GenerationRequest(
+                self._next_req_id("chat"), self.trace_id, "chat_qa", "foreground",
+                "你是常驻个人助理。依据当前最新事项状态简洁准确回答用户问题。",
+                f"当前事项快照:\n{context}\n\n用户提问: {turn.text}", max_tokens=96, preemptible=False,
+            )
+            res = await self.execute(req, priority_rank=0, deadline_ms=turn.deadline_ms, slack_ms=500)
+            u = res.usage
+            rec = ChatResponseRecord(
+                turn.chat_id, asked, u.first_token_ms, u.done_ms, res.text,
+                first_visible_token_ms=u.first_token_ms, first_meaningful_token_ms=u.first_meaningful_token_ms,
+                first_correct_fact_ms=u.done_ms, query_kind=turn.query_kind, waited_dependency_ms=waited,
+            )
         self.metrics.chat_responses.append(rec)
         return rec
 
-    async def _handle_direct_b0(self, env: SignalEnvelope) -> None:
+    async def _judge(self, batch: list[SignalEnvelope]):
+        window = self.policy_mode == "custom_window"
         rule = self.policy_engine.active_rule(self.now_ms())
+        deltas, lines = [], []
+        for e in batch:
+            alias = e.metadata["opaque_event_id"]
+            ref = e.metadata["opaque_evidence_ref"]
+            deltas.append(MatterDelta(
+                e.event_id, alias, 1, ChangeKind.CREATED, {}, "", e.observed_text,
+                e.evidence_ref or e.event_id, e.event_time_ms, e.ready_time_ms, e.scope,
+                "urgent.signal" if e.urgent_hint else "chat.general", urgent=e.urgent_hint,
+            ))
+            header = f"[{alias}|{e.modality}|t={e.event_time_ms}]"
+            lines.append(f"- {header} {e.observed_text} (ref={ref})" if window else
+                         f"{header}\n内容: {e.observed_text}\n证据: {ref}")
+        purpose = "signal_batch" if window else "signal_direct"
         req = GenerationRequest(
-            request_id=self._next_req_id("b0"),
-            trace_id=self.trace_id,
-            purpose="signal_direct",
-            lane="background",
-            system_prompt=(
-                "你是个人助理事件判断器。严格按当前规则判断单条输入信号是否需要【立刻提醒打断用户】。"
-                "若无需立即打断（如群聊收到/+1/好的附和、静音空消息、或按规则应晚点汇总/忽略的日常闲聊与普通通知），"
-                "仅输出 JSON：{\"action\":\"ignore\"} 或 {\"action\":\"digest\"}。"
-                "仅当确需立即提醒用户时，直接输出一句简明中文提醒（包含事项、具体时间/地点或故障信息）。"
-            ),
-            user_prompt=(
-                f"当前规则(v{rule.policy_rev}): {rule.raw_instruction}\n"
-                f"模态: {env.modality.value} | 来源: {env.source} | 事件时刻: {env.event_time_ms}ms\n"
-                f"内容: {env.observed_text}\n证据: {env.evidence_ref}"
-            ),
-            max_tokens=96,
-            preemptible=False,
+            self._next_req_id("judge"), self.trace_id, purpose, "background",
+            '你是个人助理。按当前规则判断输入。无需立即提醒时仅输出 {"action":"ignore"} 或 '
+            '{"action":"digest"}。需要立即提醒时，合并输出简明中文提醒，保留具体时间、地点或故障信息。',
+            f"当前规则(v{rule.policy_rev}): {rule.raw_instruction}\n" + "\n".join(lines),
+            max_tokens=110 if window else 96, preemptible=False,
         )
-        res = await self.gateway.execute(req, respect_priority=False)
-        if _is_non_interrupting_llm_output(res.text):
+        urgent = any(e.urgent_hint or re.search(r"紧急|告警|失败|取消|urgent|failed", e.observed_text, re.I)
+                     for e in batch)
+        res = await self.execute(req, priority_rank=1 if urgent else 2, slack_ms=800 if urgent else 2000)
+        if res.discarded_or_rerouted or res.incomplete:
             return
+        action = _NON_INTERRUPT.search(res.text)
+        immediate = []
+        for delta in deltas:
+            route, rule = self.policy_engine.decide_route(delta, self.now_ms())
+            if route == ActionRoute.NOTIFY and action:
+                route = ActionRoute.DIGEST if action[1].lower() == "digest" else ActionRoute.IGNORE
+            self._record(delta.event_id, "route", route, policy_rev=rule.policy_rev)
+            if route == ActionRoute.DIGEST:
+                self._digest_buffer.append(delta)
+            elif route == ActionRoute.NOTIFY:
+                immediate.append(delta)
+        if immediate and res.text.strip():
+            # A mixed batch cannot expose the part the active policy withheld.
+            content = res.text if len(immediate) == len(batch) else "；".join(d.new_summary for d in immediate)
+            delta = replace(immediate[-1], evidence_refs=[d.evidence_ref for d in immediate])
+            self._publish(delta, content, rule)
+
+    def _publish(self, delta, content, rule, state=None, route=ActionRoute.NOTIFY):
+        self._delivery_counter += 1
+        correction = bool(state and self.store.has_delivered_earlier_rev(delta.matter_key, delta.rev))
+        check = state is not None and not self.ablation.no_outbox_recheck
+        now = self.now_ms()
         entry = OutboxEntry(
-            delivery_id=self._next_delivery_id(),
-            owner=env.owner,
-            matter_key=env.subject or env.event_id,
-            matter_rev=1,
-            policy_rev=rule.policy_rev,
-            route=ActionRoute.NOTIFY,
-            content=res.text,
-            evidence_refs=[env.evidence_ref or env.event_id],
-            trigger_ready_ms=env.ready_time_ms,
-            created_ms=self.now_ms(),
-            delivered_ms=self.now_ms(),
-            status="delivered",
+            delivery_id=f"out-{self._delivery_counter:04d}", owner=rule.owner,
+            matter_key=delta.matter_key, matter_rev=delta.rev, policy_rev=rule.policy_rev,
+            route=route, content=("[更正] " if correction else "") + content,
+            evidence_refs=delta.evidence_refs, trigger_ready_ms=delta.ready_time_ms, created_ms=now,
+            is_correction=correction, status="pending" if check else "delivered",
+            delivered_ms=None if check else now, run_id=self.store.run_id,
         )
-        self.store.enqueue_outbox(entry)
-
-    async def _delayed_window_flush(self) -> None:
-        await asyncio.sleep((self.window_ms / 1000.0) / self.speedup)
-        self._flush_window_now()
-
-    def _flush_window_now(self) -> None:
-        if not self._window_buffer:
+        inserted, revoked = self.store.commit_matter_and_outbox(state, entry, revoke_older_pending=True)
+        self.metrics.revoked_outbox_count += revoked
+        if not inserted:
             return
-        batch = self._window_buffer[:8]
-        self._window_buffer = self._window_buffer[8:]
-        self._spawn(self._run_window_batch_b2(batch))
+        if check:
+            latest_route, latest_rule = self.policy_engine.decide_route(delta, self.now_ms())
+            ok, reason = self.store.verify_and_deliver(
+                entry.delivery_id, state.rev, latest_rule.policy_rev, latest_route, self.now_ms(),
+            )
+            self._record(delta.event_id, "outbox", reason, matter_key=delta.matter_key,
+                         matter_rev=delta.rev, policy_rev=latest_rule.policy_rev)
+            if not ok:
+                self.metrics.revoked_outbox_count += 1
+                if latest_route == ActionRoute.DIGEST and state.rev == delta.rev:
+                    self._digest_buffer.append(delta)
+                return
+        self.metrics.correction_sent_count += correction
 
-    async def _run_window_batch_b2(self, batch: list[SignalEnvelope]) -> None:
-        rule = self.policy_engine.active_rule(self.now_ms())
-        lines = [
-            f"- [{e.modality.value}|{e.source}|t={e.event_time_ms}] {e.observed_text} (ref={e.evidence_ref})"
-            for e in batch
-        ]
-        req = GenerationRequest(
-            request_id=self._next_req_id("b2"),
-            trace_id=self.trace_id,
-            purpose="signal_batch",
-            lane="background",
-            system_prompt=(
-                "你是个人助理批处理判断器。严格按当前规则合并判断时间窗内的信号是否包含需要【立刻提醒打断用户】的重要事项。"
-                "若全部为附和、闲聊或应晚点汇总的普通消息，仅输出 JSON：{\"action\":\"ignore\"} 或 {\"action\":\"digest\"}。"
-                "若存在需立即提醒的重要变更或紧急告警，直接输出简明中文提醒（包含具体时间/地点或故障信息）。"
-            ),
-            user_prompt=(
-                f"当前规则(v{rule.policy_rev}): {rule.raw_instruction}\n"
-                f"窗口信号({len(batch)}条):\n" + "\n".join(lines)
-            ),
-            max_tokens=110,
-            preemptible=False,
-        )
-        res = await self.gateway.execute(req, priority_rank=2, slack_ms=2000, respect_priority=True)
-        if _is_non_interrupting_llm_output(res.text):
-            return
-        entry = OutboxEntry(
-            delivery_id=self._next_delivery_id(),
-            owner=batch[-1].owner,
-            matter_key=batch[-1].subject or batch[-1].event_id,
-            matter_rev=1,
-            policy_rev=rule.policy_rev,
-            route=ActionRoute.NOTIFY,
-            content=res.text,
-            evidence_refs=[e.evidence_ref or e.event_id for e in batch],
-            trigger_ready_ms=batch[-1].ready_time_ms,
-            created_ms=self.now_ms(),
-            delivered_ms=self.now_ms(),
-            status="delivered",
-        )
-        self.store.enqueue_outbox(entry)
-
-    async def _settle_and_dispatch_matter(self, matter_key: str) -> None:
-        rho = self.gateway.current_utilization()
-        base_settle = min(650, self.window_ms)
-        adaptive_settle = min(1000, int(base_settle * (1.0 + 0.35 * max(0.0, rho - 0.6))))
-        await asyncio.sleep((adaptive_settle / 1000.0) / self.speedup)
-        while self._policy_compile_in_flight > 0:
-            await asyncio.sleep(0.01)
-        delta = self._pending_matter_deltas.pop(matter_key, None)
-        if delta is None:
-            return
-
-        state = self.reducer.matters.get(matter_key)
-        if state is not None and delta.rev < state.rev:
-            return
-
-        route, rule = self.policy_engine.decide_route(delta, self.now_ms())
-        if route == ActionRoute.DIGEST:
-            self._digest_buffer.append(delta)
-            return
-        if route != ActionRoute.NOTIFY:
-            return
-
-        changes_str = ", ".join(f"{k}: {old!r} -> {new!r}" for k, (old, new) in delta.changed_fields.items())
-        disambig_note = (
-            f"\n候选活跃事项:\n{self.reducer.active_working_set_summary()}"
-            if delta.needs_model_disambiguation
-            else ""
-        )
-        req = GenerationRequest(
-            request_id=self._next_req_id("matter"),
-            trace_id=self.trace_id,
-            purpose="signal_matter",
-            lane="foreground" if delta.urgent else "background",
-            system_prompt=(
-                "你是事件驱动个人助理。基于给定的事项最新修订增量，直接输出一句给用户的简明中文提醒"
-                "（必须保留具体事项名及最新时间、地点或故障关键信息，不超过60字，不要输出JSON）。"
-            ),
-            user_prompt=(
-                f"规则v{rule.policy_rev}: {rule.raw_instruction}\n"
-                f"事项[{delta.matter_key} rev={delta.rev}] ({delta.change_kind.value})\n"
-                f"前状态: {delta.previous_summary or '初始'}\n"
-                f"变更字段: {changes_str}\n"
-                f"新状态: {delta.new_summary} | 证据: {delta.evidence_ref}"
-                f"{disambig_note}"
-            ),
-            max_tokens=72,
-            preemptible=not delta.urgent,
-        )
-        res = await self.gateway.execute(
-            req,
-            priority_rank=0 if delta.urgent else 2,
-            slack_ms=1200 if delta.urgent else 5000,
-            respect_priority=True,
+    def _notify_prompt(self, delta, rule, correct=False):
+        ref = self._alias("ref", delta.evidence_ref)
+        summary = delta.new_summary
+        if set(delta.changed_fields) == {"scheduled_time"} and delta.matter_key in self.reducer.matters:
+            summary = f"{self.reducer.matters[delta.matter_key].title} 时间 {delta.changed_fields['scheduled_time'][1]}"
+        return self._clean(
+            f"规则v{rule.policy_rev}: {rule.raw_instruction}\n"
+            f"{'[更正] ' if correct else ''}事项[{delta.matter_key} rev={delta.rev}] ({delta.change_kind})\n"
+            f"新状态: {summary} | 证据: {ref}"
         )
 
-        had_prior_delivery = self.store.has_delivered_earlier_rev(matter_key, delta.rev)
-        content = f"[更正] {res.text}" if had_prior_delivery else res.text
-        delivery_id = self._next_delivery_id()
-        entry = OutboxEntry(
-            delivery_id=delivery_id,
-            owner="demo-user",
-            matter_key=matter_key,
-            matter_rev=delta.rev,
-            policy_rev=rule.policy_rev,
-            route=ActionRoute.NOTIFY,
-            content=content,
-            evidence_refs=[delta.evidence_ref],
-            trigger_ready_ms=delta.ready_time_ms,
-            created_ms=self.now_ms(),
-            status="pending",
-            is_correction=had_prior_delivery,
-        )
-        self.store.enqueue_outbox(entry)
+    def _digest_prompt(self, batch, rule):
+        lines = [f"- [{d.matter_key} rev={d.rev}] {d.new_summary} (ref={self._alias('ref', d.evidence_ref)})"
+                 for d in batch]
+        return self._clean(f"规则v{rule.policy_rev}到期汇总 ({len(batch)}条):\n" + "\n".join(lines))
 
-        latest_rev = self.reducer.matters[matter_key].rev if matter_key in self.reducer.matters else delta.rev
-        latest_route, latest_rule = self.policy_engine.decide_route(delta, self.now_ms())
-        ok, _ = self.store.verify_and_deliver(
-            delivery_id=delivery_id,
-            latest_matter_rev=latest_rev,
-            active_policy_rev=latest_rule.policy_rev,
-            allowed_route=latest_route,
-            now_ms=self.now_ms(),
-        )
-        if not ok:
+    def _valid_digest(self, batch, now):
+        if self.stateful and not self.ablation.no_matter_versioning:
+            batch = self.store.filter_valid_digest_deltas(batch, self.reducer.matters)
+        return [d for d in batch if self.policy_engine.decide_route(d, now)[0]
+                not in (ActionRoute.IGNORE, ActionRoute.SILENT_RECORD)]
+
+    def _state(self, key):
+        return self._delivery_states.get(key) or self.reducer.matters.get(key)
+
+    def _make_recovery_validator(self, delta: MatterDelta | None = None,
+                                 batch: list[MatterDelta] | None = None):
+        def revoke(action, reason):
             self.metrics.revoked_outbox_count += 1
-            if latest_route == ActionRoute.DIGEST:
-                self._digest_buffer.append(delta)
-        elif had_prior_delivery:
-            self.metrics.correction_sent_count += 1
+            return RecoveryDecision(action, reason)
 
-    def _rejudge_pending_on_policy_change(self, now_ms: int) -> None:
-        for key in list(self._pending_matter_deltas.keys()):
-            delta = self._pending_matter_deltas[key]
-            new_route, _ = self.policy_engine.decide_route(delta, now_ms)
-            if new_route == ActionRoute.DIGEST:
+        def validate(req, partial, now_ms):
+            if batch is not None:
+                valid = self._valid_digest(batch, now_ms)
+                if not valid:
+                    return revoke(RecoveryAction.DISCARD, "empty digest")
+                if valid != batch:
+                    batch[:] = valid
+                    rule = self.policy_engine.active_rule(now_ms)
+                    return RecoveryDecision(RecoveryAction.RESTART, "digest membership changed",
+                                            updated_user_prompt=self._digest_prompt(batch, rule),
+                                            latest_policy_rev=rule.policy_rev)
+                return RecoveryDecision(RecoveryAction.RESUME, "digest still valid")
+
+            key = req.bound_matter_key
+            state = self._state(key)
+            if state is None:
+                return revoke(RecoveryAction.DISCARD, "missing matter")
+            newer = state.rev > req.bound_matter_rev and not self.ablation.no_matter_versioning
+            if (state.status == "cancelled" and delta.change_kind != ChangeKind.CANCELLED) or (
+                newer and self._dispatched.get(key, 0) >= state.rev
+            ):
+                return revoke(RecoveryAction.DISCARD, "cancelled or superseded")
+            latest = self._latest.get(key, delta) if newer else delta
+            if newer and latest.rev != state.rev:
+                latest = replace(delta, rev=state.rev, new_summary=state.summary, changed_fields={},
+                                 evidence_refs=list(state.evidence_refs),
+                                 evidence_ref=(state.evidence_refs or [delta.evidence_ref])[-1],
+                                 ready_time_ms=state.updated_at_ms, event_time_ms=state.last_event_time_ms)
+            route, rule = self.policy_engine.decide_route(latest, now_ms)
+            if route != ActionRoute.NOTIFY:
+                self.store.commit_matter_and_outbox(state, None)
+                if route == ActionRoute.DIGEST:
+                    self._digest_buffer.append(latest)
+                    return revoke(RecoveryAction.REROUTE, "digest policy")
+                return revoke(RecoveryAction.DISCARD, "notification disabled")
+            if newer:
+                correct = self.store.has_delivered_earlier_rev(key, state.rev)
                 self._pending_matter_deltas.pop(key, None)
-                self._digest_buffer.append(delta)
-                self.metrics.revoked_outbox_count += 1
-            elif new_route in (ActionRoute.IGNORE, ActionRoute.SILENT_RECORD):
-                self._pending_matter_deltas.pop(key, None)
-                self.metrics.revoked_outbox_count += 1
+                self._dispatched[key] = state.rev
+                # The task owns this copy. Keep evidence and publication bound to the rebuilt prompt.
+                for name in MatterDelta.__dataclass_fields__:
+                    setattr(delta, name, getattr(latest, name))
+                return RecoveryDecision(
+                    RecoveryAction.CORRECT if correct else RecoveryAction.RESTART, "newer revision",
+                    updated_user_prompt=self._notify_prompt(latest, rule, correct),
+                    latest_matter_rev=state.rev, latest_policy_rev=rule.policy_rev,
+                )
+            return RecoveryDecision(RecoveryAction.RESUME, "unchanged")
+
+        return validate
+
+    async def _settle_and_dispatch_matter(self, key):
+        rho = self.gateway.current_utilization()
+        settle = min(1000, min(650, self.window_ms) * (1 + 0.35 * max(0, rho - 0.6)))
+        await asyncio.sleep(settle / 1000 / self.speedup)
+        async with self._policy_lock:
+            pending = self._pending_matter_deltas.pop(key, None)
+            if pending is None:
+                return
+            delta = replace(pending)
+            route, rule = self.policy_engine.decide_route(delta, self.now_ms())
+            if route != ActionRoute.NOTIFY:
+                self.store.commit_matter_and_outbox(self._state(key), None)
+                if route == ActionRoute.DIGEST:
+                    self._digest_buffer.append(delta)
+                return
+            self._dispatched[key] = delta.rev
+        req = GenerationRequest(
+            self._next_req_id("matter"), self.trace_id, "signal_matter", "background",
+            "你是事件驱动个人助理。输出一句简明中文提醒，保留具体事项名及最新时间、地点或故障信息。",
+            self._notify_prompt(delta, rule), max_tokens=72,
+            bound_matter_key=key, bound_matter_rev=delta.rev, bound_policy_rev=rule.policy_rev,
+            recovery_validator=self._make_recovery_validator(delta),
+        )
+        res = await self.execute(req, priority_rank=1 if delta.urgent else 2,
+                                 slack_ms=1200 if delta.urgent else 5000)
+        if res.discarded_or_rerouted:
+            self._record(delta.event_id, "recovery", res.recovery_action)
+            return
+        state = self._state(key)
+        if res.incomplete or not res.text.strip():
+            route, rule = self.policy_engine.decide_route(delta, self.now_ms())
+            if state.rev != delta.rev or route != ActionRoute.NOTIFY:
+                if state.rev == delta.rev and route == ActionRoute.DIGEST:
+                    self._digest_buffer.append(delta)
+                return
+            content = f"[降级模板] {delta.new_summary}"
+        else:
+            content = res.text
+        self._publish(delta, content, rule, state)
+
+    async def _digest(self, batch):
+        while batch:
+            rule = self.policy_engine.active_rule(self.now_ms())
+            req = GenerationRequest(
+                self._next_req_id("digest"), self.trace_id, "digest", "background",
+                "你是个人助理汇总器。把延后通知整理为简明摘要，保留各项要点。",
+                self._digest_prompt(batch, rule), max_tokens=128, bound_matter_key="digest:batch",
+                bound_matter_rev=max(d.rev for d in batch), bound_policy_rev=rule.policy_rev,
+                recovery_validator=self._make_recovery_validator(batch=batch),
+            )
+            res = await self.execute(req, priority_rank=3, slack_ms=10000)
+            if res.discarded_or_rerouted or res.incomplete:
+                return
+            if not self.ablation.no_outbox_recheck:
+                valid = self._valid_digest(batch, self.now_ms())
+                if valid != batch:
+                    batch = valid
+                    continue
+            delta = replace(batch[-1], matter_key="digest:batch", rev=self._delivery_counter + 1,
+                            evidence_refs=list(dict.fromkeys(r for d in batch for r in d.evidence_refs)))
+            self._publish(delta, res.text, self.policy_engine.active_rule(self.now_ms()), route=ActionRoute.DIGEST)
+            return
 
     async def flush_and_drain(self) -> None:
-        if self.policy_mode == "window" and self._window_buffer:
-            while self._window_buffer:
-                self._flush_window_now()
-
-        if self._semantic_buffer:
-            batch = list(self._semantic_buffer)
-            self._semantic_buffer.clear()
-            await self._run_semantic_microbatch(batch)
-
-        if self._tasks:
-            await asyncio.gather(*list(self._tasks), return_exceptions=True)
-        if self._tasks:
-            await asyncio.gather(*list(self._tasks), return_exceptions=True)
-
-        if self.policy_mode == "matter" and self._digest_buffer:
-            batch = list(self._digest_buffer)
-            self._digest_buffer.clear()
-            rule = self.policy_engine.active_rule(self.now_ms())
-            lines = [f"- [{d.matter_key} rev={d.rev}] {d.new_summary} (ref={d.evidence_ref})" for d in batch]
-            req = GenerationRequest(
-                request_id=self._next_req_id("digest"),
-                trace_id=self.trace_id,
-                purpose="digest",
-                lane="background",
-                system_prompt="你是个人助理汇总器。将延后汇总的低优办公消息整理为一条简明摘要。",
-                user_prompt=f"规则v{rule.policy_rev}到期汇总 ({len(batch)}条):\n" + "\n".join(lines),
-                max_tokens=96,
-                preemptible=True,
-            )
-            res = await self.gateway.execute(req, priority_rank=3, slack_ms=10_000, respect_priority=True)
-            entry = OutboxEntry(
-                delivery_id=self._next_delivery_id(),
-                owner="demo-user",
-                matter_key="digest:batch",
-                matter_rev=1,
-                policy_rev=rule.policy_rev,
-                route=ActionRoute.DIGEST,
-                content=res.text,
-                evidence_refs=[d.evidence_ref for d in batch],
-                trigger_ready_ms=batch[-1].ready_time_ms,
-                created_ms=self.now_ms(),
-                delivered_ms=self.now_ms(),
-                status="delivered",
-            )
-            self.store.enqueue_outbox(entry)
+        while self._tasks or self._digest_buffer:
+            if self._window_flush_task:
+                self._window_flush_task.cancel()
+                self._flush_window()
+            if self._semantic_buffer:
+                self._flush_semantic()
+            if self._tasks:
+                tasks, self._tasks = self._tasks, set()
+                results = await asyncio.gather(*tasks, return_exceptions=True)
+                for result in results:
+                    if isinstance(result, Exception):
+                        raise result
+            elif self._digest_buffer:
+                batch, self._digest_buffer = self._digest_buffer, []
+                if not self.ablation.no_outbox_recheck:
+                    batch = self._valid_digest(batch, self.now_ms())
+                await self._digest(batch)
