@@ -1,0 +1,28 @@
+{
+  "trace_id": "p093",
+  "scenario": "滑冰体验",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "skating",
+  "pair_id": "pair-47",
+  "variant": 5,
+  "redundancy_pct": 70,
+  "polarity": "negative",
+  "trajectory": "ABA",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "a40e481797fca757183207377fe1dbd50fcd64711b26d54c5a68a8b9d59f9572",
+    "events.jsonl": "61a67018d297cdf217968c57935e45cf931f4c51962ec7a02a51dc4b708edc7a",
+    "gold.json": "665181ca05d87aaef56b1f1ebb1a602ec84794848987440cad68b5bdfa6270c3",
+    "media/clip_11.png": "06818a1ca32d303ba40e4fed749d1c723bfbac8688fd353d862de505f55f9156",
+    "media/clip_31.wav": "89305fad935d5210ebe7bb7d8af385ae8b75f6f223b72e72456e0032dbb500fe"
+  },
+  "sha256": "9732bace484f2383fe18ab03f851ca20d1c20cfe55cb0167cfddd00372c785d4"
+}

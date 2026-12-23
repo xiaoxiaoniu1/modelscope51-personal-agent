@@ -1,0 +1,81 @@
+{
+  "trace_id": "stress_near_saturated_rep2",
+  "scenario": "定时开放环路负载",
+  "initial_matters": [
+    {
+      "matter_key": "locker-0",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "游泳馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K342",
+      "summary": "游泳馆储物柜  K342"
+    },
+    {
+      "matter_key": "locker-2",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "健身房储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K504",
+      "summary": "健身房储物柜  K504"
+    },
+    {
+      "matter_key": "locker-4",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "溜冰场储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K283",
+      "summary": "溜冰场储物柜  K283"
+    },
+    {
+      "matter_key": "locker-6",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "网球馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K128",
+      "summary": "网球馆储物柜  K128"
+    },
+    {
+      "matter_key": "locker-8",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "攀岩馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K338",
+      "summary": "攀岩馆储物柜  K338"
+    },
+    {
+      "matter_key": "locker-10",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "拳馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K426",
+      "summary": "拳馆储物柜  K426"
+    }
+  ],
+  "split": "stress",
+  "requires_live_perception": false,
+  "duration_ms": 300000,
+  "seed": 5105,
+  "target_rho": 0.85,
+  "open_loop": true,
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "b68f7b55c4227c634a518eac2f68262d1d49d45e74c3c07b9b38cab7b3742c4f",
+    "events.jsonl": "8a8b152cf4c61ca459ec0076f516ba309c291c95b6ec7b273c05909518dc71c9",
+    "gold.json": "272ddc11317c101eb7e1b1069412fc1993b408c5a3c03892be3c9be639fad911"
+  },
+  "sha256": "bfd7f364385d349491fdf83ad3ead425a2a23314259f1376d24e69c155f36506"
+}

@@ -1,0 +1,28 @@
+{
+  "trace_id": "p086",
+  "scenario": "行李寄存",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "storage",
+  "pair_id": "pair-43",
+  "variant": 6,
+  "redundancy_pct": 70,
+  "polarity": "positive",
+  "trajectory": "ABC",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "bb27734d1fc29fa9fcbe46bfe5723ff1977ac08ead917a005655b86fd8ea8645",
+    "events.jsonl": "ec90d296b7686a27b08e3f2fec07795448cbb457602ffda1c07858a100903085",
+    "gold.json": "79f826e29bbdb8825510b2e8a503478b8476fd92ad25921c9595ce8256ac9485",
+    "media/clip_11.png": "172da88f7a4a23402fef9312fd85aed35aa6eedd063dd8c3c80b3b4e301c7c87",
+    "media/clip_31.wav": "761e1db1a8bdcab2be0fbb73cee75063faaf4258ffcf6dacdd5c0876484bdd25"
+  },
+  "sha256": "db89e807e3f1721da7ef8ed2ffa192db3029a7c3ade6cdbc254ae69d36e57919"
+}

@@ -1,0 +1,81 @@
+{
+  "trace_id": "stress_near_saturated",
+  "scenario": "定时开放环路负载",
+  "initial_matters": [
+    {
+      "matter_key": "locker-0",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "游泳馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K210",
+      "summary": "游泳馆储物柜  K210"
+    },
+    {
+      "matter_key": "locker-2",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "健身房储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K817",
+      "summary": "健身房储物柜  K817"
+    },
+    {
+      "matter_key": "locker-4",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "溜冰场储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K407",
+      "summary": "溜冰场储物柜  K407"
+    },
+    {
+      "matter_key": "locker-6",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "网球馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K326",
+      "summary": "网球馆储物柜  K326"
+    },
+    {
+      "matter_key": "locker-8",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "攀岩馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K972",
+      "summary": "攀岩馆储物柜  K972"
+    },
+    {
+      "matter_key": "locker-10",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "拳馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K195",
+      "summary": "拳馆储物柜  K195"
+    }
+  ],
+  "split": "stress",
+  "requires_live_perception": false,
+  "duration_ms": 300000,
+  "seed": 5102,
+  "target_rho": 0.85,
+  "open_loop": true,
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "0a722a59a98f07d9dd32d94b10121038dfc8a1345de7a8b5e92260aa49d8d997",
+    "events.jsonl": "d322fec65d45eacfa0a074355a5c4348e03b9d2c7f78e88f9c495e4982e08e02",
+    "gold.json": "56832eee88ae00fc3f90cafae52c53f47edd2699329c7c346bd1a99f3818395d"
+  },
+  "sha256": "840893172e401a60c4b02132b367ae4cd918952d248a456aa30569a69ae1fc2e"
+}

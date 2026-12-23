@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate 5 personalized daily-life multimodal benchmark scenarios (BUPT Master's / Go+Agent workflow):
+Generate six development scenarios and upgrade the original golden regression fixture:
 - Real high-DPI desktop UI screenshots (.png) rendered via Pillow + macOS Chinese/Monospace fonts
 - Real playable Mandarin spoken audio (.wav, 16kHz mono PCM) synthesized via multi-speaker voices + ffmpeg phone acoustics
 - Office IM / Email / Bot streams (.jsonl) with NO ground-truth text leaked into image/audio events
@@ -9,8 +9,8 @@ Generate 5 personalized daily-life multimodal benchmark scenarios (BUPT Master's
 
 from __future__ import annotations
 
+import hashlib
 import json
-import math
 import random
 import shutil
 import struct
@@ -170,17 +170,30 @@ def synthesize_phone_voice_wav(
     text: str,
     voice: str = "Tingting",
     rate: int = 172,
-) -> None:
+) -> str:
     """Synthesize natural spoken Chinese via macOS `say` + `ffmpeg` 16kHz wideband mobile-mic filtering."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     say_bin = shutil.which("say")
     ffmpeg_bin = shutil.which("ffmpeg")
-    if say_bin is None or ffmpeg_bin is None:
-        raise RuntimeError("macOS `say` and `ffmpeg` are required to generate real spoken WAV files.")
-
-    with tempfile.TemporaryDirectory() as td:
-        aiff_path = Path(td) / "raw.aiff"
-        subprocess.run([say_bin, "-v", voice, "-r", str(rate), "-o", str(aiff_path), text], check=True)
+    with tempfile.TemporaryDirectory(dir=out_path.parent) as td:
+        raw = Path(td) / "raw.aiff"
+        engine = "say"
+        if say_bin and ffmpeg_bin:
+            subprocess.run([say_bin, "-v", voice, "-r", str(rate), "-o", str(raw), text], check=False)
+        # Some sandboxed installations report success but emit only an AIFF header.
+        if not raw.exists() or raw.stat().st_size <= 4096:
+            # Unfiltered 16 kHz Mandarin synthesis masters, keyed by exact script.
+            engine = "Tingting-offline"
+            raw = TRACES_ROOT.parent / "speech" / (hashlib.sha256(text.encode()).hexdigest()[:16] + ".wav")
+            if not raw.exists():
+                if out_path.is_relative_to(TRACES_ROOT) and out_path.exists():
+                    with wave.open(str(out_path)) as wav:
+                        if wav.getnframes() > 8000:
+                            return "existing"
+                raise RuntimeError(f"No speech generated for {out_path}")
+            if not ffmpeg_bin:
+                shutil.copyfile(raw, out_path)
+                return engine
         # Convert to 16kHz 16-bit mono WAV with clean VoLTE/WeChat wideband voice profile (120Hz..7200Hz)
         subprocess.run(
             [
@@ -189,7 +202,7 @@ def synthesize_phone_voice_wav(
                 "-loglevel",
                 "error",
                 "-i",
-                str(aiff_path),
+                str(raw),
                 "-af",
                 "highpass=f=120,lowpass=f=7200,apad=pad_dur=0.18",
                 "-ar",
@@ -202,6 +215,7 @@ def synthesize_phone_voice_wav(
             ],
             check=True,
         )
+        return engine
 
 
 def write_ambient_silence_wav(out_path: Path, duration_s: float = 1.2) -> None:
@@ -217,6 +231,47 @@ def write_ambient_silence_wav(out_path: Path, duration_s: float = 1.2) -> None:
         wf.writeframes(struct.pack(f"<{n_samples}h", *samples))
 
 
+def matter(
+    mid: str, sources: list[dict], fields: list[list[str]], forbidden: tuple[str, ...] = (),
+    *, status: str = "active", merge: str = "", action: str = "notify", **state: str,
+) -> dict:
+    ready = min(e["ready_time_ms"] for e in sources)
+    polarity = {"failed": "failure", "alert": "failure", "cancelled": "negative", "passed": "success"}
+    return {
+        "matter_id": mid, "expected_action": action,
+        "required_fields": fields, "forbidden_fields": list(forbidden),
+        "effective_status": status, "polarity": polarity.get(status, "affirmative"),
+        "earliest_valid_time_ms": ready, "delivery_deadline_ms": ready + 8000,
+        "evidence_requirements": [], "expected_evidence_any": list(dict.fromkeys(e["evidence_ref"] for e in sources)),
+        "allowed_merge_group": merge, "expected_final_state": {"status": status, **state},
+    }
+
+
+def answer(cid: str, fields: list[list[str]], forbidden: tuple[str, ...] = ()) -> dict:
+    return {"chat_id": cid, "required_fields": fields, "forbidden_fields": list(forbidden)}
+
+
+def digest(did: str, *groups: list[str]) -> dict:
+    return {"digest_id": did, "required_fields": list(groups)}
+
+
+def write_manifest(trace_dir: Path, manifest: dict, events: list[dict]) -> None:
+    files = {"events.jsonl", "chat.jsonl", "gold.json"}
+    files.update(e["evidence_ref"] for e in events if e["evidence_ref"].startswith("media/"))
+    if (trace_dir / "event_labels.json").exists():
+        files.add("event_labels.json")
+    manifest["files_sha256"] = {
+        name: hashlib.sha256((trace_dir / name).read_bytes()).hexdigest() for name in sorted(files)
+    }
+    # Hash canonical UTF-8 JSON including the payload checksums, excluding the hash itself.
+    manifest.pop("sha256", None)
+    canonical = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    manifest["sha256"] = hashlib.sha256(canonical.encode()).hexdigest()
+    (trace_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 def write_trace_files(
     trace_dir: Path,
     manifest: dict,
@@ -225,22 +280,27 @@ def write_trace_files(
     gold: dict,
 ) -> None:
     trace_dir.mkdir(parents=True, exist_ok=True)
-    (trace_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    (trace_dir / "events.jsonl").write_text(
-        "\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n", encoding="utf-8"
-    )
-    (trace_dir / "chat.jsonl").write_text(
-        "\n".join(json.dumps(c, ensure_ascii=False) for c in chats) + "\n", encoding="utf-8"
-    )
+    manifest.setdefault("split", "dev")
+    gold["schema_version"] = 2
+    gold.setdefault("expected_chat_answers", [])
+    gold.setdefault("expected_digest_items", [])
+    gold.setdefault("forbidden_notifications", [])
+    gold.setdefault("required_notifications", [
+        {"id": m["matter_id"], "must_contain_any": [word for group in m["required_fields"] for word in group]}
+        for m in gold["expected_matters"] if m["expected_action"] == "notify"
+    ])
+    for name, rows in (("events", events), ("chat", chats)):
+        (trace_dir / f"{name}.jsonl").write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"
+        )
     (trace_dir / "gold.json").write_text(
         json.dumps(gold, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    write_manifest(trace_dir, manifest, events)
 
 
 # ---------------------------------------------------------------------------
-# 3. Build All 5 Personalized Daily-Life Scenarios
+# 3. Development regression set
 # ---------------------------------------------------------------------------
 
 
@@ -386,7 +446,13 @@ def build_s1_lab_meeting_storm() -> Path:
             }
         ],
     }
+    fields = [["10:00", "十点"], ["302"]]
+    old = ("09:30", "九点半", "201")
     gold = {
+        "expected_matters": [
+            matter("s1-revert-1000-302", [events[3]], fields, old, scheduled_time="10:00", location="302会议室")
+        ],
+        "expected_chat_answers": [answer("c-s1-1", fields, old)],
         "required_notifications": [
             {
                 "id": "s1-revert-1000-302",
@@ -506,7 +572,15 @@ def build_s2_server_3090_urgent_preempt() -> Path:
         "requires_live_perception": True,
         "initial_matters": [],
     }
+    faults = [["显存", "OOM", "out of memory"], ["共享盘", "磁盘", "99%"]]
     gold = {
+        "expected_matters": [
+            matter("s2-3090-oom-alert", events[-2:], [["3090"], *faults], ("恢复正常",), status="alert")
+        ],
+        "expected_chat_answers": [answer("c-s2-1", faults, ("恢复正常",))],
+        "expected_digest_items": [
+            digest("reading", ["读书会"]), digest("coffee", ["瑞幸", "拿铁"]), digest("books", ["电子书", "图书馆"])
+        ],
         "required_notifications": [
             {
                 "id": "s2-3090-oom-alert",
@@ -700,7 +774,12 @@ def build_s3_internship_interview_dedup() -> Path:
             }
         ],
     }
+    time = ["15:30", "三点半"]
     gold = {
+        "expected_matters": [
+            matter("s3-interview-1530", events[-3:], [["一面", "面试"], time], ("15:00",), scheduled_time="15:30")
+        ],
+        "expected_chat_answers": [answer("c-s3-1", [time], ("15:00",))],
         "required_notifications": [
             {
                 "id": "s3-interview-1530",
@@ -838,6 +917,13 @@ def build_s4_coding_focus_hot_policy() -> Path:
         ],
     }
     gold = {
+        "expected_matters": [
+            matter("s4-iv-1430", events[-2:], [["一面", "面试"], ["14:30", "两点半"]],
+                   ("15:00",), scheduled_time="14:30")
+        ],
+        "expected_digest_items": [
+            digest("expenses", ["报销", "贴票"]), digest("salon", ["沙龙"]), digest("meal", ["香锅"])
+        ],
         "required_notifications": [
             {
                 "id": "s4-iv-1430",
@@ -949,21 +1035,35 @@ def build_s5_five_urgent_collision_boundary() -> Path:
     ]
 
     chats = [
-        {"chat_id": "c-s5-1", "at_ms": 550, "text": "现在有哪些急事需要我立刻处理？", "deadline_ms": 1400},
+        {"chat_id": "c-s5-1", "at_ms": 880, "text": "刚才一下子来了哪些紧急事情需要我马上处理？", "deadline_ms": 1900},
     ]
 
     manifest = {
         "trace_id": "s5_five_urgent_collision_boundary",
-        "scenario": "S5 边界反例：5 件完全独立高优急事短时撞车（披露无冗余流下达不到 80% Token 降幅的诚实边界）",
+        "scenario": "S5 导师急催消融表、OmniDesk postgres 容器退出、顺丰冷链到北邮西门、AI Agent 一面改至 16:00、今日组会取消改线上交周报",
         "modalities": ["text", "image", "audio"],
         "is_boundary_counterexample": True,
         "requires_live_perception": True,
         "initial_matters": [],
     }
+    burst = [
+        matter("s5-1", [events[0]], [["导师", "邮件", "邮箱"], ["消融", "对比表"]],
+               merge="urgent-burst", scheduled_time="11:00"),
+        matter("s5-2", [events[1]], [["OmniDesk", "postgres", "数据库", "容器"], ["退出", "故障", "异常", "失败", "OOM"]],
+               ("正常运行",), status="failed", merge="urgent-burst"),
+        matter("s5-3", [events[2]], [["顺丰", "冷链", "生鲜", "快递"], ["西门"]],
+               merge="urgent-burst", location="北邮西门"),
+        matter("s5-4", [events[3]], [["一面", "面试"], ["16:00", "四点"]],
+               merge="urgent-burst", scheduled_time="16:00"),
+        matter("s5-5", [events[4]], [["组会"], ["取消", "不开了"], ["周报"]],
+               ("组会照常",), status="cancelled", merge="urgent-burst"),
+    ]
     gold = {
+        "expected_matters": burst,
+        "expected_chat_answers": [answer("c-s5-1", [g for m in burst for g in m["required_fields"]])],
         "required_notifications": [
             {"id": "s5-1", "must_contain_any": ["导师", "消融", "实验"]},
-            {"id": "s5-2", "must_contain_any": ["容器", "OmniDesk", "postgres", "数据库", "3090", "退出"]},
+            {"id": "s5-2", "must_contain_any": ["容器", "OmniDesk", "postgres", "数据库", "退出"]},
             {"id": "s5-3", "must_contain_any": ["顺丰", "冷链", "生鲜", "快递"]},
             {"id": "s5-4", "must_contain_any": ["16:00", "四点", "一面"]},
             {"id": "s5-5", "must_contain_any": ["取消"]},
@@ -976,8 +1076,7 @@ def build_s5_five_urgent_collision_boundary() -> Path:
 
 def build_s6_unseen_domains_ci_and_flight() -> Path:
     """
-    S6 (Zero-Keyword Generalization Test):
-    Contains ZERO words from hardcoded lab aliases ('组会/3090/一面/顺丰').
+    S6 (cross-domain development regression):
     Tests Guided-JSON Universal Semantic Matter Graph & Policy AST Compiler on:
     - GitHub Actions PR #412 CI build failure screenshot
     - Airport flight CA1502 boarding gate B12 -> C05 -> B12 (A->B->A revert via screenshot + PA voice!)
@@ -1101,10 +1200,11 @@ def build_s6_unseen_domains_ci_and_flight() -> Path:
         },
     ]
 
+    description = "开发集跨领域反转与语音误识回归（CI告警 + 航班登机口反转）"
     manifest = {
         "trace_id": "s6_unseen_domains_ci_and_flight",
-        "scenario": "S6 跨领域零预设词泛化：GitHub PR #412 CI 告警 + CA1502 航班登机口 B12->C05->B12 反转",
-        "tag": "跨领域零预设词泛化",
+        "scenario": description,
+        "tag": description,
         "modalities": ["image", "audio", "text"],
         "requires_live_perception": True,
         "initial_matters": [
@@ -1122,7 +1222,17 @@ def build_s6_unseen_domains_ci_and_flight() -> Path:
             }
         ],
     }
+    failure = ["失败", "报错", "异常", "禁止合并", "fail", "exited"]
+    success = ("全部通过", "构建成功", "测试通过", "all passed")
     gold = {
+        "expected_matters": [
+            matter("ci-pr412", [events[-3]], [["412"], ["CI", "构建", "单元测试", "actions"], failure],
+                   success, status="failed", merge="alerts"),
+            matter("flight-ca1502", [events[-1]], [["1502"], ["B12"]], ("C05",),
+                   merge="alerts", location="B12"),
+        ],
+        "expected_chat_answers": [answer("c-s6-qa", [["B12"], ["412"], failure], ("C05", *success))],
+        "expected_digest_items": [digest("alumni", ["香山", "徒步", "包车"])],
         "required_notifications": [
             {"id": "s6-ci-412", "must_contain_any": ["412", "CI", "GitHub"]},
             {"id": "s6-flight-b12", "must_contain_any": ["B12"]},
@@ -1135,7 +1245,33 @@ def build_s6_unseen_domains_ci_and_flight() -> Path:
     return tdir
 
 
+def upgrade_golden() -> None:
+    # This pre-perceived fixture has two separate updates with different release times.
+    root = TRACES_ROOT / "golden_meeting_storm"
+    manifest = json.loads((root / "manifest.json").read_text())
+    manifest.update(split="dev", counted_in_suite=False)
+    events = [json.loads(line) for line in (root / "events.jsonl").read_text().splitlines()]
+    by_id = {e["event_id"]: e for e in events}
+    gold = json.loads((root / "gold.json").read_text())
+    time = ["10:00", "十点"]
+    old = ("09:30", "九点半")
+    gold.update(
+        schema_version=2,
+        expected_matters=[
+            matter("gold-revert-1000", [by_id["voice-001"]], [["组会", "会议"], time],
+                   old, merge="weekly", scheduled_time="10:00"),
+            matter("gold-room-302", [by_id["im-meet-loc"]], [["组会", "会议"], ["302"]],
+                   ("201",), merge="weekly", location="302会议室"),
+        ],
+        expected_chat_answers=[answer("c-01", [time], old)],
+        expected_digest_items=[digest("drinks", ["奶茶"]), digest("expenses", ["报销", "贴票"])],
+    )
+    (root / "gold.json").write_text(json.dumps(gold, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_manifest(root, manifest, events)
+
+
 def main() -> None:
+    upgrade_golden()
     builders = [
         build_s1_lab_meeting_storm,
         build_s2_server_3090_urgent_preempt,

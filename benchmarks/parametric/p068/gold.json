@@ -1,0 +1,105 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "theater",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "话剧专场"
+        ],
+        [
+          "19:25"
+        ],
+        [
+          "入口102号"
+        ]
+      ],
+      "forbidden_fields": [
+        "19:05",
+        "入口100号",
+        "19:15",
+        "入口101号"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1700,
+      "delivery_deadline_ms": 9700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://theater/21"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "19:25",
+        "location": "入口102号"
+      }
+    },
+    {
+      "matter_id": "check",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "核验"
+        ],
+        [
+          "失败"
+        ]
+      ],
+      "forbidden_fields": [
+        "成功"
+      ],
+      "effective_status": "failed",
+      "polarity": "failure",
+      "earliest_valid_time_ms": 2500,
+      "delivery_deadline_ms": 10500,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_31.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "failed"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "19:25"
+        ],
+        [
+          "入口102号"
+        ]
+      ],
+      "forbidden_fields": [
+        "19:05",
+        "入口100号",
+        "19:15",
+        "入口101号"
+      ]
+    }
+  ],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "theater",
+      "must_contain_any": [
+        "话剧专场",
+        "19:25",
+        "入口102号"
+      ]
+    },
+    {
+      "id": "check",
+      "must_contain_any": [
+        "核验",
+        "失败"
+      ]
+    }
+  ]
+}

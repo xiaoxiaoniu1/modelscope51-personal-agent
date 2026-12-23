@@ -4,7 +4,11 @@
   "license": "MIT",
   "synthetic": true,
   "description": "三模态黄金验收轨迹：桌面日历截图改期 09:30 -> 群聊 22 条附和刷屏 + 用户 Chat 插问 -> 外部手机语音更正回 10:00 -> 乱序旧截图迟到 -> Chat 动态改规则为普通消息汇总 + 最终会议室变更提醒",
-  "modalities": ["image", "text", "audio"],
+  "modalities": [
+    "image",
+    "text",
+    "audio"
+  ],
   "initial_matters": [
     {
       "matter_key": "meeting:group-weekly",
@@ -18,5 +22,17 @@
       "summary": "组会 · 时间 10:00 · 地点 201会议室",
       "last_event_time_ms": 0
     }
-  ]
+  ],
+  "split": "dev",
+  "counted_in_suite": false,
+  "files_sha256": {
+    "chat.jsonl": "f421fb5b42421e041bd5064d77eedb093f639a34ad3d84c735de86c75ff57311",
+    "events.jsonl": "113f8f3171cbce7dbb800cb79cbf904e045e2b86b24e9da26032de483dab9f7a",
+    "gold.json": "5f7728cfe7bcba2ca61c25f5ac22bc3f07dff81422efeb32dff7e34a35949b3c",
+    "media/cal_0930.png": "2339d0c84467993188eee5ea499d7bfaee598dfb473b8533bf329325a8ea0d64",
+    "media/cal_0930_dup.png": "2339d0c84467993188eee5ea499d7bfaee598dfb473b8533bf329325a8ea0d64",
+    "media/cal_0930_stale_delayed.png": "48bb41285e56fb917cf3203c5c0f4f514c444f51ec5ad0b7b796b8d3b15e4da9",
+    "media/voice_revert_1000.wav": "83f50a5d71d438d1795fed3f1507935c3daeb545e1d146d1f1b998564fd56a71"
+  },
+  "sha256": "e1d5e428d6b501a3c501cc351735aa7aefd60425bab8324da47e07af1f5ff51e"
 }

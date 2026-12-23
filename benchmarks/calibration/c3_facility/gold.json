@@ -1,0 +1,439 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "facility-11",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "榆园巡线"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 1060,
+      "delivery_deadline_ms": 9060,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://facility/02"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "facility-4",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "杏园修窗"
+        ],
+        [
+          "853室"
+        ]
+      ],
+      "forbidden_fields": [
+        "803室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 3640,
+      "delivery_deadline_ms": 11640,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://facility/05"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "853室"
+      }
+    },
+    {
+      "matter_id": "facility-1",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "梅园换锁"
+        ],
+        [
+          "850室"
+        ]
+      ],
+      "forbidden_fields": [
+        "800室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 5360,
+      "delivery_deadline_ms": 13360,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://facility/07"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "850室"
+      }
+    },
+    {
+      "matter_id": "facility-5",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "鹤苑通风"
+        ],
+        [
+          "12:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "12:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 6220,
+      "delivery_deadline_ms": 14220,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://facility/08"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "12:25"
+      }
+    },
+    {
+      "matter_id": "facility-8",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "荷苑清淤"
+        ],
+        [
+          "15:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 7080,
+      "delivery_deadline_ms": 15080,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://facility/09"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:25"
+      }
+    },
+    {
+      "matter_id": "facility-12",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "松园水塔检修"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 9660,
+      "delivery_deadline_ms": 17660,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_12.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "facility-10",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "桃园抄表"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 14820,
+      "delivery_deadline_ms": 22820,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://facility/18"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "facility-2",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "竹园补漆"
+        ],
+        [
+          "851室"
+        ]
+      ],
+      "forbidden_fields": [
+        "801室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 15680,
+      "delivery_deadline_ms": 23680,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://facility/19"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "851室"
+      }
+    },
+    {
+      "matter_id": "facility-6",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "鹿苑换灯"
+        ],
+        [
+          "13:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "13:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 20840,
+      "delivery_deadline_ms": 28840,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_25.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "13:25"
+      }
+    },
+    {
+      "matter_id": "facility-9",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "菊园剪枝"
+        ],
+        [
+          "16:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "16:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 24280,
+      "delivery_deadline_ms": 32280,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_29.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "16:25"
+      }
+    },
+    {
+      "matter_id": "facility-7",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "兰苑测压"
+        ],
+        [
+          "14:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 27720,
+      "delivery_deadline_ms": 35720,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://facility/33"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:25"
+      }
+    },
+    {
+      "matter_id": "facility-3",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "桂园消杀"
+        ],
+        [
+          "852室"
+        ]
+      ],
+      "forbidden_fields": [
+        "802室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 30300,
+      "delivery_deadline_ms": 38300,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_36.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "852室"
+      }
+    }
+  ],
+  "expected_chat_answers": [],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "facility-11",
+      "must_contain_any": [
+        "榆园巡线",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "facility-4",
+      "must_contain_any": [
+        "杏园修窗",
+        "853室"
+      ]
+    },
+    {
+      "id": "facility-1",
+      "must_contain_any": [
+        "梅园换锁",
+        "850室"
+      ]
+    },
+    {
+      "id": "facility-5",
+      "must_contain_any": [
+        "鹤苑通风",
+        "12:25"
+      ]
+    },
+    {
+      "id": "facility-8",
+      "must_contain_any": [
+        "荷苑清淤",
+        "15:25"
+      ]
+    },
+    {
+      "id": "facility-12",
+      "must_contain_any": [
+        "松园水塔检修",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "facility-10",
+      "must_contain_any": [
+        "桃园抄表",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "facility-2",
+      "must_contain_any": [
+        "竹园补漆",
+        "851室"
+      ]
+    },
+    {
+      "id": "facility-6",
+      "must_contain_any": [
+        "鹿苑换灯",
+        "13:25"
+      ]
+    },
+    {
+      "id": "facility-9",
+      "must_contain_any": [
+        "菊园剪枝",
+        "16:25"
+      ]
+    },
+    {
+      "id": "facility-7",
+      "must_contain_any": [
+        "兰苑测压",
+        "14:25"
+      ]
+    },
+    {
+      "id": "facility-3",
+      "must_contain_any": [
+        "桂园消杀",
+        "852室"
+      ]
+    }
+  ]
+}

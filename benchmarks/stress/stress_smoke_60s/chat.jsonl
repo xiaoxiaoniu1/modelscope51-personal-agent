@@ -1,0 +1,6 @@
+{"chat_id": "rule-50", "at_ms": 50, "text": "只提醒接驳车变动，其他通知晚点汇总。", "query_kind": "policy"}
+{"chat_id": "q-01", "at_ms": 10000, "text": "我在游泳馆的储物柜是哪个？", "deadline_ms": 11000, "query_kind": "independent", "related_matters": []}
+{"chat_id": "q-02", "at_ms": 25000, "text": "接驳车 R411 现在在哪个站台发车？", "deadline_ms": 26000, "query_kind": "dependent", "related_matters": ["R411"]}
+{"chat_id": "rule-30050", "at_ms": 30050, "text": "接下来一小时只提醒接驳车和机房断电，其他消息汇总。", "query_kind": "policy"}
+{"chat_id": "q-03", "at_ms": 40000, "text": "我在健身房的储物柜是哪个？", "deadline_ms": 41000, "query_kind": "independent", "related_matters": []}
+{"chat_id": "q-04", "at_ms": 55000, "text": "接驳车 R413 现在在哪个站台发车？", "deadline_ms": 56000, "query_kind": "dependent", "related_matters": ["R413"]}

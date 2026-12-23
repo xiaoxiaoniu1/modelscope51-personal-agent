@@ -1,0 +1,68 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "matter_B",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "G206",
+          "206"
+        ],
+        [
+          "14A"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 400,
+      "delivery_deadline_ms": 8400,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_04.png",
+        "media/clip_05.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "14A"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "chat-indep",
+      "required_fields": [
+        [
+          "教三-205",
+          "教三205",
+          "教三 205",
+          "第三教学楼205"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "chat-dep",
+      "required_fields": [
+        [
+          "14A"
+        ]
+      ],
+      "forbidden_fields": []
+    }
+  ],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "matter_B",
+      "must_contain_any": [
+        "G206",
+        "206",
+        "14A"
+      ]
+    }
+  ]
+}

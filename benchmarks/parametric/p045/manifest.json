@@ -1,0 +1,28 @@
+{
+  "trace_id": "p045",
+  "scenario": "陶瓷烧制",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "pottery",
+  "pair_id": "pair-23",
+  "variant": 5,
+  "redundancy_pct": 70,
+  "polarity": "negative",
+  "trajectory": "ABA",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "7a71ebe72ee06c07d0e26640d7eeb332ee609824fe42270ee34357fea622eb17",
+    "events.jsonl": "b5b4596cb040d17a0ed53aa9cba1766e3399a55775c8c05c9b830e6f0370e21e",
+    "gold.json": "0a1b2b8484a72215fa242d7bf23b5576966e15f2f0f2a5092de18b4ae6140c96",
+    "media/clip_11.png": "cb886bb4b5e89e9536943cbf9d7a351a040dbdd61bf0725f99730276b2709875",
+    "media/clip_31.wav": "89305fad935d5210ebe7bb7d8af385ae8b75f6f223b72e72456e0032dbb500fe"
+  },
+  "sha256": "64c22d1c5a7ca5a1f69bef80cc56e1304ba7a8f083a76a769eea972679586a6e"
+}

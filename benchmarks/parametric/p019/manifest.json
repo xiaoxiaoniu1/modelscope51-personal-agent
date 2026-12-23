@@ -1,0 +1,28 @@
+{
+  "trace_id": "p019",
+  "scenario": "证件照",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "portrait",
+  "pair_id": "pair-10",
+  "variant": 3,
+  "redundancy_pct": 35,
+  "polarity": "negative",
+  "trajectory": "ABA",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "ca55cf9b5931374f3c4308444934a9cabf0ae2d87a85fbc69722534576be3252",
+    "events.jsonl": "eae19ef51dbae1339a77727ffa7294857876c45fead89371aea16ad1328ff6f3",
+    "gold.json": "5b090700364acc11671b042903c21dfd1abcf3d7da26734189760de6fc231f86",
+    "media/clip_11.png": "1ed5918e2a55c7ae5c398130995937199ca79e75bfbd69cff9d5e5714a5955a1",
+    "media/clip_31.wav": "89305fad935d5210ebe7bb7d8af385ae8b75f6f223b72e72456e0032dbb500fe"
+  },
+  "sha256": "037c429aaaee2321750f6184182aecf8feab66521d8b201142f46868f297081d"
+}

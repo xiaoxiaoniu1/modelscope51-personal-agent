@@ -7,5 +7,14 @@
     "text"
   ],
   "requires_live_perception": true,
-  "initial_matters": []
+  "initial_matters": [],
+  "split": "dev",
+  "files_sha256": {
+    "chat.jsonl": "2f7626e45ed24a4e97aa6bd4dd87445b9bc3b372d64c170291b69a5cdb0d2c5d",
+    "events.jsonl": "0330a400f43aa63624b0fe6dd35a9109841d230b5876a67de60655493934d08a",
+    "gold.json": "1593fa0f89cfc46040ba37297c9e630987ad125e5e801c31cc6eea5784f3c6e8",
+    "media/teammate_voice_3090.wav": "56611fd69fa56c557a47e822f6298669626ac63675fe49960b7c7ab0e93bcebb",
+    "media/term_3090_oom.png": "e2462d4d176cae0ee06aef2bd5589a4bf338c213c35fb7a101044c9e9dee1ca7"
+  },
+  "sha256": "7a70da3696d1801257975b23dbfe2fb2c2ae7c685cfa31a4cd28f5084b1bbb0f"
 }

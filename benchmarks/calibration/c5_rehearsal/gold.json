@@ -1,0 +1,439 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "rehearsal-5",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "鼓队走位"
+        ],
+        [
+          "12:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "12:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 200,
+      "delivery_deadline_ms": 8200,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://rehearsal/01"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "12:25"
+      }
+    },
+    {
+      "matter_id": "rehearsal-9",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "编钟试音"
+        ],
+        [
+          "16:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "16:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1060,
+      "delivery_deadline_ms": 9060,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_02.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "16:25"
+      }
+    },
+    {
+      "matter_id": "rehearsal-2",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "单簧管合奏"
+        ],
+        [
+          "1051室"
+        ]
+      ],
+      "forbidden_fields": [
+        "1001室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 3640,
+      "delivery_deadline_ms": 11640,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://rehearsal/05"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "1051室"
+      }
+    },
+    {
+      "matter_id": "rehearsal-3",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "古筝调弦"
+        ],
+        [
+          "1052室"
+        ]
+      ],
+      "forbidden_fields": [
+        "1002室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 5360,
+      "delivery_deadline_ms": 13360,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_07.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "1052室"
+      }
+    },
+    {
+      "matter_id": "rehearsal-4",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "琵琶指法"
+        ],
+        [
+          "1053室"
+        ]
+      ],
+      "forbidden_fields": [
+        "1003室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 6220,
+      "delivery_deadline_ms": 14220,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://rehearsal/08"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "1053室"
+      }
+    },
+    {
+      "matter_id": "rehearsal-8",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "合唱视唱"
+        ],
+        [
+          "15:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 8800,
+      "delivery_deadline_ms": 16800,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://rehearsal/11"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:25"
+      }
+    },
+    {
+      "matter_id": "rehearsal-11",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "大提琴选段"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 9660,
+      "delivery_deadline_ms": 17660,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://rehearsal/12"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "rehearsal-1",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "长笛视奏"
+        ],
+        [
+          "1050室"
+        ]
+      ],
+      "forbidden_fields": [
+        "1000室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 13960,
+      "delivery_deadline_ms": 21960,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://rehearsal/17"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "1050室"
+      }
+    },
+    {
+      "matter_id": "rehearsal-7",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "中阮排曲"
+        ],
+        [
+          "14:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 16540,
+      "delivery_deadline_ms": 24540,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://rehearsal/20"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:25"
+      }
+    },
+    {
+      "matter_id": "rehearsal-6",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "小提琴分练"
+        ],
+        [
+          "13:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "13:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 25140,
+      "delivery_deadline_ms": 33140,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_30.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "13:25"
+      }
+    },
+    {
+      "matter_id": "rehearsal-10",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "唢呐联排"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 26860,
+      "delivery_deadline_ms": 34860,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://rehearsal/32"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "rehearsal-12",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "竹笛合练"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 30300,
+      "delivery_deadline_ms": 38300,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_36.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    }
+  ],
+  "expected_chat_answers": [],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "rehearsal-5",
+      "must_contain_any": [
+        "鼓队走位",
+        "12:25"
+      ]
+    },
+    {
+      "id": "rehearsal-9",
+      "must_contain_any": [
+        "编钟试音",
+        "16:25"
+      ]
+    },
+    {
+      "id": "rehearsal-2",
+      "must_contain_any": [
+        "单簧管合奏",
+        "1051室"
+      ]
+    },
+    {
+      "id": "rehearsal-3",
+      "must_contain_any": [
+        "古筝调弦",
+        "1052室"
+      ]
+    },
+    {
+      "id": "rehearsal-4",
+      "must_contain_any": [
+        "琵琶指法",
+        "1053室"
+      ]
+    },
+    {
+      "id": "rehearsal-8",
+      "must_contain_any": [
+        "合唱视唱",
+        "15:25"
+      ]
+    },
+    {
+      "id": "rehearsal-11",
+      "must_contain_any": [
+        "大提琴选段",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "rehearsal-1",
+      "must_contain_any": [
+        "长笛视奏",
+        "1050室"
+      ]
+    },
+    {
+      "id": "rehearsal-7",
+      "must_contain_any": [
+        "中阮排曲",
+        "14:25"
+      ]
+    },
+    {
+      "id": "rehearsal-6",
+      "must_contain_any": [
+        "小提琴分练",
+        "13:25"
+      ]
+    },
+    {
+      "id": "rehearsal-10",
+      "must_contain_any": [
+        "唢呐联排",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "rehearsal-12",
+      "must_contain_any": [
+        "竹笛合练",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    }
+  ]
+}

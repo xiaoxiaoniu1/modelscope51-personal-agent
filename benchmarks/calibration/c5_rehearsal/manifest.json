@@ -1,0 +1,152 @@
+{
+  "trace_id": "c5_rehearsal",
+  "scenario": "乐团排练",
+  "initial_matters": [
+    {
+      "matter_key": "rehearsal-1",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "长笛视奏",
+      "status": "active",
+      "scheduled_time": "08:20",
+      "location": "1000室",
+      "summary": "长笛视奏 08:20 1000室"
+    },
+    {
+      "matter_key": "rehearsal-2",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "单簧管合奏",
+      "status": "active",
+      "scheduled_time": "09:20",
+      "location": "1001室",
+      "summary": "单簧管合奏 09:20 1001室"
+    },
+    {
+      "matter_key": "rehearsal-3",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "古筝调弦",
+      "status": "active",
+      "scheduled_time": "10:20",
+      "location": "1002室",
+      "summary": "古筝调弦 10:20 1002室"
+    },
+    {
+      "matter_key": "rehearsal-4",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "琵琶指法",
+      "status": "active",
+      "scheduled_time": "11:20",
+      "location": "1003室",
+      "summary": "琵琶指法 11:20 1003室"
+    },
+    {
+      "matter_key": "rehearsal-5",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "鼓队走位",
+      "status": "active",
+      "scheduled_time": "12:20",
+      "location": "1004室",
+      "summary": "鼓队走位 12:20 1004室"
+    },
+    {
+      "matter_key": "rehearsal-6",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "小提琴分练",
+      "status": "active",
+      "scheduled_time": "13:20",
+      "location": "1005室",
+      "summary": "小提琴分练 13:20 1005室"
+    },
+    {
+      "matter_key": "rehearsal-7",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "中阮排曲",
+      "status": "active",
+      "scheduled_time": "14:20",
+      "location": "1006室",
+      "summary": "中阮排曲 14:20 1006室"
+    },
+    {
+      "matter_key": "rehearsal-8",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "合唱视唱",
+      "status": "active",
+      "scheduled_time": "15:20",
+      "location": "1007室",
+      "summary": "合唱视唱 15:20 1007室"
+    },
+    {
+      "matter_key": "rehearsal-9",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "编钟试音",
+      "status": "active",
+      "scheduled_time": "16:20",
+      "location": "1008室",
+      "summary": "编钟试音 16:20 1008室"
+    },
+    {
+      "matter_key": "rehearsal-10",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "唢呐联排",
+      "status": "active",
+      "scheduled_time": "17:20",
+      "location": "1009室",
+      "summary": "唢呐联排 17:20 1009室"
+    },
+    {
+      "matter_key": "rehearsal-11",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "大提琴选段",
+      "status": "active",
+      "scheduled_time": "18:20",
+      "location": "1010室",
+      "summary": "大提琴选段 18:20 1010室"
+    },
+    {
+      "matter_key": "rehearsal-12",
+      "owner": "demo-user",
+      "scope": "rehearsal",
+      "title": "竹笛合练",
+      "status": "active",
+      "scheduled_time": "19:20",
+      "location": "1011室",
+      "summary": "竹笛合练 19:20 1011室"
+    }
+  ],
+  "split": "calibration",
+  "requires_live_perception": false,
+  "template_family": "cal_family_rehearsal",
+  "label_source": "scenario_intent",
+  "human_reviewed": false,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 30300,
+  "files_sha256": {
+    "chat.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "event_labels.json": "2077c54c607486957114c7bc546e6033ca466f1b7cecb3469de60a0e43ad99d5",
+    "events.jsonl": "b6af2b638523e2a2c2e50300476b0291e6bd36321e6fc7820bbeb3eaa8c96fbe",
+    "gold.json": "021008160a7a50d5dc8446fcbec8fb8a1b06d729a9b9b3a03dafad3f9ceedeee",
+    "media/clip_02.png": "b9b4360db5f84ad5664100fbd84a52850f227cdfb704d5488ae314cbaa0a270a",
+    "media/clip_07.png": "35d3799757d081b2ab125fa003dfbc74cbcddf4e31beb849308712f8f3afc079",
+    "media/clip_13.png": "f91c9b935806ea599da77ea7285e07eb5c23da45c85e6f56d6ac74c0afc15c03",
+    "media/clip_14.png": "f91c9b935806ea599da77ea7285e07eb5c23da45c85e6f56d6ac74c0afc15c03",
+    "media/clip_15.png": "7dbc0337aeb9435d2c7f9f0d8a372de17f7039c56ea09ea780120aee9a22ac3c",
+    "media/clip_30.png": "61612db6a21c4b097fe460804ca55c006a91d33603f36f1d4c2864dd64c8f051",
+    "media/clip_36.wav": "2b60c90735621c8ea2f0cc742d1002308b7d3252dd8288cb7b76ab9d0ac8d153"
+  },
+  "sha256": "bace43cfdd45933801ea3f070e36d8e6357ea329f74b569b14a0e37f6d0e1877"
+}

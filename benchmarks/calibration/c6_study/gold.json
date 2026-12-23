@@ -1,0 +1,439 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "study-8",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "口译跟读"
+        ],
+        [
+          "15:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 200,
+      "delivery_deadline_ms": 8200,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://study/01"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:25"
+      }
+    },
+    {
+      "matter_id": "study-6",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "古诗背诵"
+        ],
+        [
+          "13:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "13:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 2780,
+      "delivery_deadline_ms": 10780,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_04.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "13:25"
+      }
+    },
+    {
+      "matter_id": "study-10",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "作文互批"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 5360,
+      "delivery_deadline_ms": 13360,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://study/07"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "study-11",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "词卡抽背"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 6220,
+      "delivery_deadline_ms": 14220,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://study/08"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "study-1",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "拉丁语听写"
+        ],
+        [
+          "1150室"
+        ]
+      ],
+      "forbidden_fields": [
+        "1100室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 8800,
+      "delivery_deadline_ms": 16800,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://study/11"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "1150室"
+      }
+    },
+    {
+      "matter_id": "study-4",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "词根速记"
+        ],
+        [
+          "1153室"
+        ]
+      ],
+      "forbidden_fields": [
+        "1103室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 13100,
+      "delivery_deadline_ms": 21100,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://study/16"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "1153室"
+      }
+    },
+    {
+      "matter_id": "study-5",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "语法打卡"
+        ],
+        [
+          "12:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "12:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 14820,
+      "delivery_deadline_ms": 22820,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://study/18"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "12:25"
+      }
+    },
+    {
+      "matter_id": "study-3",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "音标互查"
+        ],
+        [
+          "1152室"
+        ]
+      ],
+      "forbidden_fields": [
+        "1102室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 16540,
+      "delivery_deadline_ms": 24540,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_20.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "1152室"
+      }
+    },
+    {
+      "matter_id": "study-12",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "错题互评"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 17400,
+      "delivery_deadline_ms": 25400,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_21.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "study-2",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "希腊文对读"
+        ],
+        [
+          "1151室"
+        ]
+      ],
+      "forbidden_fields": [
+        "1101室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 19980,
+      "delivery_deadline_ms": 27980,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://study/24"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "1151室"
+      }
+    },
+    {
+      "matter_id": "study-7",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "短文互改"
+        ],
+        [
+          "14:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 26000,
+      "delivery_deadline_ms": 34000,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://study/31"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:25"
+      }
+    },
+    {
+      "matter_id": "study-9",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "译本比读"
+        ],
+        [
+          "16:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "16:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 28580,
+      "delivery_deadline_ms": 36580,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_34.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "16:25"
+      }
+    }
+  ],
+  "expected_chat_answers": [],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "study-8",
+      "must_contain_any": [
+        "口译跟读",
+        "15:25"
+      ]
+    },
+    {
+      "id": "study-6",
+      "must_contain_any": [
+        "古诗背诵",
+        "13:25"
+      ]
+    },
+    {
+      "id": "study-10",
+      "must_contain_any": [
+        "作文互批",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "study-11",
+      "must_contain_any": [
+        "词卡抽背",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "study-1",
+      "must_contain_any": [
+        "拉丁语听写",
+        "1150室"
+      ]
+    },
+    {
+      "id": "study-4",
+      "must_contain_any": [
+        "词根速记",
+        "1153室"
+      ]
+    },
+    {
+      "id": "study-5",
+      "must_contain_any": [
+        "语法打卡",
+        "12:25"
+      ]
+    },
+    {
+      "id": "study-3",
+      "must_contain_any": [
+        "音标互查",
+        "1152室"
+      ]
+    },
+    {
+      "id": "study-12",
+      "must_contain_any": [
+        "错题互评",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "study-2",
+      "must_contain_any": [
+        "希腊文对读",
+        "1151室"
+      ]
+    },
+    {
+      "id": "study-7",
+      "must_contain_any": [
+        "短文互改",
+        "14:25"
+      ]
+    },
+    {
+      "id": "study-9",
+      "must_contain_any": [
+        "译本比读",
+        "16:25"
+      ]
+    }
+  ]
+}

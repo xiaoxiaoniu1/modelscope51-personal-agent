@@ -1,0 +1,239 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "outpatient",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "北医三院",
+          "口腔科",
+          "门诊"
+        ],
+        [
+          "11:15"
+        ],
+        [
+          "5诊室",
+          "5 诊室",
+          "五诊室"
+        ]
+      ],
+      "forbidden_fields": [
+        "10:30",
+        "3诊室",
+        "3 诊室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 340,
+      "delivery_deadline_ms": 8340,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_03.png",
+        "im://clinic/04"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "11:15",
+        "location": "5诊室"
+      }
+    },
+    {
+      "matter_id": "rail",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "G108",
+          "108"
+        ],
+        [
+          "8B"
+        ]
+      ],
+      "forbidden_fields": [
+        "6A",
+        "11B"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1480,
+      "delivery_deadline_ms": 9480,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_09.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "8B"
+      }
+    },
+    {
+      "matter_id": "leak",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "厨房"
+        ],
+        [
+          "漏水",
+          "渗水"
+        ]
+      ],
+      "forbidden_fields": [
+        "无漏水",
+        "误触发"
+      ],
+      "effective_status": "alert",
+      "polarity": "failure",
+      "earliest_valid_time_ms": 990,
+      "delivery_deadline_ms": 8990,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://home/07"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "alert"
+      }
+    },
+    {
+      "matter_id": "fresh",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "生鲜",
+          "京东",
+          "冷藏柜"
+        ],
+        [
+          "7358"
+        ]
+      ],
+      "forbidden_fields": [
+        "4621"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1180,
+      "delivery_deadline_ms": 9180,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://grocery/08"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "pickup_code": "7358"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "8B"
+        ]
+      ],
+      "forbidden_fields": [
+        "6A",
+        "11B"
+      ]
+    },
+    {
+      "chat_id": "q-02",
+      "required_fields": [
+        [
+          "11:15"
+        ],
+        [
+          "5诊室",
+          "5 诊室",
+          "五诊室"
+        ]
+      ],
+      "forbidden_fields": [
+        "10:30",
+        "3诊室",
+        "3 诊室"
+      ]
+    },
+    {
+      "chat_id": "q-03",
+      "required_fields": [
+        [
+          "7358"
+        ]
+      ],
+      "forbidden_fields": [
+        "4621"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "firmware",
+      "required_fields": [
+        [
+          "插座",
+          "固件"
+        ],
+        [
+          "升级",
+          "更新"
+        ]
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 850,
+      "keywords": [
+        "智能插座",
+        "固件"
+      ]
+    }
+  ],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "outpatient",
+      "must_contain_any": [
+        "北医三院",
+        "口腔科",
+        "门诊",
+        "11:15",
+        "5诊室",
+        "5 诊室",
+        "五诊室"
+      ]
+    },
+    {
+      "id": "rail",
+      "must_contain_any": [
+        "G108",
+        "108",
+        "8B"
+      ]
+    },
+    {
+      "id": "leak",
+      "must_contain_any": [
+        "厨房",
+        "漏水",
+        "渗水"
+      ]
+    },
+    {
+      "id": "fresh",
+      "must_contain_any": [
+        "生鲜",
+        "京东",
+        "冷藏柜",
+        "7358"
+      ]
+    }
+  ]
+}

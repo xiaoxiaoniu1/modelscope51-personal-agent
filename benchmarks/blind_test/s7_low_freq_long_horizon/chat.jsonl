@@ -1,0 +1,2 @@
+{"chat_id": "q-01", "at_ms": 19500, "text": "冲印的相片去哪家店取？", "deadline_ms": 20500, "query_kind": "dependent", "related_matters": ["print"]}
+{"chat_id": "q-02", "at_ms": 40500, "text": "末班渡轮现在几点开？", "deadline_ms": 41500, "query_kind": "dependent", "related_matters": ["ferry"]}

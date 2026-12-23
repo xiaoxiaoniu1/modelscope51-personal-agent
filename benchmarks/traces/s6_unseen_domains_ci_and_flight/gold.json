@@ -1,4 +1,115 @@
 {
+  "expected_matters": [
+    {
+      "matter_id": "ci-pr412",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "412"
+        ],
+        [
+          "CI",
+          "构建",
+          "单元测试",
+          "actions"
+        ],
+        [
+          "失败",
+          "报错",
+          "异常",
+          "禁止合并",
+          "fail",
+          "exited"
+        ]
+      ],
+      "forbidden_fields": [
+        "全部通过",
+        "构建成功",
+        "测试通过",
+        "all passed"
+      ],
+      "effective_status": "failed",
+      "polarity": "failure",
+      "earliest_valid_time_ms": 900,
+      "delivery_deadline_ms": 8900,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/github_ci_pr412_fail.png"
+      ],
+      "allowed_merge_group": "alerts",
+      "expected_final_state": {
+        "status": "failed"
+      }
+    },
+    {
+      "matter_id": "flight-ca1502",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "1502"
+        ],
+        [
+          "B12"
+        ]
+      ],
+      "forbidden_fields": [
+        "C05"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1240,
+      "delivery_deadline_ms": 9240,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/airport_pa_revert_b12.wav"
+      ],
+      "allowed_merge_group": "alerts",
+      "expected_final_state": {
+        "status": "active",
+        "location": "B12"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "c-s6-qa",
+      "required_fields": [
+        [
+          "B12"
+        ],
+        [
+          "412"
+        ],
+        [
+          "失败",
+          "报错",
+          "异常",
+          "禁止合并",
+          "fail",
+          "exited"
+        ]
+      ],
+      "forbidden_fields": [
+        "C05",
+        "全部通过",
+        "构建成功",
+        "测试通过",
+        "all passed"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "alumni",
+      "required_fields": [
+        [
+          "香山",
+          "徒步",
+          "包车"
+        ]
+      ]
+    }
+  ],
   "required_notifications": [
     {
       "id": "s6-ci-412",
@@ -24,5 +135,6 @@
       ],
       "reason": "校友群徒步闲聊必须进晚点汇总"
     }
-  ]
+  ],
+  "schema_version": 2
 }

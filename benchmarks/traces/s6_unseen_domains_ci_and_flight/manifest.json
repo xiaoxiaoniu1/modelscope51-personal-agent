@@ -1,7 +1,7 @@
 {
   "trace_id": "s6_unseen_domains_ci_and_flight",
-  "scenario": "S6 跨领域零预设词泛化：GitHub PR #412 CI 告警 + CA1502 航班登机口 B12->C05->B12 反转",
-  "tag": "跨领域零预设词泛化",
+  "scenario": "开发集跨领域反转与语音误识回归（CI告警 + 航班登机口反转）",
+  "tag": "开发集跨领域反转与语音误识回归（CI告警 + 航班登机口反转）",
   "modalities": [
     "image",
     "audio",
@@ -21,5 +21,15 @@
       "summary": "CA1502航班登机 · 登机口B12",
       "last_event_time_ms": 0
     }
-  ]
+  ],
+  "split": "dev",
+  "files_sha256": {
+    "chat.jsonl": "18eea0b5969d060c7da4e9d44c95e82490f8f662a49ebfff7b489fc738ee5134",
+    "events.jsonl": "abaad143fb72f61e16beafc0c20ef3246f6f7af1e5900d18606b600be8eaab69",
+    "gold.json": "8a320812ed42882b4c8db76f88800f69a093ffbf44d6574015734fb744c2c946",
+    "media/airport_pa_revert_b12.wav": "a11e4f9359aac3b5d295e35a8194aca7ec7e1b1b82ff024f3b5cdc69f8898a62",
+    "media/flight_ca1502_c05.png": "2d6aa9d99fad1f7d5154976b89a6a00dda3c2da3e314e54b1c35a3fca58fc5b3",
+    "media/github_ci_pr412_fail.png": "6b51fcb95e8e570ab01aa51f105052dfbcf61c5f7dfa76f170684fbac98ae201"
+  },
+  "sha256": "b5dd4eef0cc22e3fdffb01dc204a9e3c659f43be3643e1171445431a800fcf2d"
 }

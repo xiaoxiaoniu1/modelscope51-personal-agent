@@ -1,0 +1,28 @@
+{
+  "trace_id": "p050",
+  "scenario": "潜水集训",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "dive",
+  "pair_id": "pair-25",
+  "variant": 2,
+  "redundancy_pct": 0,
+  "polarity": "positive",
+  "trajectory": "ABC",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "367cfba1bfd901ba809d39b417a0f50bf26f65a97d5418716198443c9187fe7e",
+    "events.jsonl": "352ac086a8746add11fed0f74cafa2067c730c585d967484398ceb5f9ddd78a7",
+    "gold.json": "f4e05d81ef87286c638228dd27105ca18b1502bcdd55bce4b9cd97298958dabe",
+    "media/clip_11.png": "f442af326de0f3390fb1a4c335056cc7fdf510bac435fabb2cfabc678b00bab6",
+    "media/clip_31.wav": "761e1db1a8bdcab2be0fbb73cee75063faaf4258ffcf6dacdd5c0876484bdd25"
+  },
+  "sha256": "e2dca739299c4dbd0d9c301290b04fab58d7a880e7d5971781e6b5872935258d"
+}

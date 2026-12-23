@@ -1,0 +1,28 @@
+{
+  "trace_id": "p071",
+  "scenario": "话剧专场",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "theater",
+  "pair_id": "pair-36",
+  "variant": 7,
+  "redundancy_pct": 90,
+  "polarity": "negative",
+  "trajectory": "ABA",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "4799e60c3fb212f1ce9aa21d459dc7346aee926917c7105f25ee22d9a54fb4d4",
+    "events.jsonl": "7a9da3247aec6f41496e866ccd865cbd042e20a5c67748cc0a8cac348001f4b5",
+    "gold.json": "01b5d16e0699fd326a7f5aa9a3dbf38bca9285cec6e465f77c969f999ab6f0b7",
+    "media/clip_11.png": "bd564219837cf52b1238733f7e8612c1ec60ddd349729878b4ef805c3f237f8c",
+    "media/clip_31.wav": "89305fad935d5210ebe7bb7d8af385ae8b75f6f223b72e72456e0032dbb500fe"
+  },
+  "sha256": "3d910445cc3d7853fb6a5f9e96f188785d98e45ada49534e126f27cca3050e8d"
+}

@@ -1,0 +1,3 @@
+{"chat_id": "rule-880", "at_ms": 880, "text": "接下来一小时免打扰，所有社团和物业通知全部改为晚点汇总，只提醒医院挂号和列车检票变动", "query_kind": "policy"}
+{"chat_id": "q-01", "at_ms": 2050, "text": "眼科挂号现在几点报到？", "deadline_ms": 3050, "query_kind": "dependent", "related_matters": ["clinic"]}
+{"chat_id": "q-02", "at_ms": 2600, "text": "还要去代领车证吗？", "deadline_ms": 3600, "query_kind": "dependent", "related_matters": ["permit"]}

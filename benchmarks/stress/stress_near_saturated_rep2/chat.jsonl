@@ -1,0 +1,15 @@
+{"chat_id": "rule-50", "at_ms": 50, "text": "只提醒接驳车变动，其他通知晚点汇总。", "query_kind": "policy"}
+{"chat_id": "q-01", "at_ms": 16666, "text": "我在游泳馆的储物柜是哪个？", "deadline_ms": 17666, "query_kind": "independent", "related_matters": []}
+{"chat_id": "q-02", "at_ms": 41666, "text": "接驳车 R511 现在在哪个站台发车？", "deadline_ms": 42666, "query_kind": "dependent", "related_matters": ["R511"]}
+{"chat_id": "q-03", "at_ms": 66666, "text": "我在健身房的储物柜是哪个？", "deadline_ms": 67666, "query_kind": "independent", "related_matters": []}
+{"chat_id": "q-04", "at_ms": 91666, "text": "接驳车 R513 现在在哪个站台发车？", "deadline_ms": 92666, "query_kind": "dependent", "related_matters": ["R513"]}
+{"chat_id": "rule-100050", "at_ms": 100050, "text": "接下来一小时只提醒接驳车和机房断电，其他消息汇总。", "query_kind": "policy"}
+{"chat_id": "q-05", "at_ms": 116666, "text": "我在溜冰场的储物柜是哪个？", "deadline_ms": 117666, "query_kind": "independent", "related_matters": []}
+{"chat_id": "q-06", "at_ms": 141666, "text": "接驳车 R515 现在在哪个站台发车？", "deadline_ms": 142666, "query_kind": "dependent", "related_matters": ["R515"]}
+{"chat_id": "q-07", "at_ms": 166666, "text": "我在网球馆的储物柜是哪个？", "deadline_ms": 167666, "query_kind": "independent", "related_matters": []}
+{"chat_id": "q-08", "at_ms": 191666, "text": "接驳车 R517 现在在哪个站台发车？", "deadline_ms": 192666, "query_kind": "dependent", "related_matters": ["R517"]}
+{"chat_id": "rule-200050", "at_ms": 200050, "text": "只提醒接驳车变动和供水中断，其他晚点汇总。", "query_kind": "policy"}
+{"chat_id": "q-09", "at_ms": 216666, "text": "我在攀岩馆的储物柜是哪个？", "deadline_ms": 217666, "query_kind": "independent", "related_matters": []}
+{"chat_id": "q-10", "at_ms": 241666, "text": "接驳车 R519 现在在哪个站台发车？", "deadline_ms": 242666, "query_kind": "dependent", "related_matters": ["R519"]}
+{"chat_id": "q-11", "at_ms": 266666, "text": "我在拳馆的储物柜是哪个？", "deadline_ms": 267666, "query_kind": "independent", "related_matters": []}
+{"chat_id": "q-12", "at_ms": 291666, "text": "接驳车 R521 现在在哪个站台发车？", "deadline_ms": 292666, "query_kind": "dependent", "related_matters": ["R521"]}

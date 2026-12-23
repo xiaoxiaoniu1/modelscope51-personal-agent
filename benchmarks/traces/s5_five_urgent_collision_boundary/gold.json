@@ -1,4 +1,214 @@
 {
+  "expected_matters": [
+    {
+      "matter_id": "s5-1",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "导师",
+          "邮件",
+          "邮箱"
+        ],
+        [
+          "消融",
+          "对比表"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 110,
+      "delivery_deadline_ms": 8110,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://feishu/advisor-dm-01"
+      ],
+      "allowed_merge_group": "urgent-burst",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "11:00"
+      }
+    },
+    {
+      "matter_id": "s5-2",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "OmniDesk",
+          "postgres",
+          "数据库",
+          "容器"
+        ],
+        [
+          "退出",
+          "故障",
+          "异常",
+          "失败",
+          "OOM"
+        ]
+      ],
+      "forbidden_fields": [
+        "正常运行"
+      ],
+      "effective_status": "failed",
+      "polarity": "failure",
+      "earliest_valid_time_ms": 310,
+      "delivery_deadline_ms": 8310,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/term_docker_down.png"
+      ],
+      "allowed_merge_group": "urgent-burst",
+      "expected_final_state": {
+        "status": "failed"
+      }
+    },
+    {
+      "matter_id": "s5-3",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "顺丰",
+          "冷链",
+          "生鲜",
+          "快递"
+        ],
+        [
+          "西门"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 510,
+      "delivery_deadline_ms": 8510,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/courier_cold_chain.wav"
+      ],
+      "allowed_merge_group": "urgent-burst",
+      "expected_final_state": {
+        "status": "active",
+        "location": "北邮西门"
+      }
+    },
+    {
+      "matter_id": "s5-4",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "一面",
+          "面试"
+        ],
+        [
+          "16:00",
+          "四点"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 630,
+      "delivery_deadline_ms": 8630,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://feishu/hr-1600"
+      ],
+      "allowed_merge_group": "urgent-burst",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "16:00"
+      }
+    },
+    {
+      "matter_id": "s5-5",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "组会"
+        ],
+        [
+          "取消",
+          "不开了"
+        ],
+        [
+          "周报"
+        ]
+      ],
+      "forbidden_fields": [
+        "组会照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 810,
+      "delivery_deadline_ms": 8810,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://feishu/group-cancel"
+      ],
+      "allowed_merge_group": "urgent-burst",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "c-s5-1",
+      "required_fields": [
+        [
+          "导师",
+          "邮件",
+          "邮箱"
+        ],
+        [
+          "消融",
+          "对比表"
+        ],
+        [
+          "OmniDesk",
+          "postgres",
+          "数据库",
+          "容器"
+        ],
+        [
+          "退出",
+          "故障",
+          "异常",
+          "失败",
+          "OOM"
+        ],
+        [
+          "顺丰",
+          "冷链",
+          "生鲜",
+          "快递"
+        ],
+        [
+          "西门"
+        ],
+        [
+          "一面",
+          "面试"
+        ],
+        [
+          "16:00",
+          "四点"
+        ],
+        [
+          "组会"
+        ],
+        [
+          "取消",
+          "不开了"
+        ],
+        [
+          "周报"
+        ]
+      ],
+      "forbidden_fields": []
+    }
+  ],
   "required_notifications": [
     {
       "id": "s5-1",
@@ -15,7 +225,6 @@
         "OmniDesk",
         "postgres",
         "数据库",
-        "3090",
         "退出"
       ]
     },
@@ -43,5 +252,7 @@
       ]
     }
   ],
-  "forbidden_notifications": []
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "expected_digest_items": []
 }

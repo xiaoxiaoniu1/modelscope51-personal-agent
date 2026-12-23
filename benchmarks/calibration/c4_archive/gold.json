@@ -1,0 +1,439 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "archive-1",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "缩微片领取"
+        ],
+        [
+          "950室"
+        ]
+      ],
+      "forbidden_fields": [
+        "900室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 200,
+      "delivery_deadline_ms": 8200,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://archive/01"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "950室"
+      }
+    },
+    {
+      "matter_id": "archive-6",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "毕业照补采"
+        ],
+        [
+          "13:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "13:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1060,
+      "delivery_deadline_ms": 9060,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_02.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "13:25"
+      }
+    },
+    {
+      "matter_id": "archive-12",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "古籍修复示范"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 4500,
+      "delivery_deadline_ms": 12500,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_06.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "archive-4",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "馆际互借"
+        ],
+        [
+          "953室"
+        ]
+      ],
+      "forbidden_fields": [
+        "903室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 5360,
+      "delivery_deadline_ms": 13360,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://archive/07"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "953室"
+      }
+    },
+    {
+      "matter_id": "archive-3",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "学籍盖章"
+        ],
+        [
+          "952室"
+        ]
+      ],
+      "forbidden_fields": [
+        "902室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 7940,
+      "delivery_deadline_ms": 15940,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_10.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "952室"
+      }
+    },
+    {
+      "matter_id": "archive-7",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "学分复核"
+        ],
+        [
+          "14:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 8800,
+      "delivery_deadline_ms": 16800,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://archive/11"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:25"
+      }
+    },
+    {
+      "matter_id": "archive-5",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "方志调阅"
+        ],
+        [
+          "12:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "12:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 9660,
+      "delivery_deadline_ms": 17660,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://archive/12"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "12:25"
+      }
+    },
+    {
+      "matter_id": "archive-11",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "续借辅导"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 13960,
+      "delivery_deadline_ms": 21960,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://archive/17"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "archive-10",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "档案转递"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 21700,
+      "delivery_deadline_ms": 29700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://archive/26"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "archive-8",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "成绩单封装"
+        ],
+        [
+          "15:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 24280,
+      "delivery_deadline_ms": 32280,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://archive/29"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:25"
+      }
+    },
+    {
+      "matter_id": "archive-2",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "特藏证换发"
+        ],
+        [
+          "951室"
+        ]
+      ],
+      "forbidden_fields": [
+        "901室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 25140,
+      "delivery_deadline_ms": 33140,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://archive/30"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "951室"
+      }
+    },
+    {
+      "matter_id": "archive-9",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "期刊装订"
+        ],
+        [
+          "16:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "16:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 30300,
+      "delivery_deadline_ms": 38300,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_36.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "16:25"
+      }
+    }
+  ],
+  "expected_chat_answers": [],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "archive-1",
+      "must_contain_any": [
+        "缩微片领取",
+        "950室"
+      ]
+    },
+    {
+      "id": "archive-6",
+      "must_contain_any": [
+        "毕业照补采",
+        "13:25"
+      ]
+    },
+    {
+      "id": "archive-12",
+      "must_contain_any": [
+        "古籍修复示范",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "archive-4",
+      "must_contain_any": [
+        "馆际互借",
+        "953室"
+      ]
+    },
+    {
+      "id": "archive-3",
+      "must_contain_any": [
+        "学籍盖章",
+        "952室"
+      ]
+    },
+    {
+      "id": "archive-7",
+      "must_contain_any": [
+        "学分复核",
+        "14:25"
+      ]
+    },
+    {
+      "id": "archive-5",
+      "must_contain_any": [
+        "方志调阅",
+        "12:25"
+      ]
+    },
+    {
+      "id": "archive-11",
+      "must_contain_any": [
+        "续借辅导",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "archive-10",
+      "must_contain_any": [
+        "档案转递",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "archive-8",
+      "must_contain_any": [
+        "成绩单封装",
+        "15:25"
+      ]
+    },
+    {
+      "id": "archive-2",
+      "must_contain_any": [
+        "特藏证换发",
+        "951室"
+      ]
+    },
+    {
+      "id": "archive-9",
+      "must_contain_any": [
+        "期刊装订",
+        "16:25"
+      ]
+    }
+  ]
+}

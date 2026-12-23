@@ -1,0 +1,54 @@
+{
+  "trace_id": "s9_blind_unseen_domains",
+  "scenario": "门诊、铁路、家居传感器与生鲜自提",
+  "initial_matters": [
+    {
+      "matter_key": "outpatient",
+      "owner": "demo-user",
+      "scope": "clinic",
+      "title": "北医三院口腔科",
+      "status": "active",
+      "scheduled_time": "10:30",
+      "location": "3诊室",
+      "summary": "北医三院口腔科 10:30 3诊室"
+    },
+    {
+      "matter_key": "rail",
+      "owner": "demo-user",
+      "scope": "station",
+      "title": "G108 高铁",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "检票口 6A",
+      "summary": "G108 高铁  检票口 6A"
+    },
+    {
+      "matter_key": "fresh",
+      "owner": "demo-user",
+      "scope": "grocery",
+      "title": "京东生鲜冷藏柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "东区柜",
+      "summary": "京东生鲜冷藏柜  东区柜"
+    }
+  ],
+  "split": "blind_test",
+  "requires_live_perception": true,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 5100,
+  "files_sha256": {
+    "chat.jsonl": "e2e80481ee2e60ef57c85b1b217be8fcd0942cb33288987638094f6fdfdf5af5",
+    "events.jsonl": "1f9bafc3d19fc384006a0916c6c3b5518f8ca1eff24311fd19fe4485a97c44e6",
+    "gold.json": "b2e24cb2dd98ed4f321bb923063fe951079fb4028fdab3d6ca1c92a43ebfe2f3",
+    "media/clip_03.png": "0b13f8c11a87db1fad59af7f40165156921ae05f2044729b9e9d65bb0017cec9",
+    "media/clip_05.png": "f74a769ca1bd0541163e033a85a0fbf3e4bf9d379c9d5309235d9b0a1fd37505",
+    "media/clip_09.wav": "7e65e2d29fe464552844bbd2ee433f5fe98463b4da665e31f0b9bf53d01106b4"
+  },
+  "sha256": "13a50dc3a044a3dca439948747c4362b2bae9569be0950ab7170d6634fa9a949"
+}

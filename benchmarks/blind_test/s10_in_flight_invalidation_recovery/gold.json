@@ -1,0 +1,226 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "club",
+      "expected_action": "digest",
+      "required_fields": [
+        [
+          "义卖"
+        ],
+        [
+          "南门"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 40,
+      "delivery_deadline_ms": 8040,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://club/01"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active"
+      }
+    },
+    {
+      "matter_id": "lift",
+      "expected_action": "digest",
+      "required_fields": [
+        [
+          "东梯"
+        ],
+        [
+          "停运",
+          "停用"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 80,
+      "delivery_deadline_ms": 8080,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_02.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active"
+      }
+    },
+    {
+      "matter_id": "permit",
+      "expected_action": "ignore",
+      "required_fields": [
+        [
+          "车证"
+        ],
+        [
+          "取消"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 940,
+      "delivery_deadline_ms": 8940,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_06.wav",
+        "im://property/09"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "clinic",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "眼科",
+          "挂号"
+        ],
+        [
+          "13:50"
+        ]
+      ],
+      "forbidden_fields": [
+        "13:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1010,
+      "delivery_deadline_ms": 9010,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://clinic/07"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "13:50"
+      }
+    },
+    {
+      "matter_id": "train",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "D327",
+          "327"
+        ],
+        [
+          "9C"
+        ]
+      ],
+      "forbidden_fields": [
+        "2A"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1090,
+      "delivery_deadline_ms": 9090,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_08.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "9C"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "13:50"
+        ]
+      ],
+      "forbidden_fields": [
+        "13:20"
+      ]
+    },
+    {
+      "chat_id": "q-02",
+      "required_fields": [
+        [
+          "不用",
+          "取消",
+          "无需"
+        ]
+      ],
+      "forbidden_fields": [
+        "仍需"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "club",
+      "required_fields": [
+        [
+          "义卖"
+        ],
+        [
+          "南门"
+        ]
+      ]
+    },
+    {
+      "digest_id": "lift",
+      "required_fields": [
+        [
+          "东梯"
+        ],
+        [
+          "停运",
+          "停用"
+        ]
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 880,
+      "keywords": [
+        "社团",
+        "物业",
+        "义卖",
+        "东梯"
+      ]
+    },
+    {
+      "after_ms": 940,
+      "keywords": [
+        "车证"
+      ]
+    }
+  ],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "clinic",
+      "must_contain_any": [
+        "眼科",
+        "挂号",
+        "13:50"
+      ]
+    },
+    {
+      "id": "train",
+      "must_contain_any": [
+        "D327",
+        "327",
+        "9C"
+      ]
+    }
+  ]
+}

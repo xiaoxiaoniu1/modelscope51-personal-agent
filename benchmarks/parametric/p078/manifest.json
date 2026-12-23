@@ -1,0 +1,28 @@
+{
+  "trace_id": "p078",
+  "scenario": "古城导览",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "tour",
+  "pair_id": "pair-39",
+  "variant": 6,
+  "redundancy_pct": 70,
+  "polarity": "negative",
+  "trajectory": "ABC",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "07eeb456dfe79e99dd0383ddb7ccb9b7595846e889244e40e1541c22a8297ef2",
+    "events.jsonl": "f4c1660258944094524eb3e39180c03152128408b1172df5376949ddc9d89535",
+    "gold.json": "fa3b78153a3b3aa94b8fe8df231b39ad9ac9964ff72467331dddd6f9ffac688f",
+    "media/clip_11.png": "697439fee903b01cb0e961e241398dbe7e8ec371ef358d96c047e5a0698c822c",
+    "media/clip_31.wav": "89305fad935d5210ebe7bb7d8af385ae8b75f6f223b72e72456e0032dbb500fe"
+  },
+  "sha256": "c7452f43b074436fb388d7d8d50a9c8c815398d3747545d1c9d93fb24baaf728"
+}

@@ -1,0 +1,5 @@
+{"chat_id": "q-01", "at_ms": 1700, "text": "摄影工作坊以最新通知为准在哪？", "deadline_ms": 2700, "query_kind": "dependent", "related_matters": ["matter_1"]}
+{"chat_id": "q-02", "at_ms": 2500, "text": "学术沙龙恢复后在哪？", "deadline_ms": 3500, "query_kind": "dependent", "related_matters": ["salon"]}
+{"chat_id": "q-03", "at_ms": 3600, "text": "星海智能的一面几点？", "deadline_ms": 4600, "query_kind": "dependent", "related_matters": ["xinghai"]}
+{"chat_id": "q-04", "at_ms": 4400, "text": "云脉科技的一面几点？", "deadline_ms": 5400, "query_kind": "dependent", "related_matters": ["yunmai"]}
+{"chat_id": "rule-10000", "at_ms": 10000, "text": "只提醒自动化部署失败，其他晚点汇总", "query_kind": "policy"}

@@ -1,0 +1,44 @@
+{
+  "trace_id": "s7_low_freq_long_horizon",
+  "scenario": "日常低频通知与两次间隔查询",
+  "initial_matters": [
+    {
+      "matter_key": "print",
+      "owner": "demo-user",
+      "scope": "photo",
+      "title": "光影冲印取件",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "青竹巷店",
+      "summary": "光影冲印取件  青竹巷店"
+    },
+    {
+      "matter_key": "ferry",
+      "owner": "demo-user",
+      "scope": "dock",
+      "title": "末班渡轮",
+      "status": "active",
+      "scheduled_time": "19:00",
+      "location": "",
+      "summary": "末班渡轮 19:00"
+    }
+  ],
+  "split": "blind_test",
+  "requires_live_perception": true,
+  "duration_ms": 45000,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "fa2c56e7d7f68261c9f66077ce3e122f90ef5591f13c71235bbf73710f6d52b6",
+    "events.jsonl": "425cf0090072e4de52e39a098bda1f3bcda2ff48f34eddd7dc6adf7cae6e9643",
+    "gold.json": "111e267c8476e47c4fae90d0eff878064e615ed5829d7154aa8b4f729baf4e5b",
+    "media/clip_03.png": "053b0ab3659efbf874563b676ceb1a6a771107611b58db87bcf0268a94944227",
+    "media/clip_10.png": "f5d8a93feec36c182e05beada6489624cfb4d634b0f45e59a27726c4c8a8cb8a",
+    "media/clip_13.wav": "e0e898325aca48e2f30dace47483e89d06d150528eb9450833998719432b77f5"
+  },
+  "sha256": "1f0309d699137d31278c22638a441d2258e2274f8f648cfcc0ad2345929ae425"
+}
