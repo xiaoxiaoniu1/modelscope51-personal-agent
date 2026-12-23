@@ -974,6 +974,167 @@ def build_s5_five_urgent_collision_boundary() -> Path:
     return tdir
 
 
+def build_s6_unseen_domains_ci_and_flight() -> Path:
+    """
+    S6 (Zero-Keyword Generalization Test):
+    Contains ZERO words from hardcoded lab aliases ('组会/3090/一面/顺丰').
+    Tests Guided-JSON Universal Semantic Matter Graph & Policy AST Compiler on:
+    - GitHub Actions PR #412 CI build failure screenshot
+    - Airport flight CA1502 boarding gate B12 -> C05 -> B12 (A->B->A revert via screenshot + PA voice!)
+    - Alumni WeChat group spam suppressed under custom NL policy
+    """
+    tdir = TRACES_ROOT / "s6_unseen_domains_ci_and_flight"
+    media = tdir / "media"
+
+    render_dark_terminal_window(
+        media / "github_ci_pr412_fail.png",
+        title="GitHub Actions — Pull Request #412 Checks",
+        lines=[
+            ("gh pr checks 412 --watch", (74, 246, 38)),
+            ("workflow: Integration & Race Detector Suite", (210, 218, 230)),
+            ("FAIL  PR #412 CI unit-tests exited with code 1", (255, 85, 85)),
+            ("[CI告警] GitHub PR #412 自动化构建失败，禁止合并!", (255, 85, 85)),
+        ],
+    )
+
+    render_feishu_schedule_card(
+        media / "flight_ca1502_c05.png",
+        badge="航旅纵横 · 登机口变更",
+        title="国航 CA1502（北京首都 -> 上海虹桥）",
+        time_line="状态：正在值机 · 预计准点",
+        room_line="登机口：变更为 C05（原 B12）",
+        footer_line="首都机场 T3 航站楼实时动态",
+    )
+
+    synthesize_phone_voice_wav(
+        media / "airport_pa_revert_b12.wav",
+        text="旅客请注意，CA1502航班刚通知的C05登机口作废，登机口恢复为B12。",
+        voice="Tingting",
+        rate=170,
+    )
+
+    events: list[dict] = []
+    chatter = [
+        "周末校友会去香山徒步看风景有人报名吗？",
+        "包车拼单还差两个人，去的群里接龙",
+        "+1",
+        "收到",
+        "好的",
+        "+1",
+        "收到！",
+        "ok",
+        "明白",
+        "好的收到",
+        "收到",
+        "+1",
+    ]
+    for idx, msg in enumerate(chatter, start=1):
+        t = 120 + idx * 55
+        events.append(
+            {
+                "event_id": f"im-alumni-{idx:02d}",
+                "source": "wechat:alumni-club",
+                "modality": "text",
+                "scope": "social",
+                "subject": "hiking",
+                "event_time_ms": t,
+                "ingest_time_ms": t + 4,
+                "ready_time_ms": t + 8,
+                "observed_text": msg,
+                "evidence_ref": f"im://alumni-club/msg-{idx:02d}",
+            }
+        )
+
+    events.extend(
+        [
+            {
+                "event_id": "ci-pr412-screen",
+                "source": "mac:github-ci-window",
+                "modality": "image",
+                "scope": "dev-ci",
+                "subject": "pr-412",
+                "event_time_ms": 840,
+                "ingest_time_ms": 850,
+                "ready_time_ms": 900,
+                "observed_text": "",
+                "evidence_ref": "media/github_ci_pr412_fail.png",
+                "urgent_hint": True,
+            },
+            {
+                "event_id": "flight-gate-c05",
+                "source": "mac:flight-widget",
+                "modality": "image",
+                "scope": "travel",
+                "subject": "ca1502",
+                "event_time_ms": 1020,
+                "ingest_time_ms": 1030,
+                "ready_time_ms": 1080,
+                "observed_text": "",
+                "evidence_ref": "media/flight_ca1502_c05.png",
+            },
+            {
+                "event_id": "flight-voice-b12",
+                "source": "ext:phone-mic-airport",
+                "modality": "audio",
+                "scope": "travel",
+                "subject": "ca1502",
+                "event_time_ms": 1160,
+                "ingest_time_ms": 1180,
+                "ready_time_ms": 1240,
+                "observed_text": "",
+                "evidence_ref": "media/airport_pa_revert_b12.wav",
+            },
+        ]
+    )
+
+    chats = [
+        {
+            "chat_id": "c-s6-policy",
+            "at_ms": 50,
+            "text": "接下来两小时只提醒我航班登机口变动和 GitHub CI 失败，其他群消息全部晚点汇总",
+        },
+        {
+            "chat_id": "c-s6-qa",
+            "at_ms": 1950,
+            "text": "我的 CA1502 航班现在到底是哪个登机口，PR 412 状态怎么样？",
+            "deadline_ms": 2700,
+        },
+    ]
+
+    manifest = {
+        "trace_id": "s6_unseen_domains_ci_and_flight",
+        "scenario": "S6 跨领域零预设词泛化：GitHub PR #412 CI 告警 + CA1502 航班登机口 B12->C05->B12 反转",
+        "tag": "跨领域零预设词泛化",
+        "modalities": ["image", "audio", "text"],
+        "requires_live_perception": True,
+        "initial_matters": [
+            {
+                "matter_key": "flight:ca1502",
+                "owner": "xli",
+                "scope": "travel",
+                "title": "CA1502航班登机",
+                "rev": 1,
+                "scheduled_time": "",
+                "location": "登机口B12",
+                "status": "active",
+                "summary": "CA1502航班登机 · 登机口B12",
+                "last_event_time_ms": 0,
+            }
+        ],
+    }
+    gold = {
+        "required_notifications": [
+            {"id": "s6-ci-412", "must_contain_any": ["412", "CI", "GitHub"]},
+            {"id": "s6-flight-b12", "must_contain_any": ["B12"]},
+        ],
+        "forbidden_notifications": [
+            {"after_ms": 60, "keywords": ["香山", "包车"], "reason": "校友群徒步闲聊必须进晚点汇总"}
+        ],
+    }
+    write_trace_files(tdir, manifest, events, chats, gold)
+    return tdir
+
+
 def main() -> None:
     builders = [
         build_s1_lab_meeting_storm,
@@ -981,6 +1142,7 @@ def main() -> None:
         build_s3_internship_interview_dedup,
         build_s4_coding_focus_hot_policy,
         build_s5_five_urgent_collision_boundary,
+        build_s6_unseen_domains_ci_and_flight,
     ]
     for fn in builders:
         out = fn()

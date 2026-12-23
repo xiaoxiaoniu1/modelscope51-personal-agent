@@ -1,0 +1,2 @@
+{"chat_id": "c-s6-policy", "at_ms": 50, "text": "接下来两小时只提醒我航班登机口变动和 GitHub CI 失败，其他群消息全部晚点汇总"}
+{"chat_id": "c-s6-qa", "at_ms": 1950, "text": "我的 CA1502 航班现在到底是哪个登机口，PR 412 状态怎么样？", "deadline_ms": 2700}

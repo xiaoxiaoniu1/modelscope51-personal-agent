@@ -7,8 +7,9 @@ from pathlib import Path
 
 from pa.policy import PolicyEngine
 from pa.reducer import MatterReducer, is_low_value_ack, select_effective_time
-from pa.replay import run_replay
+from pa.replay import run_conformal_pareto_sweep, run_preemption_benchmark, run_replay
 from pa.schema import ActionRoute, ChangeKind, MatterState, Modality, SignalEnvelope
+from pa.wake_gate import ConformalWakeGate, WakeAction
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GOLDEN_TRACE = REPO_ROOT / "benchmarks" / "traces" / "golden_meeting_storm"
@@ -171,4 +172,62 @@ def test_live_ocr_and_whisper_multimodal_pipeline() -> None:
     assert (1.0 - rep_s1_a.total_tokens / rep_s1_b0.total_tokens) >= 0.85
     assert rep_s1_a.critical_recall == 1.0
     assert rep_s1_a.false_interruptions == 0
+
+
+def test_conformal_wake_gate_calibration_and_load_modulation() -> None:
+    traces_root = REPO_ROOT / "benchmarks" / "traces"
+    results = run_conformal_pareto_sweep(traces_root, alphas=(0.02, 0.05, 0.15))
+    assert len(results) == 3
+    for r in results:
+        assert r.empirical_fnr <= r.alpha + 1e-6
+        assert r.empirical_suppression_rate >= 0.40
+
+    gate = ConformalWakeGate(alpha=0.03, tau_alpha=0.25)
+    marginal_env = SignalEnvelope(
+        event_id="m1",
+        source="im:chat",
+        modality=Modality.TEXT,
+        observed_text="学校图书馆新增数据库试用说明文档",
+        event_time_ms=100,
+        ingest_time_ms=105,
+        ready_time_ms=110,
+    )
+    d_idle = gate.decide(marginal_env, active_matters={}, utilization_rho=0.1)
+    gate.reset_stream_state()
+    d_overloaded = gate.decide(marginal_env, active_matters={}, utilization_rho=1.5)
+    assert d_overloaded.tau_effective > d_idle.tau_effective
+    assert d_idle.action in (WakeAction.WAKE_NOW, WakeAction.DEFER_DIGEST)
+
+
+def test_single_slot_stream_preemption_and_prefix_cache_resume() -> None:
+    rows = asyncio.run(run_preemption_benchmark(backend_kind="mock", speedup=15.0))
+    by_mode = {r.preempt_mode: r for r in rows}
+
+    # Preemption must drastically cut single-slot user Chat TTFT vs passive non-preemptive wait
+    assert by_mode["prefix_resume"].chat_ttft_ms < by_mode["none"].chat_ttft_ms * 0.35
+    assert by_mode["prefix_resume"].preemptions_triggered == 1
+    assert by_mode["prefix_resume"].resumes_completed == 1
+    assert by_mode["prefix_resume"].cached_tokens_on_resume > 0
+
+
+def test_unseen_domain_guided_json_matter_graph_and_policy_ast() -> None:
+    s6_trace = REPO_ROOT / "benchmarks" / "traces" / "s6_unseen_domains_ci_and_flight"
+    rep_b0 = asyncio.run(
+        run_replay(s6_trace, policy_mode="direct", concurrency=1, speedup=20.0, live_perception=True)
+    )
+    rep_a = asyncio.run(
+        run_replay(
+            s6_trace,
+            policy_mode="matter",
+            concurrency=1,
+            speedup=20.0,
+            live_perception=True,
+            semantic_mode="hybrid",
+            use_llm_policy_compiler=True,
+        )
+    )
+    assert (1.0 - rep_a.total_tokens / rep_b0.total_tokens) >= 0.65
+    assert rep_a.critical_recall == 1.0
+    assert rep_a.false_interruptions == 0
+
 

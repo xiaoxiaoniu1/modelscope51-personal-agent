@@ -1,66 +1,82 @@
 # modelscope51-personal-agent
 
-**面向低并发模型的多模态事件调度与增量上下文 Personal Agent 框架（ModelScope AIHT2027 · 课题 5.1）**
+**面向低并发端侧模型的软硬协同事件调度、保形风险门控与增量状态 Personal Agent 框架（ModelScope AIHT2027 · 课题 5.1）**
 
-面向消费级个人设备与端侧模型的低并发推理约束（`concurrency = 1~2`），构建**模型无关、可独立安装、对大模型友好（LLM-friendly）**的事件驱动 Personal Agent 运行框架（Harness）与多模态高频信号确定性回放评测基准。在群聊刷屏、跨模态状态反转（`10:00 → 09:30 → 10:00`）与乱序信号持续涌入时，实现**零阻塞实时 Chat 对话、发送前过期提醒撤销与 ≥80% 逻辑 Token 降本**。
-
----
-
-## 核心架构模块
-
-1. **三模态异步接入与确定性回放层（`pa.schema` / `pa.replay`）**
-   - 统一抽象携带三段单调时间戳（`event_time` / `ingest_time` / `ready_time`）与原始证据引用的 `SignalEnvelope`，覆盖**外部硬件语音**（`.wav` + `whisper.cpp` 转写）、**运行设备窗口截图与系统状态**（`.png` + OCR/帧差提取）及**办公群聊/日程通知流**（`.jsonl`）；
-   - 提供开环按时投递的回放引擎与隔离金标评分器，内置“组会反复改期 + 群聊附和风暴 + Chat 插问与动态改规则”三模态黄金验收轨迹。
-2. **事项级增量上下文与版本状态机（`pa.reducer`）**
-   - **L1 信号去噪与幂等**：精确拦截重投事件，零 Token 折叠“收到 / +1”附和风暴与静止重复截图帧；
-   - **L2 活跃事项状态演进（`MatterReducer`）**：按事项维护修订号 `matter_rev` 与跨源证据链，区分“重复通知”与“`A → B → A` 恢复原值”，拦截乱序晚到的旧截图防回滚，并向模型只投递紧凑增量快照（Delta Context）而非平铺冗长历史。
-3. **低并发双通道时限调度与 Outbox 复核（`pa.scheduler` / `pa.store`）**
-   - 前台交互（用户 Chat + 临期急事）与后台事件物理分队，统一经过 `ModelGateway` 并发门控（`Semaphore 1~2`，兼容 `llama.cpp` / `PolyStrata` / `vLLM` / `Ollama` 等标准 OpenAI 推理接口）；
-   - 单槽下切短后台单批事项数与最大生成长度，在请求边界按剩余时限（Slack）优先放行前台请求；所有可见输出经 SQLite（WAL）Outbox 在发送前复核 `(matter_rev, policy_rev)`，自动撤销未发旧提醒或主动更正已发过期信息。
-4. **Chat 自然语言动态规则热更新（`pa.policy`）**
-   - 支持用户通过 Chat 自然语言即时修改关注范围、TTL 时限与四级动作路由（`立刻提醒` / `晚点汇总` / `静默记录` / `忽略`），提交新 `policy_rev` 后立即重判队列与 Outbox 中的待发任务。
-5. **全链路 Token 账本与成对对照评测（`pa.ledger` / `pa.cli`）**
-   - 逐请求记录完整输入、输出、汇总与解析 Token 及首字/完成时延，一键对同一轨迹运行 **`B0`（逐条直推基线）**、**`B2`（固定时间窗合批）** 与 **`A`（事项增量调度完整方案）** 对照实验。
+面向消费级个人设备与端侧模型的低并发推理约束（`concurrency = 1~2`），构建**模型无关、零外部数据库依赖、可独立 `pip/uv` 安装、对大模型友好（LLM-friendly）**的事件驱动 Personal Agent 运行框架（Harness）与全真三模态回放评测基准。在群聊刷屏、跨模态状态反转（`10:00 → 09:30 → 10:00` / `B12 → C05 → B12`）、真实语音同音噪声与乱序信号涌入时，实现**单槽 `<65 ms` 抢占式实时对话、发送前过期提醒自动撤销与 ≥80% 全链路逻辑 Token 降本**。
 
 ---
 
-## 快速开始（零密钥离线自检 & 真实端点接入）
+## 三大核心机制与架构亮点
+
+1. **保形风险控制自适应唤醒门控（`pa.wake_gate` · Split Conformal Risk Control）**
+   - 提取 `< 1 ms` 领域无关的 8 维时序实体图特征（词法熵增益、时间/数值密度、否定与撤回极性、活跃事项重合度、告警结构度、感知置信度等），基于有限样本 Split Conformal 分位数校准唤醒阈值 $\hat{\tau}_\alpha$，严格约束关键事件漏唤醒风险 $\mathbb{E}[\text{FNR}] \le \alpha$（默认 $\alpha=0.03$ 下实测 **`100%` 关键召回、零 Token 拦截 `70.7%` 无效唤醒**）；
+   - 与单槽实时负载率 $\hat{\rho}_t$ 动态耦合，洪峰期自动将边际非紧急信号滑入延后汇总队列削峰。
+2. **单槽 SSE 流式断连硬抢占 + Prefix KV Cache 零浪费断点续生（`pa.model` · Cache-Aware Preemptive Yield & Resume）**
+   - 在线拟合设备首字与解码耗时回归模型 $\hat{T}_{\text{est}}(N_{\text{in}}, N_{\text{out}})$，按最小剩余余量（Least-Slack-Time）动态排序前台交互与临期急事；
+   - 当 `concurrency = 1` 唯一槽位正被后台长生成占用时，前台 Chat 到达可在单个解码步内主动断开后台 HTTP SSE 流释放 GPU 槽位（RTX 3090 实测前台首字延迟从 **`6,347 ms` 骤降至 `65 ms`，提速 97.6×**）；
+   - 待前台排空后，基于 `continue_final_message=true` 携带已生成前缀续写，直接命中引擎 **GPU Prefix KV Cache（实测命中 `320` 个 `cached_tokens`）**，比“断连重算”缩短后台完成耗时 `1,030 ms` 且近乎零额外解码浪费。
+3. **Guided-JSON 通用 MVCC 事项状态图、粗细粒度 ROI 回溯与策略 AST 编译（`pa.semantic` / `pa.perception` / `pa.reducer` / `pa.store`）**
+   - **粗细粒度多模态感知**：图像侧支持 Tier-1 SHA-256 静止帧 `1 ms` 直跳、Tier-2 Apple Vision 原生 OCR 语义帧差折叠，以及低置信度（`< 0.82`）区域 **2.2× Lanczos 局部 ROI 超分锐化重验**；音频侧集成 RMS VAD 静音门控与 `whisper.cpp` 本地转写；
+   - **零关键词硬编码泛化**：采用 Prefix-Pinned 提示布局 + `xgrammar` 有界 JSON Schema 受约束解码输出通用状态图原语（`upsert / revert / cancel`），配合单调 Event-Time 水位线防旧帧回滚、批内因果序折叠（`cancel > revert > upsert`）与 SQLite（WAL）Outbox 发送前 `(matter_rev, policy_rev)` 原子复核，在未见过的 GitHub CI 故障与机场广播语音同音误识（`CA1502 → X1502`）场景下依旧达成 **`100%` 关键召回与 `0` 误打扰**；
+   - **Chat 自然语言策略 AST 热更新**：支持用户通过 Chat 自然语言即时定制关注主题、TTL 时限与四级动作路由（`立刻提醒 / 晚点汇总 / 静默记录 / 忽略`），提交新 `policy_rev` 后立即重判在途待发任务。
+
+---
+
+## 真机物理单槽实测摘要（RTX 3090 · `Qwen/Qwen3-4B` · `vLLM --max-num-seqs 1`）
+
+完整分项数据、抢占消融与保形校准曲线详见 [docs/experiments/experiment-log.md](docs/experiments/experiment-log.md)：
+
+- **日常高频多模态主场景（`S1–S4`）**：全链路逻辑 Token 从 `B0`（逐条直推）的 `13,745` 降至 **`2,038`（节省 `85.2%`，扣 Prefix Cache 净省 `87.4%`）**，远超固定时间窗合批基线 `B2`（`61.1%`），关键召回 **`100%`**，误打扰 **`0`**；
+- **纳入零预设词跨领域泛化场景（`S1–S4 + S6`）**：全链路逻辑 Token 从 `17,186` 降至 **`3,319`（节省 `80.7%`，扣 Prefix Cache 净省 `82.8%`）**，关键召回 **`100%`**，误打扰 **`0`**；
+- **单槽实时对话延迟**：后台长摘要流式解码期间插入用户 Chat，首字延迟从 **`6,347 ms` 降至 `65 ms`（提速 97.6×）**。
+
+---
+
+## 快速开始（零密钥离线自检 & 真实单槽端点评测）
 
 ```bash
 # 1. 创建虚拟环境并安装独立 CLI 包 (支持 macOS Apple Silicon 与 Linux)
 uv venv && uv pip install -e ".[dev]"
 
-# 2. 一键生成 5 个贴合真实研发日常的三模态场景 (.png 窗口截图 + .wav 普通话语音 + .jsonl 办公消息)
+# 2. 一键生成 S1~S6 六组全真三模态场景 (.png 窗口截图 + .wav 16kHz 中文语音 + .jsonl 消息流)
 uv run python scripts/generate_daily_benchmarks.py
 
-# 3. 查看真实多模态感知流水线输出 (macOS 原生 Apple Vision OCR + whisper.cpp 语音转写 + 两级帧差/静音门控)
-uv run pa perceive --trace benchmarks/traces/s3_internship_interview_dedup
+# 3. 查看粗细粒度多模态感知输出 (Apple Vision OCR + 2.2x ROI 超分复核 + whisper.cpp 转写 + 静音/静止帧门控)
+uv run pa perceive --trace benchmarks/traces/s6_unseen_domains_ci_and_flight
 
-# 4. 一键跑完 S1~S5 全场景 B0 (直推) vs B2 (窗口合批) vs A (事项增量调度) 对照矩阵
+# 4. 运行保形风险控制 (Split Conformal Risk Control) 唤醒门控校准曲线
+uv run pa calibrate
+
+# 5. 运行单槽 (concurrency=1) SSE 流式断连抢占 + Prefix KV Cache 断点续生消融实验
+uv run pa benchmark-preempt
+
+# 6. 一键跑完 S1~S6 全场景 B0 (直推) vs B2 (窗口合批) vs A (保形门控+事项图+抢占) 对照矩阵
 uv run pa suite --concurrency 1
 
-# 5. 运行全量单元测试 (含真实 OCR + Whisper 端到端测试)
+# 7. 运行全量单元测试 (含真实 OCR + Whisper + 保形校准 + 流式抢占 + 跨领域 Guided-JSON 测试)
 uv run pytest
 
-# 6. 接入真实本地或远程单槽 OpenAI 兼容端点 (如 RTX 3090 节点上的 vLLM --max-num-seqs 1 / llama-server -np 1 / PolyStrata)
+# 8. 接入真实本地或远程单槽 OpenAI 兼容推理引擎 (vLLM --max-num-seqs 1 / PolyStrata / llama-server -np 1)
+uv run pa benchmark-preempt --backend openai --base-url http://127.0.0.1:18000/v1 --model qwen3-4b
 uv run pa suite \
   --concurrency 1 \
   --backend openai \
-  --base-url http://127.0.0.1:8000/v1 \
+  --base-url http://127.0.0.1:18000/v1 \
   --model qwen3-4b \
   --speedup 1.0 \
-  --db-path /tmp/pa-runtime/state.sqlite3
+  --db-path /tmp/pa-runtime/state
 ```
 
-> **提示（NFS 环境运行注意）**：若在挂载 NFS 网络盘的 Linux GPU 服务器上运行大规模评测，请通过 `--db-path /tmp/pa-runtime/state.sqlite3` 将运行时 SQLite WAL 状态库指向本地磁盘路径，以避免网络文件系统锁延迟干扰测量。
+> **提示（NFS 环境运行注意）**：若在挂载 NFS 网络盘的 Linux GPU 集群节点运行评测，请参考 `scripts/slurm_vllm_single_slot.sh` 将运行时 SQLite WAL 状态库指向本地磁盘路径（如 `/tmp/pa-runtime/state`），避免网络文件系统锁延迟干扰测量。
 
 ---
 
 ## 目录说明与开源规范
 
-- `docs/proposal/`：[开题与系统架构设计方案](docs/proposal/proposal.md)
-- `docs/experiments/`：[实验对照台账](docs/experiments/experiment-log.md) 与量化评测报告
-- `src/pa/`：核心事件协议、事项版本状态机、动态策略引擎、低并发调度器、SQLite Outbox 存储与 CLI
-- `benchmarks/traces/`：合成/脱敏三模态标准回放轨迹与隔离评分金标
-- `tests/`：幂等去重、`A→B→A` 版本恢复、乱序防旧覆盖、动态规则重判与单槽防阻塞单元测试
-- **许可证与隐私边界**：全仓代码与合成回放样本采用 `MIT` 许可证；未脱敏个人采集信号、本地运行数据库与密钥配置均由 `.gitignore` 严格隔离。
+- `docs/proposal/`：[RFC 系统架构与算法设计方案](docs/proposal/proposal.md)
+- `docs/experiments/`：[真机单槽与离线回归实验对照台账](docs/experiments/experiment-log.md)
+- `src/pa/`：事件协议、粗细粒度多模态感知、保形唤醒门控、MVCC 事项图与 Guided-JSON 归纳器、动态策略 AST、低并发流式抢占网关、SQLite Outbox 存储与 CLI
+- `benchmarks/traces/`：`S1~S6` 全真三模态回放轨迹与隔离评分金标
+- `scripts/`：多模态基准生成器、macOS 原生 Vision OCR 组件与 Slurm 单槽 `vLLM` 启动脚本
+- `tests/`：8 项核心机制与端到端多模态回归测试
+- **许可证与隐私边界**：全仓代码与合成回放样本采用 `MIT` 许可证；未脱敏个人采集信号、本地模型权重、运行数据库与密钥配置均由 `.gitignore` 严格隔离。

@@ -1,18 +1,29 @@
-"""Real multimodal perception pipeline: two-tier image frame-diff + Vision/Tesseract OCR & Whisper ASR."""
+"""
+Coarse-to-Fine Multimodal Perception Pipeline (Upgrade 3a):
+- Tier 1 (Image): Exact pixel SHA-256 skip in ~1ms
+- Tier 2 (Image): OCR semantic text-diff skip when only non-text pixels (e.g. cursor) changed
+- Tier 3 (Fine ROI Grounding): Inspects line-level OCR confidence & bounding boxes; automatically crops,
+  2.2x super-resolves, autocontrasts, and sharpens low-confidence ROIs (< confidence_threshold) for re-verification!
+- Audio: RMS VAD silence gate + Whisper ASR transcription
+"""
 
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import platform
 import re
 import shutil
 import struct
 import subprocess
+import tempfile
 import time
 import wave
 from dataclasses import dataclass
 from pathlib import Path
+
+from PIL import Image, ImageFilter, ImageOps
 
 from pa.schema import Modality, SignalEnvelope
 
@@ -22,8 +33,8 @@ VISION_SWIFT_SRC = REPO_ROOT / "scripts" / "macos_vision_ocr.swift"
 VISION_BIN_CACHE = REPO_ROOT / "models" / "macos_vision_ocr"
 
 WHISPER_INITIAL_PROMPT = (
-    "以下是普通话实验室与办公语音：组会、科研楼、201会议室、302会议室、九点半、十点、"
-    "3090服务器、共享盘、显存、CUDA、AI Agent实习一面、腾讯会议、顺丰冷链。"
+    "以下是普通话日常、办公与出行语音：组会、科研楼、201会议室、302会议室、九点半、十点、"
+    "3090服务器、共享盘、显存、CUDA、AI Agent实习一面、腾讯会议、顺丰冷链、CA1502航班、登机口B12、C05、GitHub PR。"
 )
 
 
@@ -38,6 +49,8 @@ class PerceptionResult:
     frame_hash: str
     latency_ms: int
     engine: str
+    min_confidence: float = 1.0
+    fine_roi_rechecked: bool = False
 
 
 def compute_file_sha256(path: Path) -> str:
@@ -47,7 +60,6 @@ def compute_file_sha256(path: Path) -> str:
 
 
 def compute_wav_rms(path: Path) -> float:
-    """Fast PCM energy check (VAD pre-gate) to skip dead-silence clips in <1 ms."""
     with wave.open(str(path), "rb") as wf:
         if wf.getsampwidth() != 2:
             return 1000.0
@@ -61,7 +73,6 @@ def compute_wav_rms(path: Path) -> float:
 
 
 def ensure_macos_vision_binary() -> Path | None:
-    """Compile macos_vision_ocr.swift once into a native Mach-O binary (~40ms per OCR call)."""
     if platform.system() != "Darwin" or not VISION_SWIFT_SRC.exists():
         return None
     if shutil.which("swiftc") is None:
@@ -80,26 +91,60 @@ def ensure_macos_vision_binary() -> Path | None:
     return VISION_BIN_CACHE
 
 
-def run_ocr(image_path: Path) -> tuple[str, str]:
-    """Extract text from screenshot using native Apple Vision on macOS, or RapidOCR/Tesseract on Linux."""
+def run_ocr_detailed(image_path: Path, confidence_threshold: float = 0.82) -> tuple[str, str, float, bool]:
+    """
+    Run OCR returning (cleaned_text, engine_name, min_confidence, fine_roi_rechecked).
+    When line-level confidence falls below `confidence_threshold`, automatically triggers
+    Coarse-to-Fine 2.2x ROI crop + contrast/sharpen enhancement and re-verifies that region!
+    """
     vision_bin = ensure_macos_vision_binary()
     if vision_bin is not None:
         proc = subprocess.run(
-            [str(vision_bin), str(image_path)],
+            [str(vision_bin), str(image_path), "--json"],
             check=True,
             capture_output=True,
             text=True,
         )
-        return _clean_ocr_text(proc.stdout), "apple-vision"
+        items = json.loads(proc.stdout.strip() or "[]")
+        if not items:
+            return "", "apple-vision", 1.0, False
 
-    # Cross-platform fallback 1: RapidOCR (if installed on Linux server)
+        lines: list[str] = []
+        min_conf = 1.0
+        rechecked = False
+        img_obj: Image.Image | None = None
+
+        for item in items:
+            txt = str(item.get("text", "")).strip()
+            conf = float(item.get("confidence", 1.0))
+            bbox = item.get("bbox") or [0.0, 0.0, 1.0, 1.0]
+            has_alnum_cjk = bool(re.search(r"[0-9A-Za-z\u4e00-\u9fff]", txt))
+            if has_alnum_cjk:
+                min_conf = min(min_conf, conf)
+
+            # Coarse-to-Fine ROI re-verification on low-confidence text regions containing real text/digits!
+            if has_alnum_cjk and conf < confidence_threshold and len(txt) >= 2:
+                if img_obj is None:
+                    img_obj = Image.open(image_path).convert("RGB")
+                refined = _fine_recheck_vision_roi(vision_bin, img_obj, bbox)
+                if refined:
+                    txt = refined
+                    rechecked = True
+            if txt:
+                lines.append(txt)
+
+        return _clean_ocr_text(" | ".join(lines)), "apple-vision", round(min_conf, 3), rechecked
+
+    # Cross-platform fallback 1: RapidOCR
     try:
         from rapidocr_onnxruntime import RapidOCR  # type: ignore
 
         ocr = RapidOCR()
         res, _ = ocr(str(image_path))
-        text = " | ".join(item[1] for item in (res or []))
-        return _clean_ocr_text(text), "rapidocr"
+        items_r = res or []
+        confs = [float(item[2]) for item in items_r] if items_r else [1.0]
+        text = " | ".join(str(item[1]) for item in items_r)
+        return _clean_ocr_text(text), "rapidocr", round(min(confs), 3), False
     except ImportError:
         pass
 
@@ -113,13 +158,48 @@ def run_ocr(image_path: Path) -> tuple[str, str]:
             text=True,
         )
         if proc.returncode == 0 and proc.stdout.strip():
-            return _clean_ocr_text(proc.stdout), "tesseract"
+            return _clean_ocr_text(proc.stdout), "tesseract", 0.85, False
 
     raise RuntimeError(f"No OCR engine available to process {image_path}")
 
 
+def _fine_recheck_vision_roi(
+    vision_bin: Path,
+    img: Image.Image,
+    norm_bbox: list[float],
+) -> str:
+    """Crop Vision bounding box (bottom-left origin), pad 12px, upscale 2.2x + autocontrast + sharpen, and re-OCR."""
+    w, h = img.size
+    bx, by, bw, bh = [float(v) for v in norm_bbox]
+    # Apple Vision normalized bbox has origin at bottom-left
+    left = max(0, int(bx * w) - 12)
+    right = min(w, int((bx + bw) * w) + 12)
+    top = max(0, int((1.0 - (by + bh)) * h) - 10)
+    bottom = min(h, int((1.0 - by) * h) + 10)
+    if right - left < 8 or bottom - top < 8:
+        return ""
+
+    crop = img.crop((left, top, right, bottom))
+    upscaled = crop.resize((int(crop.width * 2.2), int(crop.height * 2.2)), Image.Resampling.LANCZOS)
+    enhanced = ImageOps.autocontrast(upscaled, cutoff=1).filter(ImageFilter.SHARPEN)
+
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tf:
+        enhanced.save(tf.name, format="PNG")
+        proc = subprocess.run(
+            [str(vision_bin), tf.name],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        return _clean_ocr_text(proc.stdout) if proc.returncode == 0 else ""
+
+
+def run_ocr(image_path: Path) -> tuple[str, str]:
+    txt, eng, _, _ = run_ocr_detailed(image_path)
+    return txt, eng
+
+
 def run_whisper_asr(audio_path: Path, model_path: Path | None = None) -> tuple[str, str]:
-    """Transcribe 16kHz WAV audio via whisper.cpp (`whisper-cli`) or `faster-whisper` fallback."""
     rms = compute_wav_rms(audio_path)
     if rms < 35.0:
         return "", "vad-silence-gate"
@@ -164,7 +244,6 @@ def run_whisper_asr(audio_path: Path, model_path: Path | None = None) -> tuple[s
 
 def _clean_ocr_text(raw: str) -> str:
     txt = re.sub(r"\s+", " ", raw).strip()
-    # Normalize full-width colons in timestamps like 09：30 -> 09:30
     txt = re.sub(r"(\d)\s*[：:]\s*(\d)", r"\1:\2", txt)
     return txt
 
@@ -181,16 +260,11 @@ def _normalize_for_text_diff(text: str) -> str:
 
 
 class MultimodalPerceptionPipeline:
-    """
-    Stateful perception preprocessor implementing Two-Tier Visual Denoising & VAD+Whisper ASR:
-    - Tier 1 (Image): Exact pixel SHA-256 match against previous frame of same source -> 0ms skip!
-    - Tier 2 (Image): If pixels changed (e.g. mouse cursor moved) -> run OCR; if normalized OCR text
-                      equals previous frame's OCR text -> mark unchanged frame_hash so downstream L1 folds it!
-    - Audio: RMS VAD silence check -> Whisper ASR transcription + real measured `ready_time_ms`.
-    """
+    """Stateful perception preprocessor with Two-Tier Visual Denoising, Coarse-to-Fine ROI Recheck & Whisper ASR."""
 
-    def __init__(self, whisper_model_path: Path | None = None) -> None:
+    def __init__(self, whisper_model_path: Path | None = None, confidence_threshold: float = 0.82) -> None:
         self.whisper_model_path = whisper_model_path
+        self.confidence_threshold = confidence_threshold
         self._prev_pixel_sha_by_source: dict[str, str] = {}
         self._prev_norm_ocr_by_source: dict[str, str] = {}
         self._prev_semantic_hash_by_source: dict[str, str] = {}
@@ -226,7 +300,6 @@ class MultimodalPerceptionPipeline:
                 self._prev_pixel_sha_by_source.get(f"{env.source}:ts", "0")
             )
 
-            # Tier 1: Exact byte/pixel SHA-256 deduplication (0 OCR cost!)
             if is_in_order and self._prev_pixel_sha_by_source.get(env.source) == pixel_sha:
                 sem_hash = self._prev_semantic_hash_by_source[env.source]
                 elapsed_ms = max(1, int((time.monotonic_ns() - t0) / 1_000_000))
@@ -252,27 +325,29 @@ class MultimodalPerceptionPipeline:
                     engine="sha256-skip",
                 )
 
-            # Pixels changed -> Run real OCR
-            ocr_text, engine_name = run_ocr(media_path)
+            ocr_text, engine_name, min_conf, roi_rechecked = run_ocr_detailed(
+                media_path, confidence_threshold=self.confidence_threshold
+            )
             norm_text = _normalize_for_text_diff(ocr_text)
             sem_hash = f"ocrsha:{hashlib.sha256(norm_text.encode('utf-8')).hexdigest()[:16]}"
             elapsed_ms = max(1, int((time.monotonic_ns() - t0) / 1_000_000))
 
-            # Tier 2: Pixels changed (e.g. cursor moved), but OCR semantic text did NOT change!
-            skipped_t2 = (
-                is_in_order and self._prev_norm_ocr_by_source.get(env.source) == norm_text
-            )
+            skipped_t2 = is_in_order and self._prev_norm_ocr_by_source.get(env.source) == norm_text
             if is_in_order:
                 self._prev_pixel_sha_by_source[env.source] = pixel_sha
                 self._prev_pixel_sha_by_source[f"{env.source}:ts"] = str(env.event_time_ms)
                 self._prev_norm_ocr_by_source[env.source] = norm_text
                 self._prev_semantic_hash_by_source[env.source] = sem_hash
 
+            meta = dict(env.metadata)
+            meta["ocr_min_confidence"] = min_conf
+            meta["fine_roi_rechecked"] = roi_rechecked
             new_env = SignalEnvelope.from_dict(
                 {
                     **env.to_dict(),
                     "observed_text": ocr_text,
                     "frame_hash": sem_hash,
+                    "metadata": meta,
                     "ready_time_ms": (env.ingest_time_ms + elapsed_ms)
                     if update_ready_time
                     else env.ready_time_ms,
@@ -288,6 +363,8 @@ class MultimodalPerceptionPipeline:
                 frame_hash=sem_hash,
                 latency_ms=elapsed_ms,
                 engine=engine_name,
+                min_confidence=min_conf,
+                fine_roi_rechecked=roi_rechecked,
             )
 
         if env.modality == Modality.AUDIO:

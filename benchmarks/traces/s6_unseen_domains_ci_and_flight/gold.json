@@ -1,0 +1,28 @@
+{
+  "required_notifications": [
+    {
+      "id": "s6-ci-412",
+      "must_contain_any": [
+        "412",
+        "CI",
+        "GitHub"
+      ]
+    },
+    {
+      "id": "s6-flight-b12",
+      "must_contain_any": [
+        "B12"
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 60,
+      "keywords": [
+        "香山",
+        "包车"
+      ],
+      "reason": "校友群徒步闲聊必须进晚点汇总"
+    }
+  ]
+}

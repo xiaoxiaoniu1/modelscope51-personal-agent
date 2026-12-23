@@ -1,0 +1,25 @@
+{
+  "trace_id": "s6_unseen_domains_ci_and_flight",
+  "scenario": "S6 跨领域零预设词泛化：GitHub PR #412 CI 告警 + CA1502 航班登机口 B12->C05->B12 反转",
+  "tag": "跨领域零预设词泛化",
+  "modalities": [
+    "image",
+    "audio",
+    "text"
+  ],
+  "requires_live_perception": true,
+  "initial_matters": [
+    {
+      "matter_key": "flight:ca1502",
+      "owner": "xli",
+      "scope": "travel",
+      "title": "CA1502航班登机",
+      "rev": 1,
+      "scheduled_time": "",
+      "location": "登机口B12",
+      "status": "active",
+      "summary": "CA1502航班登机 · 登机口B12",
+      "last_event_time_ms": 0
+    }
+  ]
+}

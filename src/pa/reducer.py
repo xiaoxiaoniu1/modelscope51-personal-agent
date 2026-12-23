@@ -139,10 +139,11 @@ class MatterReducer:
                 self._last_active_meeting_key = m.matter_key
 
     def active_working_set_summary(self) -> str:
-        if not self.matters:
+        tracked = [m for m in self.matters.values() if not m.matter_key.startswith("thread:")]
+        if not tracked:
             return "(当前无活跃事项)"
         lines = []
-        for m in self.matters.values():
+        for m in tracked:
             loc = f" @ {m.location}" if m.location else ""
             time_part = f" {m.scheduled_time}" if m.scheduled_time else ""
             lines.append(
