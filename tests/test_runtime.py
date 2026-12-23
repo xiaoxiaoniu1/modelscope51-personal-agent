@@ -152,7 +152,9 @@ def test_conversational_policy_hot_reload_and_ttl_expiry() -> None:
     # After 30-minute TTL expires, reverts automatically to base policy (rev 1)
     route_expired, active_after = engine.decide_route(casual_delta, now_ms=1000 + 31 * 60 * 1000)
     assert active_after.policy_rev == 1
-    assert route_expired == ActionRoute.NOTIFY
+    assert route_expired == ActionRoute.DIGEST
+    structured = reducer.apply(_event(3, "答疑改到 16:20", 2000))
+    assert engine.decide_route(structured, 1000 + 31 * 60 * 1000)[0] == ActionRoute.NOTIFY
 
 
 def test_end_to_end_golden_trace_achieves_80pct_token_saving_and_nonblocking_chat() -> None:
@@ -269,6 +271,70 @@ def _check_accounting(report):
 def _event(i, text, at=0):
     return SignalEnvelope(f"private-event-{i}", "office", Modality.TEXT, text, at, at, at,
                           evidence_ref=f"media/private-file-{i}.png")
+
+
+def test_dropped_announcements_share_one_deferred_digest_without_immediate_calls():
+    async def scenario():
+        calls = []
+
+        async def execute(req, **kwargs):
+            calls.append(req.purpose)
+            return SimpleNamespace(text=MockLowConcurrencyBackend._synthesize_response(req),
+                                   discarded_or_rerouted=False, incomplete=False)
+
+        gateway = SimpleNamespace(concurrency=1, current_utilization=lambda: 0, execute=execute)
+        store = SQLiteStore()
+        try:
+            runtime = PersonalAgentRuntime("matter", gateway, store, lambda: 10, semantic_mode="llm")
+            runtime.wake_gate = ConformalWakeGate(tau_alpha=1)
+            news = ["图书角新增摄影画册", "附近公园开放露营用地"]
+            for i, text in enumerate([*news, news[-1], "收到！", "短消息"]):
+                await runtime.ingest_signal(_event(i, text, i))
+            assert runtime.metrics.conformal_gated == 5 and runtime.metrics.noise_folded == 3
+            assert not calls and not runtime._tasks and not runtime._semantic_buffer
+            await runtime.flush_and_drain()
+            assert calls == ["digest"]
+            entry, = store.list_outbox()
+            assert entry["route"] == "digest" and all(s in entry["content"] for s in news)
+            assert len(entry["evidence_refs"]) == 2
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("mode", ["direct", "direct_priority", "custom_window", "deterministic_no_crc", "matter"])
+def test_default_policy_routes_mixed_observations(mode):
+    texts = ["合唱团移至文艺厅集合", "务必交回借用的器材", "周末新书推荐", "好的"]
+    events = [_event(i, text, i) for i, text in enumerate(texts)]
+    report = asyncio.run(run_replay(".", mode, speedup=50, ablation={"no_wake_gate": True},
+                                    preloaded_bundle=({}, events, [], {}, [])))
+    immediate = " ".join(e["content"] for e in report.outbox_items if e["route"] == "notify")
+    digest, = [e["content"] for e in report.outbox_items if e["route"] == "digest"]
+    assert "文艺厅" in immediate and "借用的器材" in immediate and "新书" not in immediate
+    assert "新书" in digest and "好的" not in digest and "文艺厅" not in digest
+    _check_accounting(report)
+
+
+def test_mock_identity_and_best_question_match():
+    prompt = """- key=task:fq186 | title=早班出行 | time=
+- key=task:print | title=蓝天印务取件 | time=
+【新到达信号】:
+- [ev#001] 消息中心 • 实时动态 | 请留意FQ186站台改为R8
+- [ev#002] 转发 | 蓝天印务南区取件门店移至东门店
+- [ev#003] 消息中心 • 实时动态 | 西湖夜游提醒：今晚集合"""
+    req = GenerationRequest("req", "t", "semantic_extract", "background", "", prompt)
+    ops = json.loads(MockLowConcurrencyBackend._synthesize_response(req))["operations"]
+    assert [op["matter_key"] for op in ops[:2]] == ["task:fq186", "task:print"]
+    assert ops[2]["title"] == "西湖夜游"
+    context = "- [m1] 森木一面 FQ186 13:30\n- [m2] 远山一面 SQ189 09:30\n"
+    for question in ("森木一面几点？", "fq186 的一面时间？"):
+        req = replace(req, purpose="chat_qa", user_prompt=context + "用户提问: " + question)
+        reply = MockLowConcurrencyBackend._synthesize_response(req)
+        assert "13:30" in reply and "09:30" not in reply
+    req = replace(req, user_prompt=context + "用户提问: 森木一面几点，SQ189 呢？")
+    reply = MockLowConcurrencyBackend._synthesize_response(req)
+    assert "13:30" in reply and "09:30" in reply
 
 
 @pytest.mark.parametrize("mode", [*POLICIES, "window"])

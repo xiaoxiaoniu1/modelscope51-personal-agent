@@ -9,9 +9,9 @@ from dataclasses import dataclass, field, replace
 
 from pa.model import GenerationRequest, GenerationResult, PriorityModelGateway, TokenizerAdapter
 from pa.policy import PolicyEngine, looks_like_policy_instruction, parse_policy_instruction
-from pa.reducer import MatterReducer, select_effective_time
+from pa.reducer import MatterReducer, extract_location, is_low_value_ack, select_effective_time
 from pa.schema import (
-    ActionRoute, ChangeKind, ChatTurn, MatterDelta, MatterState, OutboxEntry,
+    ActionRoute, ChangeKind, ChatTurn, MatterDelta, MatterState, Modality, OutboxEntry,
     PolicyRule, RecoveryAction, RecoveryDecision, SignalEnvelope,
 )
 from pa.semantic import compile_policy_ast_via_llm, extract_universal_matter_ops
@@ -274,8 +274,12 @@ class PersonalAgentRuntime:
         self._record(env.event_id, "wake", gate.action, score=gate.score,
                      tau_drop=gate.tau_alpha, tau_defer=gate.tau_defer)
         if gate.action == WakeAction.DROP_NOISE:
-            self.metrics.noise_folded += 1
             self.metrics.conformal_gated += 1
+            if (is_low_value_ack(env.observed_text) or gate.features.ack_template_flag >= 0.5
+                    or gate.features.lexical_novelty < 0.35 or len(env.observed_text.strip()) < 6):
+                self.metrics.noise_folded += 1
+                return
+            self._route(self.reducer.apply(env), deferred=True)
             return
         if gate.action == WakeAction.DEFER_DIGEST:
             self.metrics.load_deferred_count += 1
@@ -295,10 +299,17 @@ class PersonalAgentRuntime:
                   or features.active_graph_overlap >= 0.25
                   or any(k.lower() in env.observed_text.lower() for k in rule.focus_keywords))
         if gate.action == WakeAction.DEFER_DIGEST:
-            self._route(self.reducer.apply(env), deferred=True)
+            delta = self.reducer.apply(env)
+            self._route(delta, deferred=not delta.urgent)
             return
+        # An identifier may survive OCR even when the state fields are unreadable.
+        tracked = self.reducer.matters.get(key)
+        unresolved_frame = (
+            env.modality == Modality.IMAGE and tracked and (tracked.location or tracked.scheduled_time)
+            and not (select_effective_time(env.observed_text) or extract_location(env.observed_text))
+        )
         if self.semantic_mode == "llm" or (
-            self.semantic_mode == "hybrid" and (ambiguous or (key.startswith("thread:") and strong))
+            self.semantic_mode == "hybrid" and (ambiguous or (strong and (key.startswith("thread:") or unresolved_frame)))
         ):
             if env.frame_hash:
                 self.reducer._last_frame_hash_by_source[env.source] = env.frame_hash
@@ -348,6 +359,12 @@ class PersonalAgentRuntime:
         covered = set()
         for delta, draft in extracted:
             covered.update(delta.source_event_ids)
+            if delta.kind_tag == "topic.ast" and (
+                {"scheduled_time", "location"} & delta.changed_fields.keys()
+                or delta.change_kind in (ChangeKind.CANCELLED, ChangeKind.REOPENED)
+            ):
+                delta.kind_tag = "meeting." + delta.change_kind.value
+                delta.urgent = True
             if delta.changed_fields and self.reducer.matters[delta.matter_key].rev != delta.rev:
                 self.metrics.revoked_outbox_count += 1
                 self._record(delta.event_id, "semantic", "superseded")
@@ -364,7 +381,7 @@ class PersonalAgentRuntime:
     def _route(self, delta: MatterDelta, draft: str = "", deferred: bool = False):
         key = delta.matter_key
         route, rule = self.policy_engine.decide_route(delta, self.now_ms())
-        if deferred and route == ActionRoute.NOTIFY and not delta.urgent:
+        if deferred and route == ActionRoute.NOTIFY:
             route = ActionRoute.DIGEST
         self._record(delta.event_id, "route", route, reason=delta.change_kind,
                      matter_key=key, matter_rev=delta.rev, policy_rev=rule.policy_rev)
@@ -508,10 +525,18 @@ class PersonalAgentRuntime:
         for e in batch:
             alias = e.metadata["opaque_event_id"]
             ref = e.metadata["opaque_evidence_ref"]
+            key, _, _ = self.reducer.resolve_matter(e)
+            if key.startswith("incident:"):
+                tag = "incident.alert"
+            elif e.urgent_hint or key.startswith("urgent:"):
+                tag = "urgent.signal"
+            elif key.startswith("meeting:") or (key in self.reducer.matters and not key.startswith("thread:")):
+                tag = "meeting.created"
+            else:
+                tag = "chat.general"
             deltas.append(MatterDelta(
                 e.event_id, alias, 1, ChangeKind.CREATED, {}, "", e.observed_text,
-                e.evidence_ref or e.event_id, e.event_time_ms, e.ready_time_ms, e.scope,
-                "urgent.signal" if e.urgent_hint else "chat.general", urgent=e.urgent_hint,
+                e.evidence_ref or e.event_id, e.event_time_ms, e.ready_time_ms, e.scope, tag, urgent=e.urgent_hint,
             ))
             header = f"[{alias}|{e.modality}|t={e.event_time_ms}]"
             lines.append(f"- {header} {e.observed_text} (ref={ref})" if window else
@@ -533,7 +558,9 @@ class PersonalAgentRuntime:
         immediate = []
         for delta in deltas:
             route, rule = self.policy_engine.decide_route(delta, self.now_ms())
-            if route == ActionRoute.NOTIFY and action:
+            if is_low_value_ack(delta.new_summary):
+                route = ActionRoute.IGNORE
+            elif route == ActionRoute.NOTIFY and action:
                 route = ActionRoute.DIGEST if action[1].lower() == "digest" else ActionRoute.IGNORE
             self._record(delta.event_id, "route", route, policy_rev=rule.policy_rev)
             if route == ActionRoute.DIGEST:
@@ -595,7 +622,10 @@ class PersonalAgentRuntime:
 
     def _valid_digest(self, batch, now):
         if self.stateful and not self.ablation.no_matter_versioning:
-            batch = self.store.filter_valid_digest_deltas(batch, self.reducer.matters)
+            # Messages in one thread can be independent announcements, not revisions of one fact.
+            valid = self.store.filter_valid_digest_deltas(batch, self.reducer.matters)
+            latest = {d.matter_key: d for d in valid}
+            batch = [d for d in batch if d.matter_key.startswith("thread:") or latest.get(d.matter_key) is d]
         return [d for d in batch if self.policy_engine.decide_route(d, now)[0]
                 not in (ActionRoute.IGNORE, ActionRoute.SILENT_RECORD)]
 

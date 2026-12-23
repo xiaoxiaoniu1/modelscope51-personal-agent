@@ -8,8 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 from pa import wake_gate
+from pa.perception import _clean_asr_text
 from pa.policy import PolicyEngine
-from pa.reducer import MatterReducer
+from pa.reducer import MatterReducer, extract_location, extract_times, select_effective_time
 from pa.schema import ActionRoute, ChangeKind, MatterDelta, MatterState, Modality, PolicyRule, SignalEnvelope
 from pa.semantic import compile_policy_ast_via_llm, extract_universal_matter_ops
 from pa.wake_gate import ConformalWakeGate, WakeAction
@@ -17,6 +18,37 @@ from pa.wake_gate import ConformalWakeGate, WakeAction
 
 def env(eid, text, t, **kwargs):
     return SignalEnvelope(eid, "office", Modality.TEXT, text, t, t, t + 10, evidence_ref=eid, **kwargs)
+
+
+def test_asr_script_and_ascii_code_boundaries():
+    raw = "麻煩將選項轉為Y-78號，檢驗碼為T-007，風聲與鈴聲 [音樂] XY-78 Y-7890 Y-78A"
+    assert _clean_asr_text(raw) == "麻烦将选项转为Y78号，检验码为T007，风声与铃声  XY-78 Y-7890 Y-78A"
+
+
+def test_spoken_and_numeric_times_use_preceding_period():
+    assert extract_times("六点四十，十八點四十五分，下午六点四十") == ["06:40", "18:45", "18:40"]
+    assert extract_times("上午2:30，下午02:30，晚上七点零五分，上午九点半") == [
+        "02:30", "14:30", "19:05", "09:30",
+    ]
+    assert extract_times("记录09:30:12，PM 1:05，12:00，晚上8点半") == ["13:05", "12:00", "20:30"]
+    assert select_effective_time("下午两点改到 2:30") == "14:30"
+
+
+@pytest.mark.parametrize(("text", "location"), [
+    ("请前往 87 诊室", "87诊室"), ("走到 709 室", "709室"),
+    ("站台已变更为 T8", "T8"), ("检票口最终改为R70", "R70"), ("登机口恢复为Y45", "Y45"),
+    ("取件门店迁至水岸西路店，凭证办理", "水岸西路店"), ("地点确认在星光A座", "星光A座"),
+    ("移至河滨广场集合", "河滨广场"), ("改到秋山馆举行", "秋山馆"),
+    ("改到14:30", None), ("改至下午", None), ("位置定在下午六点四十", None),
+    ("改到明天下午", None), ("地点改至文体楼405室", "文体楼405室"),
+])
+def test_spatial_values_exclude_times(text, location):
+    assert extract_location(text) == location
+
+
+def test_structural_binding_verbs_in_gate():
+    for verb in ("移至", "迁至", "确认在", "定在", "定于", "设在", "更新为"):
+        assert ConformalWakeGate(tau_alpha=0).extract_features(env("a", verb, 1), {}).polarity_shift > 0
 
 
 @pytest.mark.parametrize("scores", [[], [(0.0, False)], [(0.01, True)]])
@@ -91,6 +123,106 @@ def test_deferral_is_independent_of_drop_and_urgent_hints(monkeypatch):
 def route(engine, summary, kind=ChangeKind.CREATED, tag="topic.ast"):
     delta = MatterDelta("c", "ci:pr-202", 1, kind, {}, "", summary, "c", 20, 20, "team", tag)
     return engine.decide_route(delta, 30)[0]
+
+
+def test_default_routing_and_compound_topics():
+    engine = PolicyEngine()
+    assert route(engine, "周末读物", tag="chat.general") == ActionRoute.DIGEST
+    for tag in ("meeting.created", "urgent.task", "incident.alert"):
+        assert route(engine, "新事项", tag=tag) == ActionRoute.NOTIFY
+    assert route(PolicyEngine(PolicyRule(1, default_action=ActionRoute.IGNORE)), "新事项",
+                 tag="meeting.created") == ActionRoute.IGNORE
+    engine.apply_chat_customization("只提醒我社区市集变动", 10)
+    assert route(engine, "市集地点已确定") == ActionRoute.NOTIFY
+    engine.apply_chat_customization("只提醒我批量归档失败", 10)
+    assert route(engine, "归档任务失败") == ActionRoute.NOTIFY
+    assert route(engine, "归档任务成功") == ActionRoute.DIGEST
+    assert route(engine, "批量程序失败") == ActionRoute.DIGEST
+    engine.apply_chat_customization("只提醒我社区市集", 10)
+    assert route(engine, "社区新开市集") == ActionRoute.NOTIFY
+    assert route(engine, "市集开张") == ActionRoute.DIGEST
+
+
+def test_tracked_identifiers_and_titles_take_precedence_without_cross_binding():
+    items = [
+        MatterState("trip:xq791", "user", "a", "晨间行程"),
+        MatterState("task:parcel", "user", "a", "书画工坊取件提醒"),
+        MatterState("task:desk", "user", "a", "书画工坊前台"),
+    ]
+    reducer = MatterReducer(items)
+    first = reducer.apply(env("a", "请留意XQ791站台改为W67", 1))
+    assert first.matter_key == "trip:xq791" and items[0].location == "W67"
+    assert reducer.resolve_matter(env("b", "晨间行程XQ791和XQ792都要调整", 2))[0] != first.matter_key
+    delta = reducer.apply(env("c", "消息中心 • 实时动态 | 书画工坊 | 取件门店移至长乐街店", 3))
+    assert delta.matter_key == "task:parcel" and delta.kind_tag.startswith("meeting.")
+    assert items[1].location == "长乐街店"
+    assert reducer.apply(env("d", "书画工坊取件更正，地点定在青山路店", 4)).matter_key == delta.matter_key
+    assert items[1].location == "青山路店"
+
+
+def test_conflicting_and_ambiguous_codes_do_not_back_reference_an_unrelated_schedule():
+    original = MatterState("meeting:wx751", "user", "work", "WX751班次")
+    reducer = MatterReducer([original])
+    for text in ("WX752取消", "WX751与WX7510都取消", "AWX751B地点改为东门"):
+        assert reducer.resolve_matter(env("a", text, 1))[0] != original.matter_key
+    other = MatterState("trip:next", "user", "work", "候补WX751")
+    reducer = MatterReducer([original, other])
+    assert reducer.apply(env("b", "WX751取消", 2)).needs_model_disambiguation
+    assert original.status == other.status == "active"
+    reducer = MatterReducer()
+    first = reducer.apply(env("c", "HJ673列车 10:30", 3))
+    mixed = reducer.apply(env("d", "HJ673列车和HJ674列车都取消", 4))
+    assert mixed.change_kind == ChangeKind.CONFLICT
+    assert reducer.matters[first.matter_key].status == "active"
+
+
+def test_only_explicit_time_change_can_back_reference_the_single_meeting():
+    reducer = MatterReducer()
+    first = reducer.apply(env("a", "讨论会时间定在下午一点半", 1))
+    unrelated = reducer.apply(env("b", "读者来稿截止到下午五点", 2))
+    assert unrelated.kind_tag == "chat.general"
+    assert reducer.apply(env("c", "从13:30改到下午2:10", 3)).matter_key == first.matter_key
+    assert reducer.matters[first.matter_key].scheduled_time == "14:10"
+
+
+def test_generic_schedule_reference_scoped_and_distinct_prefixes():
+    reducer = MatterReducer()
+    frame = env("a", "消息中心 • 实时动态 | 松林设计一面提醒 13:00", 1, scope="work")
+    frame.modality = Modality.IMAGE
+    first = reducer.apply(frame)
+    second = reducer.apply(env("b", "橙子贸易一面 10:30", 2, scope="other"))
+    assert first.matter_key != second.matter_key
+    assert reducer.matters[first.matter_key].title == "松林设计一面"
+    voice = env("c", "您的面试推迟到下午一点四十", 3, scope="work")
+    voice.modality = Modality.AUDIO
+    assert reducer.apply(voice).matter_key == first.matter_key
+    assert reducer.matters[first.matter_key].scheduled_time == "13:40"
+    assert reducer.matters[second.matter_key].scheduled_time == "10:30"
+
+
+def test_new_assignments_and_cancellation_instructions():
+    reducer = MatterReducer()
+    move = reducer.apply(env("a", "读书小队移至西湖亭集合", 1))
+    assert move.kind_tag == "meeting.created" and reducer.matters[move.matter_key].location == "西湖亭"
+    new = reducer.apply(env("b", "写作工作坊定于晚上七点", 2))
+    assert reducer.matters[new.matter_key].scheduled_time == "19:00"
+    cancel = reducer.apply(env("c", "写作工作坊已取消，请在线办理退款", 3))
+    assert cancel.change_kind == ChangeKind.CANCELLED and "办理退款" in cancel.new_summary
+    assert reducer.matters[new.matter_key].summary == cancel.new_summary
+    assert reducer.apply(env("d", "务必尽快提交收据", 4)).kind_tag == "urgent.task"
+
+
+def test_cancellation_followup_and_tracked_urgent_instructions():
+    task = MatterState("task:lease", "user", "office", "借用登记")
+    reducer = MatterReducer([task])
+    urgent = reducer.apply(env("a", "借用登记请半小时内出示凭据", 1))
+    assert urgent.urgent and "出示凭据" in task.summary
+    reducer.apply(env("b", "取消", 2, metadata={"matter_key": task.matter_key}))
+    assert task.summary == "借用登记 已取消"
+    followup = reducer.apply(env("c", "借用登记取消，请凭原单退费", 3))
+    assert "原单退费" in followup.new_summary and task.status == "cancelled"
+    assert reducer.apply(env("d", "借用登记取消", 4)).change_kind == ChangeKind.UNCHANGED
+    assert "原单退费" in task.summary
 
 
 def test_only_failure_matches_even_with_focus():

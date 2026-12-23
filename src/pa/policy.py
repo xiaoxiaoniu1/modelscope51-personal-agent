@@ -40,7 +40,7 @@ _SUCCESS = (
     "all passed", "succeeded", "healthy", "成功", "通过", "恢复正常", "success", "passed",
 )
 _CANCELLED = ("取消", "不开了", "已作废", "cancel", "cancelled", "canceled")
-_CHANGED = ("变动", "变化", "变更", "改期", "调整", "改为", "改到", "改至", "updated", "reverted", "reopened")
+_CHANGED = ("变动", "变化", "变更", "改期", "调整", "改为", "改到", "改至", "created", "updated", "reverted", "reopened")
 _CONDITIONS = {
     "failure": (_FAILURE, _SUCCESS),
     "success": (_SUCCESS, _FAILURE),
@@ -162,11 +162,13 @@ class PolicyEngine:
     def __init__(self, initial_rule: PolicyRule | None = None) -> None:
         base = initial_rule or PolicyRule(
             policy_rev=1,
-            default_action=ActionRoute.NOTIFY,
+            default_action=ActionRoute.DIGEST,
             exceptions=[
                 PolicyException(kind_prefix="meeting.", action=ActionRoute.NOTIFY),
+                PolicyException(kind_prefix="incident.", action=ActionRoute.NOTIFY),
+                PolicyException(kind_prefix="urgent.", action=ActionRoute.NOTIFY),
             ],
-            raw_instruction="默认策略：重要事项与群消息即时处理，附和与重复自动折叠",
+            raw_instruction="默认策略：重要日程变更与紧急告警即时提醒，普通资讯稍后汇总，附和与重复自动折叠",
         )
         self._stack: list[PolicyRule] = [base]
         self._next_rev = base.policy_rev + 1
@@ -198,8 +200,17 @@ class PolicyEngine:
 
         haystack = f"{delta.matter_key} {delta.new_summary}".lower()
 
-        def matches(words: list[str]) -> bool:
-            return any(word.lower() in haystack for word in words)
+        def matches(words: list[str], exc: PolicyException | None = None) -> bool:
+            for word in words:
+                if word.lower() in haystack:
+                    return True
+                if re.fullmatch(r"[\u4e00-\u9fff]{4,}", word):
+                    pairs = {word[i:i+2] for i in range(len(word) - 1)}
+                    if sum(pair in haystack for pair in pairs) >= 2:
+                        return True
+                    if exc and exc.required_polarity and word[-2:] in haystack and _matches_status(exc, delta):
+                        return True
+            return False
 
         excluded = [kw.lower() for kw in rule.excluded_keywords if kw.lower() in haystack]
         # Check scoped predicates before any unconditional focus or urgency shortcut.
@@ -207,7 +218,7 @@ class PolicyEngine:
         conditional = []
         covered = False
         for exc in rule.exceptions:
-            if exc.keywords and not matches(exc.keywords):
+            if exc.keywords and not matches(exc.keywords, exc):
                 continue
             covered |= bool(exc.keywords)
             if exc.kind_prefix != "topic.ast" and not delta.kind_tag.startswith(exc.kind_prefix):
@@ -222,7 +233,7 @@ class PolicyEngine:
             else:
                 matching.append(exc)
         for exc in conditional or matching:
-            if not matches(exc.exclude_keywords) and _matches_status(exc, delta):
+            if not any(kw.lower() in haystack for kw in exc.exclude_keywords) and _matches_status(exc, delta):
                 return exc.action, rule
         if excluded:
             return ActionRoute.IGNORE, rule

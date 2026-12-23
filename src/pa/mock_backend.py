@@ -7,7 +7,10 @@ import json
 import re
 from typing import TYPE_CHECKING
 
-from pa.reducer import extract_location, is_low_value_ack, select_effective_time
+from pa.reducer import (
+    _ALERT_RE, _ASSIGN_RE, _URGENT_RE, clean_title, extract_location, is_low_value_ack,
+    match_tracked_matter, select_effective_time, strip_ui,
+)
 from pa.schema import BackendCapabilities, UsageRecord
 
 if TYPE_CHECKING:
@@ -16,12 +19,12 @@ if TYPE_CHECKING:
 
 _FAILURE = r"失败|故障|异常|报错|告警|报警|泄漏|超标|离线|超时|退出|\bfail(?:ed)?\b|error|exited|out of memory"
 _SUCCESS = r"成功|通过|恢复正常|已解决|正常运行|passed|succeeded"
-_CHANGE = r"取消|作废|重开|重新开放|重新安排|恢复|改回|改到|改至|改为|调整|变更|延误|提前|推迟"
-_URGENT = re.compile(rf"{_FAILURE}|{_CHANGE}|紧急|立即|急用|尽快|限时|截止|取件|请于|请在", re.I)
+_CHANGE = rf"取消|作废|重开|重新安排|恢复|改回|调整|变更|延误|{_ASSIGN_RE.pattern}"
+_URGENT = re.compile(rf"{_FAILURE}|{_CHANGE}|{_ALERT_RE.pattern}|{_URGENT_RE.pattern}|截止|取件|请于|请在", re.I)
 _LOCATION = re.compile(
     r"(?:登机口|检票口|站台|诊室|窗口|候诊区|取件柜|自提柜|会议室|地点|位置)"
     r"\s*(?:由|从|已)?\s*(?:调整|变更|更改|恢复|改|还是)?[到至为回：: ]*([A-Za-z0-9-]+)"
-    r"|([A-Za-z]?\d+[A-Za-z]?)\s*(?:号)?(?:站台|诊室|窗口|会议室|检票口|登机口)"
+    r"|([A-Za-z]?\d+[A-Za-z]?)\s*(?:号(?:站台|诊室|窗口|会议室|检票口|登机口)|诊室|会议室)"
     r"|(?:改[到至为回]|调整[至为]|恢复[至为]|还是|请到)\s*([A-Za-z]+\d+[A-Za-z]?)(?!\d)"
 )
 
@@ -54,17 +57,14 @@ def _policy(text: str) -> dict:
 
 def _facts(line: str) -> str:
     line = re.sub(r"^\s*[-*]?\s*(?:\[[^]]*\]\s*)?", "", line)
-    return re.split(r"\s*(?:\|\s*证据[:：]|\((?:ref|status|evidence)=)", line)[0].strip()
+    return strip_ui(re.split(r"\s*(?:\|\s*证据[:：]|\((?:ref|status|evidence)=)", line)[0])
 
 
 def _identity(text: str, known: dict[str, str]) -> tuple[str, str]:
-    for title, key in known.items():
-        if title and re.search(re.escape(title) + r"(?![a-zA-Z0-9])", text, re.I):
-            return key, title
-        # A source may name the identifier alone, without the full display title.
-        identifier = key.rpartition(":")[2]
-        if re.fullmatch(r"[a-z]+\d+", identifier, re.I) and re.search(rf"\b{identifier}(?![a-z0-9])", text, re.I):
-            return key, title
+    text = strip_ui(text)
+    matched = match_tracked_matter(text, ((key, title, "") for title, key in known.items()), "")
+    if matched and not matched[2]:
+        return matched[0], matched[1]
     pr = re.search(r"(?:PR|Pull Request)\s*#?\s*(\d+)", text, re.I)
     if pr:
         return f"ci:pr-{pr[1]}", pr[0]
@@ -77,8 +77,15 @@ def _identity(text: str, known: dict[str, str]) -> tuple[str, str]:
         kind = "flight" if re.search(r"航班|登机", text) else "train"
         return kind + ":" + code[0].lower(), code[0]
     title = re.split(rf"{_CHANGE}|{_FAILURE}|{_SUCCESS}|\d{{1,2}}[:：]|[，。|：:]", text, maxsplit=1)[0]
-    title = title.strip().removesuffix("已").strip()[:16] or text[:16]
+    title = clean_title(title.strip().removesuffix("已"))[:16] or text[:16]
     return "topic:" + title.lower().encode().hex(), title
+
+
+def _question_tokens(text: str) -> set[str]:
+    tokens = set(re.findall(r"[a-z0-9]+", text.lower()))
+    for word in re.findall(r"[\u4e00-\u9fff]+", text):
+        tokens.update(word[i:i+2] for i in range(len(word) - 1))
+    return tokens
 
 
 def _notification(fact: str, title: str, scheduled: str, location: str) -> str:
@@ -221,10 +228,17 @@ class MockLowConcurrencyBackend:
         items = [_facts(line) for line in text.splitlines() if line.strip().startswith("- ")]
         if req.purpose == "chat_qa":
             question = re.split(r"用户提问[:：]", text)[-1]
-            relevant = [item for item in items if any(
-                question[i:i+2] in item for i in range(len(question) - 1)
-            )]
-            return "；".join(relevant or items) or "暂无可确认的事项。"
+            tokens = [_question_tokens(item) for item in items]
+            relevant = []
+            for clause in re.split(r"[，,；;？?。]", question):
+                query = _question_tokens(clause)
+                scores = [len(query & terms) for terms in tokens]
+                best = max(scores, default=0)
+                if best:
+                    winners = [item for item, score in zip(items, scores) if score == best]
+                    if not any(item in relevant for item in winners):
+                        relevant.extend(winners)
+            return "；".join(relevant) or "暂无可确认的事项。"
         if req.purpose in ("digest", "long_digest"):
             return "【稍后汇总】" + "；".join(items or [text])
         if req.purpose == "signal_matter":

@@ -33,7 +33,8 @@ _TEMPORAL_STRUCT_RE = re.compile(
     re.IGNORECASE,
 )
 _POLARITY_SHIFT_RE = re.compile(
-    r"(改至|改到|改为|调整|推迟|提前|取消|作废|恢复|还是|换到|变更|resched|cancel|revert|abort|fail|exited|oom|error|异常|故障|失败|重开)",
+    r"(改至|改到|改为|调整|推迟|提前|取消|作废|恢复|还是|换到|变更|移至|迁至|确认在|定在|定于|设在|更新为"
+    r"|resched|cancel|revert|abort|fail|exited|oom|error|异常|故障|失败|重开)",
     re.IGNORECASE,
 )
 _ALERT_STRUCT_RE = re.compile(
@@ -219,7 +220,11 @@ class ConformalWakeGate:
         graph_overlap = 0.0
         if active_matters and grams:
             for m in active_matters.values():
-                m_grams = _char_bigrams(f"{m.title} {m.scheduled_time} {m.location} {m.summary}")
+                # Keep free-form instructions from diluting structured identity and state matches.
+                summary = m.summary
+                if m.status == "cancelled" or m.scheduled_time not in summary or m.location not in summary:
+                    summary = ""
+                m_grams = _char_bigrams(f"{m.title} {m.scheduled_time} {m.location} {summary}")
                 graph_overlap = max(graph_overlap, min(1.0, _jaccard(grams, m_grams) * 3.2))
 
         is_ack = 1.0 if _SHORT_ACK_RE.match(text) else 0.0
