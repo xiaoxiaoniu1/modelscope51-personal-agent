@@ -1,0 +1,117 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "tour",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "古城导览"
+        ],
+        [
+          "08:25"
+        ],
+        [
+          "城门114号"
+        ]
+      ],
+      "forbidden_fields": [
+        "08:05",
+        "城门112号",
+        "08:15",
+        "城门113号"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1700,
+      "delivery_deadline_ms": 9700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://tour/21"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "08:25",
+        "location": "城门114号"
+      }
+    },
+    {
+      "matter_id": "check",
+      "expected_action": "digest",
+      "required_fields": [
+        [
+          "核验"
+        ],
+        [
+          "成功"
+        ]
+      ],
+      "forbidden_fields": [
+        "失败"
+      ],
+      "effective_status": "passed",
+      "polarity": "success",
+      "earliest_valid_time_ms": 2500,
+      "delivery_deadline_ms": 10500,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_31.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "passed"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "08:25"
+        ],
+        [
+          "城门114号"
+        ]
+      ],
+      "forbidden_fields": [
+        "08:05",
+        "城门112号",
+        "08:15",
+        "城门113号"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "check",
+      "required_fields": [
+        [
+          "核验"
+        ],
+        [
+          "成功"
+        ]
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 20,
+      "keywords": [
+        "核验成功"
+      ]
+    }
+  ],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "tour",
+      "must_contain_any": [
+        "古城导览",
+        "08:25",
+        "城门114号"
+      ]
+    }
+  ]
+}

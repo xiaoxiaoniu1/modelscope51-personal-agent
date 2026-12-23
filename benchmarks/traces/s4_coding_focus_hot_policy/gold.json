@@ -1,4 +1,64 @@
 {
+  "expected_matters": [
+    {
+      "matter_id": "s4-iv-1430",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "一面",
+          "面试"
+        ],
+        [
+          "14:30",
+          "两点半"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:00"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1210,
+      "delivery_deadline_ms": 9210,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/feishu_iv_1430.png",
+        "media/hr_voice_1430.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:30"
+      }
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "expenses",
+      "required_fields": [
+        [
+          "报销",
+          "贴票"
+        ]
+      ]
+    },
+    {
+      "digest_id": "salon",
+      "required_fields": [
+        [
+          "沙龙"
+        ]
+      ]
+    },
+    {
+      "digest_id": "meal",
+      "required_fields": [
+        [
+          "香锅"
+        ]
+      ]
+    }
+  ],
   "required_notifications": [
     {
       "id": "s4-iv-1430",
@@ -18,5 +78,7 @@
       ],
       "reason": "动态规则生效后普通聚餐与沙龙消息应进入晚点汇总，禁止立即打扰"
     }
-  ]
+  ],
+  "schema_version": 2,
+  "expected_chat_answers": []
 }

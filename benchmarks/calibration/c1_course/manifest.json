@@ -1,0 +1,152 @@
+{
+  "trace_id": "c1_course",
+  "scenario": "课程实践",
+  "initial_matters": [
+    {
+      "matter_key": "course-1",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "岩矿鉴定",
+      "status": "active",
+      "scheduled_time": "08:20",
+      "location": "600室",
+      "summary": "岩矿鉴定 08:20 600室"
+    },
+    {
+      "matter_key": "course-2",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "陶片测绘",
+      "status": "active",
+      "scheduled_time": "09:20",
+      "location": "601室",
+      "summary": "陶片测绘 09:20 601室"
+    },
+    {
+      "matter_key": "course-3",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "纹饰拓印",
+      "status": "active",
+      "scheduled_time": "10:20",
+      "location": "602室",
+      "summary": "纹饰拓印 10:20 602室"
+    },
+    {
+      "matter_key": "course-4",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "古文字临摹",
+      "status": "active",
+      "scheduled_time": "11:20",
+      "location": "603室",
+      "summary": "古文字临摹 11:20 603室"
+    },
+    {
+      "matter_key": "course-5",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "木刻入门",
+      "status": "active",
+      "scheduled_time": "12:20",
+      "location": "604室",
+      "summary": "木刻入门 12:20 604室"
+    },
+    {
+      "matter_key": "course-6",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "针织实作",
+      "status": "active",
+      "scheduled_time": "13:20",
+      "location": "605室",
+      "summary": "针织实作 13:20 605室"
+    },
+    {
+      "matter_key": "course-7",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "油彩配色",
+      "status": "active",
+      "scheduled_time": "14:20",
+      "location": "606室",
+      "summary": "油彩配色 14:20 606室"
+    },
+    {
+      "matter_key": "course-8",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "水彩写生",
+      "status": "active",
+      "scheduled_time": "15:20",
+      "location": "607室",
+      "summary": "水彩写生 15:20 607室"
+    },
+    {
+      "matter_key": "course-9",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "雕塑翻模",
+      "status": "active",
+      "scheduled_time": "16:20",
+      "location": "608室",
+      "summary": "雕塑翻模 16:20 608室"
+    },
+    {
+      "matter_key": "course-10",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "金工打样",
+      "status": "active",
+      "scheduled_time": "17:20",
+      "location": "609室",
+      "summary": "金工打样 17:20 609室"
+    },
+    {
+      "matter_key": "course-11",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "泥塑烧制",
+      "status": "active",
+      "scheduled_time": "18:20",
+      "location": "610室",
+      "summary": "泥塑烧制 18:20 610室"
+    },
+    {
+      "matter_key": "course-12",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "岩相制片课",
+      "status": "active",
+      "scheduled_time": "19:20",
+      "location": "611室",
+      "summary": "岩相制片课 19:20 611室"
+    }
+  ],
+  "split": "calibration",
+  "requires_live_perception": false,
+  "template_family": "cal_family_course",
+  "label_source": "scenario_intent",
+  "human_reviewed": false,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 30300,
+  "files_sha256": {
+    "chat.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "event_labels.json": "839ab800b584a2aa7b862d019697aa0bd4d05907a364a0461b0957d92a142dd9",
+    "events.jsonl": "f7275730b7e0f4beb1e3ba53c3ca17412dd50f91ae9e1591424e08ba2bfa5b12",
+    "gold.json": "2c8244155c22693f4c3f407e9fb3d3eb354813e1767b4fc4e1564758d6e92f8e",
+    "media/clip_09.png": "9106712a32aafdd348778a262189b7d69b89d4bef78041c109a17552e4b4e519",
+    "media/clip_12.png": "38b373b8641244e94a643b105cf06fe24c22cc26f91d1afaec7d1854f33e499f",
+    "media/clip_13.png": "4ec4e0d9780cb9825dc7f99195e452c2b3fc5b30f9155c82611f146b96301de6",
+    "media/clip_14.png": "4ec4e0d9780cb9825dc7f99195e452c2b3fc5b30f9155c82611f146b96301de6",
+    "media/clip_15.png": "bd102826abb91cb26bf0a5f115c5314a2ca60c9c3366e8ad3f1ac4a90fd82ec8",
+    "media/clip_16.wav": "c240fa868c64829edda73fd2cf2c88e69173805df2232c457ef565974a256fb7",
+    "media/clip_28.png": "d6b296c7a23085926864783864e257d74a6ad2c1c5e6b372f32f985624cac9d5"
+  },
+  "sha256": "44033374a2b80f5d34537e5114a42356bdd428b1224e9dc27abc00e3dd29316d"
+}

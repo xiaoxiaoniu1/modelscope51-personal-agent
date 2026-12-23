@@ -1,0 +1,23 @@
+{
+  "trace_id": "s10_in_flight_invalidation_recovery",
+  "scenario": "多事项提醒在生成中遇到改规则、撤销和改派",
+  "initial_matters": [],
+  "split": "blind_test",
+  "requires_live_perception": true,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 2600,
+  "files_sha256": {
+    "chat.jsonl": "c7608dd55cfe064bf821357c535c0687795745c84560b099e6227bdd0e1903eb",
+    "events.jsonl": "714d428f4b82458998583c244cd14119ef6916faaee0d27bfdd63a3a9228aebf",
+    "gold.json": "105e0d575cc7e95b400846844076c0b7fec3e4a37d141cd4b8021c557ab89b2a",
+    "media/clip_02.png": "0f393c269d586de8e653ecf7e9d0628095935e5305d86d379989ea08b16f919b",
+    "media/clip_06.wav": "16efd23d7129b178892b37627a66232672dfdfd6cebbb619ec793114c33b6ed9",
+    "media/clip_08.png": "0f4ee944661a441fd36b723bd515cc659818659bb583b13cf036baffce6aa6be"
+  },
+  "sha256": "551067115932fe0d5dd4ada51a016bc41c19badec7c2bc3f5e4f23e0444b1a11"
+}

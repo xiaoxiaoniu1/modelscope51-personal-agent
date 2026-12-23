@@ -1,4 +1,52 @@
 {
+  "expected_matters": [
+    {
+      "matter_id": "s3-interview-1530",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "一面",
+          "面试"
+        ],
+        [
+          "15:30",
+          "三点半"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:00"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 710,
+      "delivery_deadline_ms": 8710,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/mac_cal_iv_f4_1530.png",
+        "im://sms/hr-1530",
+        "media/self_memo_iv_1530.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:30"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "c-s3-1",
+      "required_fields": [
+        [
+          "15:30",
+          "三点半"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:00"
+      ]
+    }
+  ],
   "required_notifications": [
     {
       "id": "s3-interview-1530",
@@ -9,5 +57,7 @@
       ]
     }
   ],
-  "forbidden_notifications": []
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "expected_digest_items": []
 }

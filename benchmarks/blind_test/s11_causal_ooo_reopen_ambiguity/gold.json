@@ -1,0 +1,327 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "matter_1",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "摄影",
+          "工作坊"
+        ],
+        [
+          "405"
+        ]
+      ],
+      "forbidden_fields": [
+        "401"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 300,
+      "delivery_deadline_ms": 8300,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://studio/01"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "405室"
+      }
+    },
+    {
+      "matter_id": "matter_2",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "手作"
+        ],
+        [
+          "陶艺坊"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 450,
+      "delivery_deadline_ms": 8450,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://art/03"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "南巷陶艺坊"
+      }
+    },
+    {
+      "matter_id": "salon",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "沙龙"
+        ],
+        [
+          "报告厅B",
+          "报告厅 B"
+        ]
+      ],
+      "forbidden_fields": [
+        "报告厅A"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 720,
+      "delivery_deadline_ms": 8720,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://forum/05",
+        "media/clip_06.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "报告厅B"
+      }
+    },
+    {
+      "matter_id": "xinghai",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "星海智能"
+        ],
+        [
+          "14:20"
+        ]
+      ],
+      "forbidden_fields": [
+        "星海智能一面 14:30",
+        "星海智能一面14:30",
+        "星海智能 14:30",
+        "星海智能14:30"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 920,
+      "delivery_deadline_ms": 8920,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://recruit/07"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:20"
+      }
+    },
+    {
+      "matter_id": "yunmai",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "云脉科技"
+        ],
+        [
+          "14:30"
+        ]
+      ],
+      "forbidden_fields": [
+        "云脉科技一面 14:20",
+        "云脉科技一面14:20",
+        "云脉科技 14:20",
+        "云脉科技14:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 980,
+      "delivery_deadline_ms": 8980,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://recruit/08"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:30"
+      }
+    },
+    {
+      "matter_id": "service",
+      "expected_action": "digest",
+      "required_fields": [
+        [
+          "服务"
+        ],
+        [
+          "成功"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "passed",
+      "polarity": "success",
+      "earliest_valid_time_ms": 10600,
+      "delivery_deadline_ms": 18600,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://automation/09"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "passed"
+      }
+    },
+    {
+      "matter_id": "gateway",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "支付网关"
+        ],
+        [
+          "部署"
+        ],
+        [
+          "失败",
+          "异常"
+        ]
+      ],
+      "forbidden_fields": [
+        "部署成功"
+      ],
+      "effective_status": "failed",
+      "polarity": "failure",
+      "earliest_valid_time_ms": 11200,
+      "delivery_deadline_ms": 19200,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://automation/10"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "failed"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "405"
+        ]
+      ],
+      "forbidden_fields": [
+        "401"
+      ]
+    },
+    {
+      "chat_id": "q-02",
+      "required_fields": [
+        [
+          "报告厅B",
+          "报告厅 B"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消",
+        "报告厅A"
+      ]
+    },
+    {
+      "chat_id": "q-03",
+      "required_fields": [
+        [
+          "14:20"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:30"
+      ]
+    },
+    {
+      "chat_id": "q-04",
+      "required_fields": [
+        [
+          "14:30"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:20"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "service",
+      "required_fields": [
+        [
+          "服务"
+        ],
+        [
+          "成功"
+        ]
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 10000,
+      "keywords": [
+        "v2.4",
+        "全部成功",
+        "部署成功"
+      ]
+    }
+  ],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "matter_1",
+      "must_contain_any": [
+        "摄影",
+        "工作坊",
+        "405"
+      ]
+    },
+    {
+      "id": "matter_2",
+      "must_contain_any": [
+        "手作",
+        "陶艺坊"
+      ]
+    },
+    {
+      "id": "salon",
+      "must_contain_any": [
+        "沙龙",
+        "报告厅B",
+        "报告厅 B"
+      ]
+    },
+    {
+      "id": "xinghai",
+      "must_contain_any": [
+        "星海智能",
+        "14:20"
+      ]
+    },
+    {
+      "id": "yunmai",
+      "must_contain_any": [
+        "云脉科技",
+        "14:30"
+      ]
+    },
+    {
+      "id": "gateway",
+      "must_contain_any": [
+        "支付网关",
+        "部署",
+        "失败",
+        "异常"
+      ]
+    }
+  ]
+}

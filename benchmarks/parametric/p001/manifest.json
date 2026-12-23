@@ -1,0 +1,28 @@
+{
+  "trace_id": "p001",
+  "scenario": "钟表维修",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "repair",
+  "pair_id": "pair-01",
+  "variant": 1,
+  "redundancy_pct": 0,
+  "polarity": "positive",
+  "trajectory": "ABA",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "77bc4e873eb3dd1e70f2ed4ffea048f00a9a75646b889b43f8e4662763df7dab",
+    "events.jsonl": "2e9e42723327e84cb1ee6e7a7779607a7253e65ac81f90404391bed7aeed670e",
+    "gold.json": "08e5077bd8c22f47c35b63df5e370c9e23315963571a45b29e560146fe727f53",
+    "media/clip_11.png": "d8056ff74876995746377911b118217d5837b50ede78d2e55e25e0301ae89593",
+    "media/clip_31.wav": "761e1db1a8bdcab2be0fbb73cee75063faaf4258ffcf6dacdd5c0876484bdd25"
+  },
+  "sha256": "a114f82e772dd35c12882a1b0fae393b80b8cc22f20eb01399348842b17302c5"
+}

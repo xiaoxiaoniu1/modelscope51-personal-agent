@@ -1,0 +1,2 @@
+{"chat_id": "rule-20", "at_ms": 20, "text": "只提醒红枫陶瓷烧制的日程变动和资料核验失败，其他晚点汇总。", "query_kind": "policy"}
+{"chat_id": "q-01", "at_ms": 3020, "text": "红枫陶瓷烧制最后几点去哪里开窑？", "deadline_ms": 4020, "query_kind": "dependent", "related_matters": ["pottery"]}

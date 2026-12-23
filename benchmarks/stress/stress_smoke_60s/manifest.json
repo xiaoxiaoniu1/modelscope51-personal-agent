@@ -1,0 +1,41 @@
+{
+  "trace_id": "stress_smoke_60s",
+  "scenario": "定时开放环路负载",
+  "initial_matters": [
+    {
+      "matter_key": "locker-0",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "游泳馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K249",
+      "summary": "游泳馆储物柜  K249"
+    },
+    {
+      "matter_key": "locker-2",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "健身房储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K544",
+      "summary": "健身房储物柜  K544"
+    }
+  ],
+  "split": "stress",
+  "requires_live_perception": false,
+  "duration_ms": 60000,
+  "seed": 5104,
+  "target_rho": null,
+  "open_loop": true,
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "2863773e9cf0319346b389306caf5153d6155dcf3b40e5cc71a9154cd03aa5ad",
+    "events.jsonl": "5a2adaa8b9c2acf3d77b95d7a2933e47026916a41e8c315db9de233c43e7e5fd",
+    "gold.json": "94c4f0bae18a579cbbe67f2d0c65853fd80bf911fd0a4d4ea4a1ad095e2e4e73"
+  },
+  "sha256": "ba93324896b64f40110eb7fc5f3ad136cdec476de97839a139c14ecad8e79db2"
+}

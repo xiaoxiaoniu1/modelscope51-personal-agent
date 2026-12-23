@@ -1,0 +1,43 @@
+{
+  "trace_id": "s8_sustained_burst_multi_chat",
+  "scenario": "跨频道转发风暴中的四次连续提问",
+  "initial_matters": [
+    {
+      "matter_key": "run",
+      "owner": "demo-user",
+      "scope": "runners",
+      "title": "滨江夜跑",
+      "status": "active",
+      "scheduled_time": "19:10",
+      "location": "灯塔公园",
+      "summary": "滨江夜跑 19:10 灯塔公园"
+    },
+    {
+      "matter_key": "film",
+      "owner": "demo-user",
+      "scope": "cinema",
+      "title": "露天放映",
+      "status": "active",
+      "scheduled_time": "20:00",
+      "location": "草坪剧场",
+      "summary": "露天放映 20:00 草坪剧场"
+    }
+  ],
+  "split": "blind_test",
+  "requires_live_perception": true,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3750,
+  "files_sha256": {
+    "chat.jsonl": "1c4eb761393d8b49388694106a1435dfe0d3bc1d3646e5209a0641d01e53e22e",
+    "events.jsonl": "f10bf0a68b2280874d0d89d0ac9f89265792c7fede6fdb4e87c8cecda9eb951d",
+    "gold.json": "7d7c0bc6a1a11bb77c17b01e980c58dfddfeb8127afa69b3c09e44ec95fe1f4f",
+    "media/clip_04.wav": "83d59b3ac88ea91bc148d89f33167aa5acd279f5ad98f40e3418b68b442bde3e",
+    "media/clip_13.png": "c176a98d0d99b30a40b0c7a4e85f98ff2a61c8ab8de2cff471dee9dbf39e256c"
+  },
+  "sha256": "92d0a30dfa00435780b727df385c44d1dc990167fab68a79812e3e2a2f646416"
+}

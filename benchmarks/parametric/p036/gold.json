@@ -1,0 +1,105 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "driving",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "驾校路训"
+        ],
+        [
+          "15:25"
+        ],
+        [
+          "练车场54号"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:05",
+        "练车场52号",
+        "15:15",
+        "练车场53号"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1700,
+      "delivery_deadline_ms": 9700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://driving/21"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:25",
+        "location": "练车场54号"
+      }
+    },
+    {
+      "matter_id": "check",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "核验"
+        ],
+        [
+          "失败"
+        ]
+      ],
+      "forbidden_fields": [
+        "成功"
+      ],
+      "effective_status": "failed",
+      "polarity": "failure",
+      "earliest_valid_time_ms": 2500,
+      "delivery_deadline_ms": 10500,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_31.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "failed"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "15:25"
+        ],
+        [
+          "练车场54号"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:05",
+        "练车场52号",
+        "15:15",
+        "练车场53号"
+      ]
+    }
+  ],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "driving",
+      "must_contain_any": [
+        "驾校路训",
+        "15:25",
+        "练车场54号"
+      ]
+    },
+    {
+      "id": "check",
+      "must_contain_any": [
+        "核验",
+        "失败"
+      ]
+    }
+  ]
+}

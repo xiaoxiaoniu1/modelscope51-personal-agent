@@ -1,0 +1,825 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "R610",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R610"
+        ],
+        [
+          "49号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 13093,
+      "delivery_deadline_ms": 21093,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/13",
+        "im://shuttle/14",
+        "im://shuttle/17",
+        "im://shuttle/20",
+        "im://shuttle/23"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "49号站台"
+      }
+    },
+    {
+      "matter_id": "R611",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R611"
+        ],
+        [
+          "44号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 32844,
+      "delivery_deadline_ms": 40844,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/37",
+        "im://shuttle/38",
+        "im://shuttle/39",
+        "im://shuttle/42",
+        "im://shuttle/45",
+        "im://shuttle/48"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "44号站台"
+      }
+    },
+    {
+      "matter_id": "R612",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R612"
+        ],
+        [
+          "43号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 53154,
+      "delivery_deadline_ms": 61154,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/70",
+        "im://shuttle/71",
+        "im://shuttle/74",
+        "im://shuttle/77",
+        "im://shuttle/80"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "43号站台"
+      }
+    },
+    {
+      "matter_id": "R613",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R613"
+        ],
+        [
+          "56号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 73168,
+      "delivery_deadline_ms": 81168,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/95",
+        "im://shuttle/96",
+        "im://shuttle/99",
+        "im://shuttle/102",
+        "im://shuttle/105"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "56号站台"
+      }
+    },
+    {
+      "matter_id": "notice-4",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "北区"
+        ],
+        [
+          "机房断电"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 81700,
+      "delivery_deadline_ms": 89700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://notice/115"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active"
+      }
+    },
+    {
+      "matter_id": "R614",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R614"
+        ],
+        [
+          "45号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 92757,
+      "delivery_deadline_ms": 100757,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/126",
+        "im://shuttle/127",
+        "im://shuttle/128",
+        "im://shuttle/131",
+        "im://shuttle/134",
+        "im://shuttle/137"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "45号站台"
+      }
+    },
+    {
+      "matter_id": "R615",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R615"
+        ],
+        [
+          "39号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 113024,
+      "delivery_deadline_ms": 121024,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/153",
+        "im://shuttle/154",
+        "im://shuttle/157",
+        "im://shuttle/160",
+        "im://shuttle/163"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "39号站台"
+      }
+    },
+    {
+      "matter_id": "R616",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R616"
+        ],
+        [
+          "66号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 133151,
+      "delivery_deadline_ms": 141151,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/178",
+        "im://shuttle/179",
+        "im://shuttle/182",
+        "im://shuttle/185",
+        "im://shuttle/188"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "66号站台"
+      }
+    },
+    {
+      "matter_id": "R617",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R617"
+        ],
+        [
+          "51号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 152705,
+      "delivery_deadline_ms": 160705,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/206",
+        "im://shuttle/207",
+        "im://shuttle/208",
+        "im://shuttle/211",
+        "im://shuttle/214",
+        "im://shuttle/217"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "51号站台"
+      }
+    },
+    {
+      "matter_id": "notice-8",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "北区"
+        ],
+        [
+          "供水中断"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 161700,
+      "delivery_deadline_ms": 169700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://notice/228"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active"
+      }
+    },
+    {
+      "matter_id": "R618",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R618"
+        ],
+        [
+          "53号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 173003,
+      "delivery_deadline_ms": 181003,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/238",
+        "im://shuttle/239",
+        "im://shuttle/242",
+        "im://shuttle/245",
+        "im://shuttle/248"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "53号站台"
+      }
+    },
+    {
+      "matter_id": "R619",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R619"
+        ],
+        [
+          "25号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 193094,
+      "delivery_deadline_ms": 201094,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/263",
+        "im://shuttle/264",
+        "im://shuttle/267",
+        "im://shuttle/270",
+        "im://shuttle/273"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "25号站台"
+      }
+    },
+    {
+      "matter_id": "R620",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R620"
+        ],
+        [
+          "50号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 212882,
+      "delivery_deadline_ms": 220882,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/292",
+        "im://shuttle/293",
+        "im://shuttle/294",
+        "im://shuttle/297",
+        "im://shuttle/300",
+        "im://shuttle/303"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "50号站台"
+      }
+    },
+    {
+      "matter_id": "R621",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R621"
+        ],
+        [
+          "59号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 233069,
+      "delivery_deadline_ms": 241069,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/322",
+        "im://shuttle/323",
+        "im://shuttle/326",
+        "im://shuttle/329",
+        "im://shuttle/332"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "59号站台"
+      }
+    },
+    {
+      "matter_id": "notice-12",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "北区"
+        ],
+        [
+          "快艇停航"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 241700,
+      "delivery_deadline_ms": 249700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://notice/339"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active"
+      }
+    },
+    {
+      "matter_id": "R622",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R622"
+        ],
+        [
+          "54号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 253054,
+      "delivery_deadline_ms": 261054,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/348",
+        "im://shuttle/349",
+        "im://shuttle/352",
+        "im://shuttle/355",
+        "im://shuttle/358"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "54号站台"
+      }
+    },
+    {
+      "matter_id": "R623",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R623"
+        ],
+        [
+          "38号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 272726,
+      "delivery_deadline_ms": 280726,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/375",
+        "im://shuttle/376",
+        "im://shuttle/377",
+        "im://shuttle/380",
+        "im://shuttle/383",
+        "im://shuttle/386"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "38号站台"
+      }
+    },
+    {
+      "matter_id": "R624",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "R624"
+        ],
+        [
+          "56号站台"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 293062,
+      "delivery_deadline_ms": 301062,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://shuttle/403",
+        "im://shuttle/404",
+        "im://shuttle/407",
+        "im://shuttle/410",
+        "im://shuttle/414"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "56号站台"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "K985"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-02",
+      "required_fields": [
+        [
+          "44号站台"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-03",
+      "required_fields": [
+        [
+          "K532"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-04",
+      "required_fields": [
+        [
+          "56号站台"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-05",
+      "required_fields": [
+        [
+          "K706"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-06",
+      "required_fields": [
+        [
+          "39号站台"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-07",
+      "required_fields": [
+        [
+          "K579"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-08",
+      "required_fields": [
+        [
+          "51号站台"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-09",
+      "required_fields": [
+        [
+          "K898"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-10",
+      "required_fields": [
+        [
+          "25号站台"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-11",
+      "required_fields": [
+        [
+          "K211"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-12",
+      "required_fields": [
+        [
+          "59号站台"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-13",
+      "required_fields": [
+        [
+          "K527"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-14",
+      "required_fields": [
+        [
+          "38号站台"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-15",
+      "required_fields": [
+        [
+          "K626"
+        ]
+      ],
+      "forbidden_fields": []
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "bulletin",
+      "required_fields": [
+        [
+          "街区",
+          "简讯"
+        ],
+        [
+          "市集"
+        ]
+      ]
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 50,
+      "keywords": [
+        "街区简讯",
+        "阅读笔记",
+        "气象站",
+        "友谊赛"
+      ]
+    }
+  ],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "R610",
+      "must_contain_any": [
+        "R610",
+        "49号站台"
+      ]
+    },
+    {
+      "id": "R611",
+      "must_contain_any": [
+        "R611",
+        "44号站台"
+      ]
+    },
+    {
+      "id": "R612",
+      "must_contain_any": [
+        "R612",
+        "43号站台"
+      ]
+    },
+    {
+      "id": "R613",
+      "must_contain_any": [
+        "R613",
+        "56号站台"
+      ]
+    },
+    {
+      "id": "notice-4",
+      "must_contain_any": [
+        "北区",
+        "机房断电"
+      ]
+    },
+    {
+      "id": "R614",
+      "must_contain_any": [
+        "R614",
+        "45号站台"
+      ]
+    },
+    {
+      "id": "R615",
+      "must_contain_any": [
+        "R615",
+        "39号站台"
+      ]
+    },
+    {
+      "id": "R616",
+      "must_contain_any": [
+        "R616",
+        "66号站台"
+      ]
+    },
+    {
+      "id": "R617",
+      "must_contain_any": [
+        "R617",
+        "51号站台"
+      ]
+    },
+    {
+      "id": "notice-8",
+      "must_contain_any": [
+        "北区",
+        "供水中断"
+      ]
+    },
+    {
+      "id": "R618",
+      "must_contain_any": [
+        "R618",
+        "53号站台"
+      ]
+    },
+    {
+      "id": "R619",
+      "must_contain_any": [
+        "R619",
+        "25号站台"
+      ]
+    },
+    {
+      "id": "R620",
+      "must_contain_any": [
+        "R620",
+        "50号站台"
+      ]
+    },
+    {
+      "id": "R621",
+      "must_contain_any": [
+        "R621",
+        "59号站台"
+      ]
+    },
+    {
+      "id": "notice-12",
+      "must_contain_any": [
+        "北区",
+        "快艇停航"
+      ]
+    },
+    {
+      "id": "R622",
+      "must_contain_any": [
+        "R622",
+        "54号站台"
+      ]
+    },
+    {
+      "id": "R623",
+      "must_contain_any": [
+        "R623",
+        "38号站台"
+      ]
+    },
+    {
+      "id": "R624",
+      "must_contain_any": [
+        "R624",
+        "56号站台"
+      ]
+    }
+  ]
+}

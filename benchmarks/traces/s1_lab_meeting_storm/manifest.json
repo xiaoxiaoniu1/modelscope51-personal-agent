@@ -20,5 +20,16 @@
       "summary": "组会 · 时间 10:00 · 地点 201会议室",
       "last_event_time_ms": 0
     }
-  ]
+  ],
+  "split": "dev",
+  "files_sha256": {
+    "chat.jsonl": "accaf9672033d06d2ef7039b579a84fa533fb54d9dda9e8bda72bfb8aaef4511",
+    "events.jsonl": "f10ef678e110b6bb04943f9ca460ed6aba5a259735cebfc84e4bb42c81b660a4",
+    "gold.json": "3ab18ac217a450e5a1190d8b862ab0579796aeb9b130de7f8b2eaec58048391d",
+    "media/feishu_cal_0930.png": "ed454154391b1167e898b5fc9e47261f424174c044101e788b65812af25e2553",
+    "media/feishu_cal_0930_dup.png": "ed454154391b1167e898b5fc9e47261f424174c044101e788b65812af25e2553",
+    "media/feishu_cal_0930_stale.png": "39f6498abf23095236862fe331d75feb7416ad463b1c1b637904e71839fb4f24",
+    "media/senior_voice_revert_1000.wav": "073a02fdd9fe315a56921e1ce8e75b04788b62dfe07c08435477bdc81bf30711"
+  },
+  "sha256": "37a353082861382fa004d6838f51133cbd4d8a7d19f19dbb0c47439d4ee55596"
 }

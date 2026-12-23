@@ -1,0 +1,137 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "run",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "夜跑"
+        ],
+        [
+          "风帆广场"
+        ]
+      ],
+      "forbidden_fields": [
+        "灯塔公园"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 330,
+      "delivery_deadline_ms": 8330,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_04.wav",
+        "im://runners/06",
+        "im://runners/09",
+        "im://runners/19",
+        "im://runners/25",
+        "im://runners/35"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "风帆广场"
+      }
+    },
+    {
+      "matter_id": "film",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "放映",
+          "电影"
+        ],
+        [
+          "19:40",
+          "七点四十"
+        ]
+      ],
+      "forbidden_fields": [
+        "20:00"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1140,
+      "delivery_deadline_ms": 9140,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_13.png",
+        "im://cinema/15",
+        "im://cinema/21",
+        "im://cinema/27",
+        "im://cinema/32",
+        "im://cinema/38"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "19:40"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "风帆广场"
+        ]
+      ],
+      "forbidden_fields": [
+        "灯塔公园"
+      ]
+    },
+    {
+      "chat_id": "q-02",
+      "required_fields": [
+        [
+          "19:40",
+          "七点四十"
+        ]
+      ],
+      "forbidden_fields": [
+        "20:00"
+      ]
+    },
+    {
+      "chat_id": "q-03",
+      "required_fields": [
+        [
+          "19:10",
+          "七点十分"
+        ]
+      ],
+      "forbidden_fields": []
+    },
+    {
+      "chat_id": "q-04",
+      "required_fields": [
+        [
+          "草坪剧场"
+        ]
+      ],
+      "forbidden_fields": []
+    }
+  ],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "run",
+      "must_contain_any": [
+        "夜跑",
+        "风帆广场"
+      ]
+    },
+    {
+      "id": "film",
+      "must_contain_any": [
+        "放映",
+        "电影",
+        "19:40",
+        "七点四十"
+      ]
+    }
+  ]
+}

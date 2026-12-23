@@ -20,5 +20,14 @@
       "summary": "实习一面 · 时间 15:00 · 地点 线上会议",
       "last_event_time_ms": 0
     }
-  ]
+  ],
+  "split": "dev",
+  "files_sha256": {
+    "chat.jsonl": "d9635f76c35847db19b9e0f12357d822208cb287c1796c9727b69da3273c69a3",
+    "events.jsonl": "d6ee4e141059df0a39288d3d9e4c9a24c78d31fd2c15f4eb6f2695fefffaeeee",
+    "gold.json": "6ae42f9753e1b6963247732d485e813fc5b90d1f66542ef7a59db6e851715f9a",
+    "media/feishu_iv_1430.png": "296c45564cad79fe01a1a849636767381521d59821a8d4883b0478357d566d8e",
+    "media/hr_voice_1430.wav": "191c419d1c441270cb2ded9e0bae0d39a03ede07e47bdc9ae16457e64716f4e9"
+  },
+  "sha256": "1169a41ad085e28b8eb9711f1bc52b1c9bf423bd6dc3a63683b0103561bc8afe"
 }

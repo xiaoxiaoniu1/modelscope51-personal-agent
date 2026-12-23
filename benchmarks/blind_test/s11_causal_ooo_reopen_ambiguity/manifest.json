@@ -1,0 +1,33 @@
+{
+  "trace_id": "s11_causal_ooo_reopen_ambiguity",
+  "scenario": "跨事项乱序、取消重开、同名面试与部署极性",
+  "initial_matters": [
+    {
+      "matter_key": "salon",
+      "owner": "demo-user",
+      "scope": "forum",
+      "title": "学术沙龙",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "报告厅A",
+      "summary": "学术沙龙  报告厅A"
+    }
+  ],
+  "split": "blind_test",
+  "requires_live_perception": true,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 11200,
+  "files_sha256": {
+    "chat.jsonl": "d8f56d3d5fd7573f50698bae9f6697e04afb0aee2b35ceacabf485b2c02d303f",
+    "events.jsonl": "a74f5e038fa2b1a4d84c760ac3c360d755234e7cb68be1d359a6752a3c21b6f1",
+    "gold.json": "d6123132000669de6221d3d86b48d0883097749de7d9a10653a0fd5a528baa9e",
+    "media/clip_02.png": "30b08efb8b2318035dc7d2f304977269fd69a5ac4e8bddc9ed2abdc9fe992305",
+    "media/clip_06.wav": "47ebb40ba6d04659d60e0d1fde7e84dbeb9afae230ccce3cc927777293c8669b"
+  },
+  "sha256": "179be895a861e5666366701fd26aa1d78e48eb7f1d491ee703b751cefdc17391"
+}

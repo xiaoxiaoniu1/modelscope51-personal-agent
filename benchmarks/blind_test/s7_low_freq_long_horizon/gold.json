@@ -1,0 +1,137 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "print",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "冲印",
+          "取件",
+          "相片"
+        ],
+        [
+          "玄武街"
+        ]
+      ],
+      "forbidden_fields": [
+        "青竹巷"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 5100,
+      "delivery_deadline_ms": 13100,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_03.png",
+        "im://photo/06"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "玄武街店"
+      }
+    },
+    {
+      "matter_id": "ferry",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "渡轮",
+          "末班船"
+        ],
+        [
+          "18:40",
+          "六点四十",
+          "十八点四十"
+        ]
+      ],
+      "forbidden_fields": [
+        "19:00"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 31700,
+      "delivery_deadline_ms": 39700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_13.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "18:40"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "玄武街"
+        ]
+      ],
+      "forbidden_fields": [
+        "青竹巷"
+      ]
+    },
+    {
+      "chat_id": "q-02",
+      "required_fields": [
+        [
+          "18:40",
+          "六点四十",
+          "十八点四十"
+        ]
+      ],
+      "forbidden_fields": [
+        "19:00"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "market",
+      "required_fields": [
+        [
+          "市集"
+        ],
+        [
+          "摊位"
+        ]
+      ]
+    },
+    {
+      "digest_id": "weather",
+      "required_fields": [
+        [
+          "雨",
+          "伞"
+        ]
+      ]
+    }
+  ],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "print",
+      "must_contain_any": [
+        "冲印",
+        "取件",
+        "相片",
+        "玄武街"
+      ]
+    },
+    {
+      "id": "ferry",
+      "must_contain_any": [
+        "渡轮",
+        "末班船",
+        "18:40",
+        "六点四十",
+        "十八点四十"
+      ]
+    }
+  ]
+}

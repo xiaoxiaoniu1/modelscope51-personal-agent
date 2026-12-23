@@ -1,0 +1,182 @@
+{
+  "c1-evt-01": {
+    "is_critical_positive": true,
+    "label_reason": "油彩配色由14:20变为14:25",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-02": {
+    "is_critical_positive": false,
+    "label_reason": "群内附和，未改变安排",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-03": {
+    "is_critical_positive": false,
+    "label_reason": "引用往期记录，无当期指令",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-04": {
+    "is_critical_positive": true,
+    "label_reason": "岩矿鉴定由600室变为650室",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-05": {
+    "is_critical_positive": false,
+    "label_reason": "建议未被采纳，没有状态变化",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-06": {
+    "is_critical_positive": false,
+    "label_reason": "群内附和，未改变安排",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-07": {
+    "is_critical_positive": false,
+    "label_reason": "群内附和，未改变安排",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-08": {
+    "is_critical_positive": false,
+    "label_reason": "过去的生活闲聊",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-09": {
+    "is_critical_positive": true,
+    "label_reason": "针织实作由13:20变为13:25",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-10": {
+    "is_critical_positive": false,
+    "label_reason": "促销推送，与个人安排无关",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-11": {
+    "is_critical_positive": false,
+    "label_reason": "过去的生活闲聊",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-12": {
+    "is_critical_positive": true,
+    "label_reason": "纹饰拓印由602室变为652室",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-13": {
+    "is_critical_positive": false,
+    "label_reason": "静态展板无待办",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-14": {
+    "is_critical_positive": false,
+    "label_reason": "画面完全相同",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-15": {
+    "is_critical_positive": false,
+    "label_reason": "仅光标移动",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-16": {
+    "is_critical_positive": true,
+    "label_reason": "岩相制片课本次明确取消",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-17": {
+    "is_critical_positive": false,
+    "label_reason": "群内附和，未改变安排",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-18": {
+    "is_critical_positive": true,
+    "label_reason": "泥塑烧制本次明确取消",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-19": {
+    "is_critical_positive": true,
+    "label_reason": "陶片测绘由601室变为651室",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-20": {
+    "is_critical_positive": true,
+    "label_reason": "金工打样本次明确取消",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-21": {
+    "is_critical_positive": false,
+    "label_reason": "促销推送，与个人安排无关",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-22": {
+    "is_critical_positive": false,
+    "label_reason": "引用往期记录，无当期指令",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-23": {
+    "is_critical_positive": false,
+    "label_reason": "引用往期记录，无当期指令",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-24": {
+    "is_critical_positive": true,
+    "label_reason": "木刻入门由12:20变为12:25",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-25": {
+    "is_critical_positive": false,
+    "label_reason": "群内附和，未改变安排",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-26": {
+    "is_critical_positive": false,
+    "label_reason": "促销推送，与个人安排无关",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-27": {
+    "is_critical_positive": true,
+    "label_reason": "古文字临摹由603室变为653室",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-28": {
+    "is_critical_positive": true,
+    "label_reason": "雕塑翻模由16:20变为16:25",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-29": {
+    "is_critical_positive": false,
+    "label_reason": "群内附和，未改变安排",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-30": {
+    "is_critical_positive": false,
+    "label_reason": "促销推送，与个人安排无关",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-31": {
+    "is_critical_positive": true,
+    "label_reason": "水彩写生由15:20变为15:25",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-32": {
+    "is_critical_positive": false,
+    "label_reason": "引用往期记录，无当期指令",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-33": {
+    "is_critical_positive": false,
+    "label_reason": "群内附和，未改变安排",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-34": {
+    "is_critical_positive": false,
+    "label_reason": "群内附和，未改变安排",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-35": {
+    "is_critical_positive": false,
+    "label_reason": "过去的生活闲聊",
+    "template_family": "cal_family_course"
+  },
+  "c1-evt-36": {
+    "is_critical_positive": false,
+    "label_reason": "过去的生活闲聊",
+    "template_family": "cal_family_course"
+  }
+}

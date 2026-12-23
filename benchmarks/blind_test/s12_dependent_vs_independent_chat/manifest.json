@@ -1,0 +1,33 @@
+{
+  "trace_id": "s12_dependent_vs_independent_chat",
+  "scenario": "已确认的课程答疑与在途的高铁检票变动",
+  "initial_matters": [
+    {
+      "matter_key": "matter_A",
+      "owner": "demo-user",
+      "scope": "course",
+      "title": "密码学课程答疑",
+      "status": "active",
+      "scheduled_time": "15:00",
+      "location": "教三-205",
+      "summary": "密码学课程答疑 15:00 教三-205"
+    }
+  ],
+  "split": "blind_test",
+  "requires_live_perception": true,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 750,
+  "files_sha256": {
+    "chat.jsonl": "951ceb4b5afbc4838e531dd9e354a2b891cb3dfa9f1d540b0f361a0e0001a5a0",
+    "events.jsonl": "5162a74931eb57edf36c0b22d51fa46f393a81ddf8455d142b2648ee382f5b95",
+    "gold.json": "c2a9a7dc53b568eb57c75f100586cbf2bb0f7224abb6471fab2502cb4790e922",
+    "media/clip_04.png": "5ca0ee6afdd5facb7acdee278c52c46e6071c57af59a9967a4d43dab7781e5cb",
+    "media/clip_05.wav": "3fe0c2d075d79d49df3b48a019e48837a0d7b7706439d15026813886ed3018c7"
+  },
+  "sha256": "75870424fc67016e5d066395712a49e5bcdd253e0053e9cb6b85cbb8ee1f0e9d"
+}

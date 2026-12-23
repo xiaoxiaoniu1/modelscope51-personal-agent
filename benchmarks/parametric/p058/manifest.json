@@ -1,0 +1,28 @@
+{
+  "trace_id": "p058",
+  "scenario": "宠物寄养",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "pet",
+  "pair_id": "pair-29",
+  "variant": 2,
+  "redundancy_pct": 0,
+  "polarity": "negative",
+  "trajectory": "ABC",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "677510c5b5e97d579d6c372cf2cfe1e49368b0c55e533dcca58ee9c2c4f97bce",
+    "events.jsonl": "495944a2249a129f4e2068eed546d066c9a562e9db0a82ee432887872a91ed9b",
+    "gold.json": "28b767151f273bbfa9ef99d179378634174041d77e4ce4faa83bb8598b588b04",
+    "media/clip_11.png": "94df995fa8983815c23e5caf1bc39471699894f2845fc564411e5185859d682c",
+    "media/clip_31.wav": "89305fad935d5210ebe7bb7d8af385ae8b75f6f223b72e72456e0032dbb500fe"
+  },
+  "sha256": "f39f4567199d40dc69502886dc4eff8a72fedca415fdc3d189433b055006f666"
+}

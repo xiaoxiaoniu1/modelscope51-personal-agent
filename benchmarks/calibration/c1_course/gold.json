@@ -1,0 +1,439 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "course-7",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "油彩配色"
+        ],
+        [
+          "14:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 200,
+      "delivery_deadline_ms": 8200,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://course/01"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:25"
+      }
+    },
+    {
+      "matter_id": "course-1",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "岩矿鉴定"
+        ],
+        [
+          "650室"
+        ]
+      ],
+      "forbidden_fields": [
+        "600室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 2780,
+      "delivery_deadline_ms": 10780,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://course/04"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "650室"
+      }
+    },
+    {
+      "matter_id": "course-6",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "针织实作"
+        ],
+        [
+          "13:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "13:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 7080,
+      "delivery_deadline_ms": 15080,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_09.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "13:25"
+      }
+    },
+    {
+      "matter_id": "course-3",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "纹饰拓印"
+        ],
+        [
+          "652室"
+        ]
+      ],
+      "forbidden_fields": [
+        "602室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 9660,
+      "delivery_deadline_ms": 17660,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_12.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "652室"
+      }
+    },
+    {
+      "matter_id": "course-12",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "岩相制片课"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 13100,
+      "delivery_deadline_ms": 21100,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_16.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "course-11",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "泥塑烧制"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 14820,
+      "delivery_deadline_ms": 22820,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://course/18"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "course-2",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "陶片测绘"
+        ],
+        [
+          "651室"
+        ]
+      ],
+      "forbidden_fields": [
+        "601室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 15680,
+      "delivery_deadline_ms": 23680,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://course/19"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "651室"
+      }
+    },
+    {
+      "matter_id": "course-10",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "金工打样"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 16540,
+      "delivery_deadline_ms": 24540,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://course/20"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "course-5",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "木刻入门"
+        ],
+        [
+          "12:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "12:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 19980,
+      "delivery_deadline_ms": 27980,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://course/24"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "12:25"
+      }
+    },
+    {
+      "matter_id": "course-4",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "古文字临摹"
+        ],
+        [
+          "653室"
+        ]
+      ],
+      "forbidden_fields": [
+        "603室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 22560,
+      "delivery_deadline_ms": 30560,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://course/27"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "653室"
+      }
+    },
+    {
+      "matter_id": "course-9",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "雕塑翻模"
+        ],
+        [
+          "16:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "16:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 23420,
+      "delivery_deadline_ms": 31420,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_28.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "16:25"
+      }
+    },
+    {
+      "matter_id": "course-8",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "水彩写生"
+        ],
+        [
+          "15:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 26000,
+      "delivery_deadline_ms": 34000,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://course/31"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:25"
+      }
+    }
+  ],
+  "expected_chat_answers": [],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "course-7",
+      "must_contain_any": [
+        "油彩配色",
+        "14:25"
+      ]
+    },
+    {
+      "id": "course-1",
+      "must_contain_any": [
+        "岩矿鉴定",
+        "650室"
+      ]
+    },
+    {
+      "id": "course-6",
+      "must_contain_any": [
+        "针织实作",
+        "13:25"
+      ]
+    },
+    {
+      "id": "course-3",
+      "must_contain_any": [
+        "纹饰拓印",
+        "652室"
+      ]
+    },
+    {
+      "id": "course-12",
+      "must_contain_any": [
+        "岩相制片课",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "course-11",
+      "must_contain_any": [
+        "泥塑烧制",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "course-2",
+      "must_contain_any": [
+        "陶片测绘",
+        "651室"
+      ]
+    },
+    {
+      "id": "course-10",
+      "must_contain_any": [
+        "金工打样",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "course-5",
+      "must_contain_any": [
+        "木刻入门",
+        "12:25"
+      ]
+    },
+    {
+      "id": "course-4",
+      "must_contain_any": [
+        "古文字临摹",
+        "653室"
+      ]
+    },
+    {
+      "id": "course-9",
+      "must_contain_any": [
+        "雕塑翻模",
+        "16:25"
+      ]
+    },
+    {
+      "id": "course-8",
+      "must_contain_any": [
+        "水彩写生",
+        "15:25"
+      ]
+    }
+  ]
+}

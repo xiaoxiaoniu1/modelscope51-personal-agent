@@ -1,0 +1,28 @@
+{
+  "trace_id": "p026",
+  "scenario": "礼服定制",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "tailor",
+  "pair_id": "pair-13",
+  "variant": 2,
+  "redundancy_pct": 0,
+  "polarity": "negative",
+  "trajectory": "ABC",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "c5d221eb5f8a61b92db51fc3f4a39129d9a0f478b921c80f9e3cfcb5f054ff5f",
+    "events.jsonl": "b864fb86d6e0d11f553f466b4f15e72228063332e7d34655cb82ae444958b5cf",
+    "gold.json": "9a2d7d5e05dca4256ebf108b4710e0c5ccaf9163192b1b28045e6da8e12d2400",
+    "media/clip_11.png": "30de1bf2b0427d31988f98a703b49e65a7b8124ddf1eb647b55d3b6749b44f94",
+    "media/clip_31.wav": "89305fad935d5210ebe7bb7d8af385ae8b75f6f223b72e72456e0032dbb500fe"
+  },
+  "sha256": "818a0eab2ee5cd7f29e15de2b3eba85fb64aa9b876e41d0ac3c2dab5aaf30450"
+}

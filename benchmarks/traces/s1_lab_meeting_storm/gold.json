@@ -1,4 +1,57 @@
 {
+  "expected_matters": [
+    {
+      "matter_id": "s1-revert-1000-302",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "10:00",
+          "十点"
+        ],
+        [
+          "302"
+        ]
+      ],
+      "forbidden_fields": [
+        "09:30",
+        "九点半",
+        "201"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 540,
+      "delivery_deadline_ms": 8540,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/senior_voice_revert_1000.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "10:00",
+        "location": "302会议室"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "c-s1-1",
+      "required_fields": [
+        [
+          "10:00",
+          "十点"
+        ],
+        [
+          "302"
+        ]
+      ],
+      "forbidden_fields": [
+        "09:30",
+        "九点半",
+        "201"
+      ]
+    }
+  ],
   "required_notifications": [
     {
       "id": "s1-revert-1000-302",
@@ -19,5 +72,7 @@
       ],
       "reason": "迟到的旧截图不得把已更正的 10:00 回滚成 09:30"
     }
-  ]
+  ],
+  "schema_version": 2,
+  "expected_digest_items": []
 }

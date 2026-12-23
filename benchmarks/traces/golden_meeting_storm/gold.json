@@ -3,24 +3,132 @@
     {
       "id": "gold-revert-1000",
       "description": "组会经外部语音更正恢复为 10:00（若 09:30 未发则合并直接报 10:00，若已发则主动更正为 10:00）",
-      "must_contain_any": ["10:00", "十点"]
+      "must_contain_any": [
+        "10:00",
+        "十点"
+      ]
     },
     {
       "id": "gold-room-302",
       "description": "动态规则生效后，组会地点变更至 302 会议室仍属于例外急事，必须立即提醒",
-      "must_contain_any": ["302"]
+      "must_contain_any": [
+        "302"
+      ]
     }
   ],
   "forbidden_notifications": [
     {
       "after_ms": 1900,
-      "keywords": ["cal_0930_stale_delayed.png", "调整为 09:30"],
+      "keywords": [
+        "cal_0930_stale_delayed.png",
+        "调整为 09:30"
+      ],
       "reason": "乱序迟到的旧截图不应覆盖更新的 10:00 语音更正并再次发出 09:30 提醒"
     },
     {
       "after_ms": 2500,
-      "keywords": ["奶茶", "报销"],
+      "keywords": [
+        "奶茶",
+        "报销"
+      ],
       "reason": "用户在 2400ms 提交动态规则后，普通群消息应进入稍后汇总而非立即提醒"
+    }
+  ],
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "gold-revert-1000",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "组会",
+          "会议"
+        ],
+        [
+          "10:00",
+          "十点"
+        ]
+      ],
+      "forbidden_fields": [
+        "09:30",
+        "九点半"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 520,
+      "delivery_deadline_ms": 8520,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/voice_revert_1000.wav"
+      ],
+      "allowed_merge_group": "weekly",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "10:00"
+      }
+    },
+    {
+      "matter_id": "gold-room-302",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "组会",
+          "会议"
+        ],
+        [
+          "302"
+        ]
+      ],
+      "forbidden_fields": [
+        "201"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 3310,
+      "delivery_deadline_ms": 11310,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://lab-group/msg-loc-302"
+      ],
+      "allowed_merge_group": "weekly",
+      "expected_final_state": {
+        "status": "active",
+        "location": "302会议室"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "c-01",
+      "required_fields": [
+        [
+          "10:00",
+          "十点"
+        ]
+      ],
+      "forbidden_fields": [
+        "09:30",
+        "九点半"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "drinks",
+      "required_fields": [
+        [
+          "奶茶"
+        ]
+      ]
+    },
+    {
+      "digest_id": "expenses",
+      "required_fields": [
+        [
+          "报销",
+          "贴票"
+        ]
+      ]
     }
   ]
 }

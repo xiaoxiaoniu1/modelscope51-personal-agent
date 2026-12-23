@@ -1,0 +1,101 @@
+{
+  "trace_id": "stress_overloaded_rep2",
+  "scenario": "定时开放环路负载",
+  "initial_matters": [
+    {
+      "matter_key": "locker-0",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "游泳馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K985",
+      "summary": "游泳馆储物柜  K985"
+    },
+    {
+      "matter_key": "locker-2",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "健身房储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K532",
+      "summary": "健身房储物柜  K532"
+    },
+    {
+      "matter_key": "locker-4",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "溜冰场储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K706",
+      "summary": "溜冰场储物柜  K706"
+    },
+    {
+      "matter_key": "locker-6",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "网球馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K579",
+      "summary": "网球馆储物柜  K579"
+    },
+    {
+      "matter_key": "locker-8",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "攀岩馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K898",
+      "summary": "攀岩馆储物柜  K898"
+    },
+    {
+      "matter_key": "locker-10",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "拳馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K211",
+      "summary": "拳馆储物柜  K211"
+    },
+    {
+      "matter_key": "locker-12",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "瑜伽馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K527",
+      "summary": "瑜伽馆储物柜  K527"
+    },
+    {
+      "matter_key": "locker-14",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "壁球馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K626",
+      "summary": "壁球馆储物柜  K626"
+    }
+  ],
+  "split": "stress",
+  "requires_live_perception": false,
+  "duration_ms": 300000,
+  "seed": 5106,
+  "target_rho": 1.5,
+  "open_loop": true,
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "0c8c95310dcb438a01140a96963130f32bc2c749a30166a60ddaa9ac4b4472e4",
+    "events.jsonl": "b9d405dd1305200b5fdc6c867fd418e20dc574e2d31772c7c2cc397af7225388",
+    "gold.json": "cdf3daa8a94477d31cab3d28cc1069fd076f80cc44b1ce5077535c2ac42c7276"
+  },
+  "sha256": "87808972dff28a9940c86b74ed285225a2c2e85bd7db77a754c40d7ce9fddb66"
+}

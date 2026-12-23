@@ -1,0 +1,152 @@
+{
+  "trace_id": "c4_archive",
+  "scenario": "馆藏与学籍服务",
+  "initial_matters": [
+    {
+      "matter_key": "archive-1",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "缩微片领取",
+      "status": "active",
+      "scheduled_time": "08:20",
+      "location": "900室",
+      "summary": "缩微片领取 08:20 900室"
+    },
+    {
+      "matter_key": "archive-2",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "特藏证换发",
+      "status": "active",
+      "scheduled_time": "09:20",
+      "location": "901室",
+      "summary": "特藏证换发 09:20 901室"
+    },
+    {
+      "matter_key": "archive-3",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "学籍盖章",
+      "status": "active",
+      "scheduled_time": "10:20",
+      "location": "902室",
+      "summary": "学籍盖章 10:20 902室"
+    },
+    {
+      "matter_key": "archive-4",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "馆际互借",
+      "status": "active",
+      "scheduled_time": "11:20",
+      "location": "903室",
+      "summary": "馆际互借 11:20 903室"
+    },
+    {
+      "matter_key": "archive-5",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "方志调阅",
+      "status": "active",
+      "scheduled_time": "12:20",
+      "location": "904室",
+      "summary": "方志调阅 12:20 904室"
+    },
+    {
+      "matter_key": "archive-6",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "毕业照补采",
+      "status": "active",
+      "scheduled_time": "13:20",
+      "location": "905室",
+      "summary": "毕业照补采 13:20 905室"
+    },
+    {
+      "matter_key": "archive-7",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "学分复核",
+      "status": "active",
+      "scheduled_time": "14:20",
+      "location": "906室",
+      "summary": "学分复核 14:20 906室"
+    },
+    {
+      "matter_key": "archive-8",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "成绩单封装",
+      "status": "active",
+      "scheduled_time": "15:20",
+      "location": "907室",
+      "summary": "成绩单封装 15:20 907室"
+    },
+    {
+      "matter_key": "archive-9",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "期刊装订",
+      "status": "active",
+      "scheduled_time": "16:20",
+      "location": "908室",
+      "summary": "期刊装订 16:20 908室"
+    },
+    {
+      "matter_key": "archive-10",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "档案转递",
+      "status": "active",
+      "scheduled_time": "17:20",
+      "location": "909室",
+      "summary": "档案转递 17:20 909室"
+    },
+    {
+      "matter_key": "archive-11",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "续借辅导",
+      "status": "active",
+      "scheduled_time": "18:20",
+      "location": "910室",
+      "summary": "续借辅导 18:20 910室"
+    },
+    {
+      "matter_key": "archive-12",
+      "owner": "demo-user",
+      "scope": "archive",
+      "title": "古籍修复示范",
+      "status": "active",
+      "scheduled_time": "19:20",
+      "location": "911室",
+      "summary": "古籍修复示范 19:20 911室"
+    }
+  ],
+  "split": "calibration",
+  "requires_live_perception": false,
+  "template_family": "cal_family_archive",
+  "label_source": "scenario_intent",
+  "human_reviewed": false,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 30300,
+  "files_sha256": {
+    "chat.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "event_labels.json": "d6c3ead63c97482006cd1d56b96b7525f6318a51e551d468f1a04e56f3ba1f05",
+    "events.jsonl": "1cfd03fb340bbebd618049bb699c9d65db3a8088751b1d8d5ef82811dfe960ef",
+    "gold.json": "893dd470299454a285e1abca2d9688c288bb0ab6eda9b2b08026defdb31de3b5",
+    "media/clip_02.png": "a76be164b0fa39d34a37c0bd30e674c8eeb0f11b5c1593ce59fe695446c010f7",
+    "media/clip_06.wav": "73b5a4c5aa623313c39289fc9677d887096f4597b033edf7993283801c16e5cf",
+    "media/clip_10.png": "23bb701d1266baff93685995be45c016d69c9fa7a355d150c6de745760f85452",
+    "media/clip_13.png": "083573b42ad4437d51dcd5c4fb3b2032e6539d723c537c154b50c5c37ddafe0b",
+    "media/clip_14.png": "083573b42ad4437d51dcd5c4fb3b2032e6539d723c537c154b50c5c37ddafe0b",
+    "media/clip_15.png": "355bed777d0e39eb1bdd4afda8f2f56e137ec173a5962c73a5e138460f932e86",
+    "media/clip_36.png": "04ce72e401d0161600f095bd0e591348c1e4709bf69d529b2982c95c86a6ec44"
+  },
+  "sha256": "1e4737cc15401a77b68e5427cd172fd4e2efe77fb6cc19646459842695e2b194"
+}

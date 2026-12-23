@@ -1,0 +1,4 @@
+{"chat_id": "q-01", "at_ms": 1460, "text": "夜跑集合点换到哪儿了？", "deadline_ms": 2460, "query_kind": "dependent", "related_matters": ["run"]}
+{"chat_id": "q-02", "at_ms": 1710, "text": "露天放映几点开场？", "deadline_ms": 2710, "query_kind": "dependent", "related_matters": ["film"]}
+{"chat_id": "q-03", "at_ms": 1960, "text": "夜跑时间还是几点？", "deadline_ms": 2960, "query_kind": "dependent", "related_matters": ["run"]}
+{"chat_id": "q-04", "at_ms": 2210, "text": "露天放映在哪儿看？", "deadline_ms": 3210, "query_kind": "dependent", "related_matters": ["film"]}

@@ -1,0 +1,152 @@
+{
+  "trace_id": "c6_study",
+  "scenario": "互助自习",
+  "initial_matters": [
+    {
+      "matter_key": "study-1",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "拉丁语听写",
+      "status": "active",
+      "scheduled_time": "08:20",
+      "location": "1100室",
+      "summary": "拉丁语听写 08:20 1100室"
+    },
+    {
+      "matter_key": "study-2",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "希腊文对读",
+      "status": "active",
+      "scheduled_time": "09:20",
+      "location": "1101室",
+      "summary": "希腊文对读 09:20 1101室"
+    },
+    {
+      "matter_key": "study-3",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "音标互查",
+      "status": "active",
+      "scheduled_time": "10:20",
+      "location": "1102室",
+      "summary": "音标互查 10:20 1102室"
+    },
+    {
+      "matter_key": "study-4",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "词根速记",
+      "status": "active",
+      "scheduled_time": "11:20",
+      "location": "1103室",
+      "summary": "词根速记 11:20 1103室"
+    },
+    {
+      "matter_key": "study-5",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "语法打卡",
+      "status": "active",
+      "scheduled_time": "12:20",
+      "location": "1104室",
+      "summary": "语法打卡 12:20 1104室"
+    },
+    {
+      "matter_key": "study-6",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "古诗背诵",
+      "status": "active",
+      "scheduled_time": "13:20",
+      "location": "1105室",
+      "summary": "古诗背诵 13:20 1105室"
+    },
+    {
+      "matter_key": "study-7",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "短文互改",
+      "status": "active",
+      "scheduled_time": "14:20",
+      "location": "1106室",
+      "summary": "短文互改 14:20 1106室"
+    },
+    {
+      "matter_key": "study-8",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "口译跟读",
+      "status": "active",
+      "scheduled_time": "15:20",
+      "location": "1107室",
+      "summary": "口译跟读 15:20 1107室"
+    },
+    {
+      "matter_key": "study-9",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "译本比读",
+      "status": "active",
+      "scheduled_time": "16:20",
+      "location": "1108室",
+      "summary": "译本比读 16:20 1108室"
+    },
+    {
+      "matter_key": "study-10",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "作文互批",
+      "status": "active",
+      "scheduled_time": "17:20",
+      "location": "1109室",
+      "summary": "作文互批 17:20 1109室"
+    },
+    {
+      "matter_key": "study-11",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "词卡抽背",
+      "status": "active",
+      "scheduled_time": "18:20",
+      "location": "1110室",
+      "summary": "词卡抽背 18:20 1110室"
+    },
+    {
+      "matter_key": "study-12",
+      "owner": "demo-user",
+      "scope": "study",
+      "title": "错题互评",
+      "status": "active",
+      "scheduled_time": "19:20",
+      "location": "1111室",
+      "summary": "错题互评 19:20 1111室"
+    }
+  ],
+  "split": "calibration",
+  "requires_live_perception": false,
+  "template_family": "cal_family_study",
+  "label_source": "scenario_intent",
+  "human_reviewed": false,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 30300,
+  "files_sha256": {
+    "chat.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "event_labels.json": "ce8270cc7f5aeaf837db9e28cef92db5ddc1ae7057130dfa1ab7c952c65ce35a",
+    "events.jsonl": "d7bec53c3cea2af01b22d35613cdc41b98a03cd4f7ff344ec5471deae3ab8fc8",
+    "gold.json": "e092f848ef85851b0d56edfaa61b7ef69e330f5510020b51fd499bf22a770ddd",
+    "media/clip_04.png": "c6359d9016a901d529058f7f146897bba222008a19f795039c8dce3f269b0550",
+    "media/clip_13.png": "ae144e05b804b20ccc5804c439addfdfc29ca8576afb89260591a7299fbca01d",
+    "media/clip_14.png": "ae144e05b804b20ccc5804c439addfdfc29ca8576afb89260591a7299fbca01d",
+    "media/clip_15.png": "7aeeeca37ca29554245dbbb8921f06e74e0d3662a53a07fd2491d47ecce64368",
+    "media/clip_20.png": "c5cec9a0d5d1c4eda0bd1010d4e56b098a2088962b12cca15af59f53e2faee9b",
+    "media/clip_21.wav": "884a2cdbf297fd33c3cb6aa67964002a5905c02c885e9ac9cf9939dcb270d1dc",
+    "media/clip_34.png": "876b7f82d7e78b4b42efd4b6d0387cc3ca89d9b7562d20e9fdfaf4e8ecbe1ae2"
+  },
+  "sha256": "c2718e46ab755d0f0376a7bc47cb7eaa325eea00ef2087b76037608ea408536f"
+}

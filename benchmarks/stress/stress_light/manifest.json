@@ -1,0 +1,61 @@
+{
+  "trace_id": "stress_light",
+  "scenario": "定时开放环路负载",
+  "initial_matters": [
+    {
+      "matter_key": "locker-0",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "游泳馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K500",
+      "summary": "游泳馆储物柜  K500"
+    },
+    {
+      "matter_key": "locker-2",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "健身房储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K583",
+      "summary": "健身房储物柜  K583"
+    },
+    {
+      "matter_key": "locker-4",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "溜冰场储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K961",
+      "summary": "溜冰场储物柜  K961"
+    },
+    {
+      "matter_key": "locker-6",
+      "owner": "demo-user",
+      "scope": "storage",
+      "title": "网球馆储物柜",
+      "status": "active",
+      "scheduled_time": "",
+      "location": "K925",
+      "summary": "网球馆储物柜  K925"
+    }
+  ],
+  "split": "stress",
+  "requires_live_perception": false,
+  "duration_ms": 300000,
+  "seed": 5101,
+  "target_rho": 0.3,
+  "open_loop": true,
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "5966b4556e2cdb9daeb7af42f9e7c0c12d89f37c76cda04bb164c710bffc0e3b",
+    "events.jsonl": "ded62edba3fc9ca075571f93d60e599fcba50042daa640b1a6933fbb9e52c739",
+    "gold.json": "a0b84700842b3e658760d4b9f3acc0eb5fa54f7b336180678910fcb96a27462e"
+  },
+  "sha256": "d57d2d9f606488cce587d7473192236e2b258e2bd53551e0d0044e0739baae25"
+}

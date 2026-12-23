@@ -1,0 +1,152 @@
+{
+  "trace_id": "c2_seminar",
+  "scenario": "专题研讨",
+  "initial_matters": [
+    {
+      "matter_key": "seminar-1",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "盐度剖面",
+      "status": "active",
+      "scheduled_time": "08:20",
+      "location": "700室",
+      "summary": "盐度剖面 08:20 700室"
+    },
+    {
+      "matter_key": "seminar-2",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "暖流观测",
+      "status": "active",
+      "scheduled_time": "09:20",
+      "location": "701室",
+      "summary": "暖流观测 09:20 701室"
+    },
+    {
+      "matter_key": "seminar-3",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "冰芯年轮",
+      "status": "active",
+      "scheduled_time": "10:20",
+      "location": "702室",
+      "summary": "冰芯年轮 10:20 702室"
+    },
+    {
+      "matter_key": "seminar-4",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "湖相沉积",
+      "status": "active",
+      "scheduled_time": "11:20",
+      "location": "703室",
+      "summary": "湖相沉积 11:20 703室"
+    },
+    {
+      "matter_key": "seminar-5",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "岩溶地貌",
+      "status": "active",
+      "scheduled_time": "12:20",
+      "location": "704室",
+      "summary": "岩溶地貌 12:20 704室"
+    },
+    {
+      "matter_key": "seminar-6",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "湿地群落",
+      "status": "active",
+      "scheduled_time": "13:20",
+      "location": "705室",
+      "summary": "湿地群落 13:20 705室"
+    },
+    {
+      "matter_key": "seminar-7",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "近岸环流",
+      "status": "active",
+      "scheduled_time": "14:20",
+      "location": "706室",
+      "summary": "近岸环流 14:20 706室"
+    },
+    {
+      "matter_key": "seminar-8",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "风暴增水",
+      "status": "active",
+      "scheduled_time": "15:20",
+      "location": "707室",
+      "summary": "风暴增水 15:20 707室"
+    },
+    {
+      "matter_key": "seminar-9",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "河口冲淤",
+      "status": "active",
+      "scheduled_time": "16:20",
+      "location": "708室",
+      "summary": "河口冲淤 16:20 708室"
+    },
+    {
+      "matter_key": "seminar-10",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "地层断代",
+      "status": "active",
+      "scheduled_time": "17:20",
+      "location": "709室",
+      "summary": "地层断代 17:20 709室"
+    },
+    {
+      "matter_key": "seminar-11",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "水色反演",
+      "status": "active",
+      "scheduled_time": "18:20",
+      "location": "710室",
+      "summary": "水色反演 18:20 710室"
+    },
+    {
+      "matter_key": "seminar-12",
+      "owner": "demo-user",
+      "scope": "seminar",
+      "title": "潮汐模型研讨",
+      "status": "active",
+      "scheduled_time": "19:20",
+      "location": "711室",
+      "summary": "潮汐模型研讨 19:20 711室"
+    }
+  ],
+  "split": "calibration",
+  "requires_live_perception": false,
+  "template_family": "cal_family_seminar",
+  "label_source": "scenario_intent",
+  "human_reviewed": false,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 30300,
+  "files_sha256": {
+    "chat.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "event_labels.json": "f30d4582829b5e32ccc30d0b4091c60e33f980f887ba3b10708a17f2532e4dbe",
+    "events.jsonl": "aa20f57a932441d69dacfede9e39074a468fc49a4e1c5ae1b8d3296a84d6fefe",
+    "gold.json": "549a1ed3f1edcbabbddd5bb8e2d0487dc98e02353f3bdb3d5ef96f7c69c85393",
+    "media/clip_03.wav": "5e724d54cf2fc7e2c132b3d42259c87e79bb065d864aeaa06c782ac9d649dcc1",
+    "media/clip_07.png": "354ed7fc2eba2a34669304a7a0fa8fcce4766260bcd824497cce3dbb96e0ea4d",
+    "media/clip_10.png": "0e4c0630fba6af0346c6d3b8be17bdc26991773a08b453336b1c8e8be59f8b60",
+    "media/clip_13.png": "a257db38b61f60f4294d783c20508b63ce7f1f15de352ed77b517674727b3e87",
+    "media/clip_14.png": "a257db38b61f60f4294d783c20508b63ce7f1f15de352ed77b517674727b3e87",
+    "media/clip_15.png": "9d1557f6226647d5154b7fda7ca938527696ca85a4f9f373d98fe5238c9e09f7",
+    "media/clip_18.png": "40a8a17990272b97e0bfcb1cc7b63d688e92386ba9d5faeb56f056ce20d6421f"
+  },
+  "sha256": "35ebebf3971743cc39dfff0ec54069dca905e3e729df3985b56019ecbdae45df"
+}

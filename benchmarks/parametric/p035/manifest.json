@@ -1,0 +1,28 @@
+{
+  "trace_id": "p035",
+  "scenario": "驾校路训",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "driving",
+  "pair_id": "pair-18",
+  "variant": 3,
+  "redundancy_pct": 35,
+  "polarity": "negative",
+  "trajectory": "ABA",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "1f20e1fba281ae6ed4afe9e9ddb7d8625f30f76a9ac3163d61ccfbf4d7a65e00",
+    "events.jsonl": "cb39e07746d5252dbcd8206a33bba5c23b7520c5ac79bd0775208ce51e7dbd49",
+    "gold.json": "68e491e47d6dfe488a9aa09cf16263b9e8321abb46df34e5cb7004840bdf3a2e",
+    "media/clip_11.png": "efbb455b19b6ab67fad208616fcef2c592af7c584f10d736041322df9432e01d",
+    "media/clip_31.wav": "89305fad935d5210ebe7bb7d8af385ae8b75f6f223b72e72456e0032dbb500fe"
+  },
+  "sha256": "9ddbd3420d0f6e3388dd63a26acfc9075636886b3c77298a20fa37095e48f4ff"
+}

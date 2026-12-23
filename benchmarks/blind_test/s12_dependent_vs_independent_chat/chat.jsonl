@@ -1,0 +1,2 @@
+{"chat_id": "chat-indep", "at_ms": 650, "text": "我今天密码学课程答疑在哪个教室？", "deadline_ms": 1400, "query_kind": "independent", "related_matters": []}
+{"chat_id": "chat-dep", "at_ms": 750, "text": "G206 高铁最新的检票口是哪个？", "deadline_ms": 1500, "query_kind": "dependent", "related_matters": ["matter_B"]}

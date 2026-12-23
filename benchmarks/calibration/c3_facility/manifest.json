@@ -1,0 +1,152 @@
+{
+  "trace_id": "c3_facility",
+  "scenario": "校舍养护",
+  "initial_matters": [
+    {
+      "matter_key": "facility-1",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "梅园换锁",
+      "status": "active",
+      "scheduled_time": "08:20",
+      "location": "800室",
+      "summary": "梅园换锁 08:20 800室"
+    },
+    {
+      "matter_key": "facility-2",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "竹园补漆",
+      "status": "active",
+      "scheduled_time": "09:20",
+      "location": "801室",
+      "summary": "竹园补漆 09:20 801室"
+    },
+    {
+      "matter_key": "facility-3",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "桂园消杀",
+      "status": "active",
+      "scheduled_time": "10:20",
+      "location": "802室",
+      "summary": "桂园消杀 10:20 802室"
+    },
+    {
+      "matter_key": "facility-4",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "杏园修窗",
+      "status": "active",
+      "scheduled_time": "11:20",
+      "location": "803室",
+      "summary": "杏园修窗 11:20 803室"
+    },
+    {
+      "matter_key": "facility-5",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "鹤苑通风",
+      "status": "active",
+      "scheduled_time": "12:20",
+      "location": "804室",
+      "summary": "鹤苑通风 12:20 804室"
+    },
+    {
+      "matter_key": "facility-6",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "鹿苑换灯",
+      "status": "active",
+      "scheduled_time": "13:20",
+      "location": "805室",
+      "summary": "鹿苑换灯 13:20 805室"
+    },
+    {
+      "matter_key": "facility-7",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "兰苑测压",
+      "status": "active",
+      "scheduled_time": "14:20",
+      "location": "806室",
+      "summary": "兰苑测压 14:20 806室"
+    },
+    {
+      "matter_key": "facility-8",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "荷苑清淤",
+      "status": "active",
+      "scheduled_time": "15:20",
+      "location": "807室",
+      "summary": "荷苑清淤 15:20 807室"
+    },
+    {
+      "matter_key": "facility-9",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "菊园剪枝",
+      "status": "active",
+      "scheduled_time": "16:20",
+      "location": "808室",
+      "summary": "菊园剪枝 16:20 808室"
+    },
+    {
+      "matter_key": "facility-10",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "桃园抄表",
+      "status": "active",
+      "scheduled_time": "17:20",
+      "location": "809室",
+      "summary": "桃园抄表 17:20 809室"
+    },
+    {
+      "matter_key": "facility-11",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "榆园巡线",
+      "status": "active",
+      "scheduled_time": "18:20",
+      "location": "810室",
+      "summary": "榆园巡线 18:20 810室"
+    },
+    {
+      "matter_key": "facility-12",
+      "owner": "demo-user",
+      "scope": "facility",
+      "title": "松园水塔检修",
+      "status": "active",
+      "scheduled_time": "19:20",
+      "location": "811室",
+      "summary": "松园水塔检修 19:20 811室"
+    }
+  ],
+  "split": "calibration",
+  "requires_live_perception": false,
+  "template_family": "cal_family_facility",
+  "label_source": "scenario_intent",
+  "human_reviewed": false,
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 30300,
+  "files_sha256": {
+    "chat.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "event_labels.json": "6746a447a0a5ea5365115d8b44bc0fa1bf962148f30b021054174e925fae20b1",
+    "events.jsonl": "16b866ffc50efca112500df22862ea8e5be299adf8be984a731b08d0303a7af1",
+    "gold.json": "0e4118ee4b49a878bc9222a389f82c0d499faaa36ba77962994f3effb54f12c7",
+    "media/clip_12.wav": "8558a4e119b86cd7967e8b5cee14b08c4fd1b4951fd1fe62df09b4a1058e1468",
+    "media/clip_13.png": "4ea37ee063ca6f839dd2a60988267a2ab12e50a9577f7d0a602e1b9fda63b95c",
+    "media/clip_14.png": "4ea37ee063ca6f839dd2a60988267a2ab12e50a9577f7d0a602e1b9fda63b95c",
+    "media/clip_15.png": "ba02ccd92836808d28adef1fa2e1008be099a2993acfae5f29df85580b949f52",
+    "media/clip_25.png": "c1ef926da7190bdceedc3123330b58251418ad4f96d5853c32cd3cfb0ac1689f",
+    "media/clip_29.png": "3648dd6e8770deb71c33098d39ffeda46c0d9e03f5f2a387eb090eccb5f33d79",
+    "media/clip_36.png": "13b1365185c529190187242a3cee9dcd15a0ae53fdff908fedfb8a1f74c9b741"
+  },
+  "sha256": "89d94d15eeba21f1d2b89e626942cc06749623589f31859b634ea5872e1ac97f"
+}

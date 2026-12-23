@@ -20,5 +20,18 @@
       "summary": "实习一面 · 时间 15:00 · 地点 线上会议",
       "last_event_time_ms": 50
     }
-  ]
+  ],
+  "split": "dev",
+  "files_sha256": {
+    "chat.jsonl": "844242d7f4ceaa6cfdd73a4a2a722a01e6545c2a8556fe6ff73af6f84c02f35f",
+    "events.jsonl": "c41f1ae22e957147b0ff2a3b8c3f1cb166d0269014f38377617ffd7a728f86f4",
+    "gold.json": "854bc548f4e44bf705bc871332d9e8a66e921cb90a3b5c8ab893c917789418da",
+    "media/mac_cal_iv_f1.png": "e40ff653af5c383c660e59083a0289f340ecf032408e79ebdbc107f5fc0143ca",
+    "media/mac_cal_iv_f2_static.png": "e40ff653af5c383c660e59083a0289f340ecf032408e79ebdbc107f5fc0143ca",
+    "media/mac_cal_iv_f3_cursor.png": "e977d6e4bf8608e63903b5116f53bf933729c2bc8a0e1a8b6a338716a305e05c",
+    "media/mac_cal_iv_f4_1530.png": "6abad5eef686818f374a748c038ec9f2e28887da7d45ff78ecd86815fe1fa43d",
+    "media/mic_ambient_silence.wav": "619aefdc92b2ea09ec95bd78b828fcc2f7ecf56a6f4d0a331735fdcb2e1b73c2",
+    "media/self_memo_iv_1530.wav": "b615641edacc42a8a0588b471033813f39ea99794c3ea3fb0da7935076200887"
+  },
+  "sha256": "08f2db876f711f9ea0a1092ef6c94898c206a1cfc3a7962bde6bc00efec0f7d7"
 }

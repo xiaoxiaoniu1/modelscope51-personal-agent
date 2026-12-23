@@ -1,0 +1,105 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "kayak",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "皮艇体验"
+        ],
+        [
+          "09:05"
+        ],
+        [
+          "浮桥13号"
+        ]
+      ],
+      "forbidden_fields": [
+        "09:15",
+        "浮桥14号",
+        "09:25",
+        "浮桥15号"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 1700,
+      "delivery_deadline_ms": 9700,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://kayak/21"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "09:05",
+        "location": "浮桥13号"
+      }
+    },
+    {
+      "matter_id": "check",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "核验"
+        ],
+        [
+          "失败"
+        ]
+      ],
+      "forbidden_fields": [
+        "成功"
+      ],
+      "effective_status": "failed",
+      "polarity": "failure",
+      "earliest_valid_time_ms": 2500,
+      "delivery_deadline_ms": 10500,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_31.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "failed"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q-01",
+      "required_fields": [
+        [
+          "09:05"
+        ],
+        [
+          "浮桥13号"
+        ]
+      ],
+      "forbidden_fields": [
+        "09:15",
+        "浮桥14号",
+        "09:25",
+        "浮桥15号"
+      ]
+    }
+  ],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "kayak",
+      "must_contain_any": [
+        "皮艇体验",
+        "09:05",
+        "浮桥13号"
+      ]
+    },
+    {
+      "id": "check",
+      "must_contain_any": [
+        "核验",
+        "失败"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "trace_id": "p016",
+  "scenario": "皮艇体验",
+  "initial_matters": [],
+  "split": "parametric_test",
+  "requires_live_perception": false,
+  "template_family": "kayak",
+  "pair_id": "pair-08",
+  "variant": 8,
+  "redundancy_pct": 90,
+  "polarity": "positive",
+  "trajectory": "ABC",
+  "speech_engine": "Tingting-offline",
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "duration_ms": 3220,
+  "files_sha256": {
+    "chat.jsonl": "a54ad2f290212a6717c53e97214036d4c523b3dd614d7772060e5281e171ba2b",
+    "events.jsonl": "9ee5b6306faa35745791e913225793681a643be7e3a7ea5e50ea2331d15ef0e0",
+    "gold.json": "d06cd77afafb4013fc8f3911b2f4f41e196074d803dcdeeef08b4e2b6ce3b471",
+    "media/clip_11.png": "b9f551817003f50c890ffea805ee600e809c3f9c6e32ca59c76550871edbf89e",
+    "media/clip_31.wav": "761e1db1a8bdcab2be0fbb73cee75063faaf4258ffcf6dacdd5c0876484bdd25"
+  },
+  "sha256": "b424e1e33e68c5fb490455df69d3f9e7208f3993e1a7b84ecceb6f64ac808257"
+}

@@ -1,6 +1,6 @@
 {
   "trace_id": "s5_five_urgent_collision_boundary",
-  "scenario": "S5 边界反例：5 件完全独立高优急事短时撞车（披露无冗余流下达不到 80% Token 降幅的诚实边界）",
+  "scenario": "S5 导师急催消融表、OmniDesk postgres 容器退出、顺丰冷链到北邮西门、AI Agent 一面改至 16:00、今日组会取消改线上交周报",
   "modalities": [
     "text",
     "image",
@@ -8,5 +8,14 @@
   ],
   "is_boundary_counterexample": true,
   "requires_live_perception": true,
-  "initial_matters": []
+  "initial_matters": [],
+  "split": "dev",
+  "files_sha256": {
+    "chat.jsonl": "6621ce36193ebdff579c1892a0a793502396a6f074640d758c8d2708fe12bdd3",
+    "events.jsonl": "d63570c256f60808c2612ada7eaabdc0d16cae27012b04a470cbf6dd30c55d9a",
+    "gold.json": "3669d43392c83b850a860af0a97d0910ac3865fe371dc7005663d765644767df",
+    "media/courier_cold_chain.wav": "4ca222d9b7c64227233eef7d4493763a13dfd4ad60d21f29015db3b8f376e6df",
+    "media/term_docker_down.png": "0a577cad8b8514353aa93c26365d8008a1b8a764f7c2e8c5800b4a7c384fdb9f"
+  },
+  "sha256": "cfb8a5f19d472c06fc81bc9476d8d713d6b27b05c4423604d5995002f77c417d"
 }

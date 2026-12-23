@@ -1,4 +1,89 @@
 {
+  "expected_matters": [
+    {
+      "matter_id": "s2-3090-oom-alert",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "3090"
+        ],
+        [
+          "显存",
+          "OOM",
+          "out of memory"
+        ],
+        [
+          "共享盘",
+          "磁盘",
+          "99%"
+        ]
+      ],
+      "forbidden_fields": [
+        "恢复正常"
+      ],
+      "effective_status": "alert",
+      "polarity": "failure",
+      "earliest_valid_time_ms": 980,
+      "delivery_deadline_ms": 8980,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/term_3090_oom.png",
+        "media/teammate_voice_3090.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "alert"
+      }
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "c-s2-1",
+      "required_fields": [
+        [
+          "显存",
+          "OOM",
+          "out of memory"
+        ],
+        [
+          "共享盘",
+          "磁盘",
+          "99%"
+        ]
+      ],
+      "forbidden_fields": [
+        "恢复正常"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "reading",
+      "required_fields": [
+        [
+          "读书会"
+        ]
+      ]
+    },
+    {
+      "digest_id": "coffee",
+      "required_fields": [
+        [
+          "瑞幸",
+          "拿铁"
+        ]
+      ]
+    },
+    {
+      "digest_id": "books",
+      "required_fields": [
+        [
+          "电子书",
+          "图书馆"
+        ]
+      ]
+    }
+  ],
   "required_notifications": [
     {
       "id": "s2-3090-oom-alert",
@@ -22,5 +107,6 @@
       ],
       "reason": "免打扰期间日常拼单与海报通知必须进入晚点汇总，禁止弹即时提醒"
     }
-  ]
+  ],
+  "schema_version": 2
 }

@@ -1,0 +1,439 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "seminar-12",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "潮汐模型研讨"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 1920,
+      "delivery_deadline_ms": 9920,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_03.wav"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "seminar-10",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "地层断代"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 2780,
+      "delivery_deadline_ms": 10780,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://seminar/04"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "seminar-3",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "冰芯年轮"
+        ],
+        [
+          "752室"
+        ]
+      ],
+      "forbidden_fields": [
+        "702室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 5360,
+      "delivery_deadline_ms": 13360,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_07.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "752室"
+      }
+    },
+    {
+      "matter_id": "seminar-6",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "湿地群落"
+        ],
+        [
+          "13:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "13:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 7940,
+      "delivery_deadline_ms": 15940,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_10.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "13:25"
+      }
+    },
+    {
+      "matter_id": "seminar-9",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "河口冲淤"
+        ],
+        [
+          "16:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "16:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 14820,
+      "delivery_deadline_ms": 22820,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "media/clip_18.png"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "16:25"
+      }
+    },
+    {
+      "matter_id": "seminar-5",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "岩溶地貌"
+        ],
+        [
+          "12:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "12:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 15680,
+      "delivery_deadline_ms": 23680,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://seminar/19"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "12:25"
+      }
+    },
+    {
+      "matter_id": "seminar-8",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "风暴增水"
+        ],
+        [
+          "15:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "15:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 16540,
+      "delivery_deadline_ms": 24540,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://seminar/20"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:25"
+      }
+    },
+    {
+      "matter_id": "seminar-1",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "盐度剖面"
+        ],
+        [
+          "750室"
+        ]
+      ],
+      "forbidden_fields": [
+        "700室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 17400,
+      "delivery_deadline_ms": 25400,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://seminar/21"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "750室"
+      }
+    },
+    {
+      "matter_id": "seminar-4",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "湖相沉积"
+        ],
+        [
+          "753室"
+        ]
+      ],
+      "forbidden_fields": [
+        "703室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 19120,
+      "delivery_deadline_ms": 27120,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://seminar/23"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "753室"
+      }
+    },
+    {
+      "matter_id": "seminar-11",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "水色反演"
+        ],
+        [
+          "取消",
+          "不开了",
+          "暂停"
+        ]
+      ],
+      "forbidden_fields": [
+        "照常"
+      ],
+      "effective_status": "cancelled",
+      "polarity": "negative",
+      "earliest_valid_time_ms": 20840,
+      "delivery_deadline_ms": 28840,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://seminar/25"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "cancelled"
+      }
+    },
+    {
+      "matter_id": "seminar-2",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "暖流观测"
+        ],
+        [
+          "751室"
+        ]
+      ],
+      "forbidden_fields": [
+        "701室"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 26000,
+      "delivery_deadline_ms": 34000,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://seminar/31"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "location": "751室"
+      }
+    },
+    {
+      "matter_id": "seminar-7",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "近岸环流"
+        ],
+        [
+          "14:25"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:20"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 27720,
+      "delivery_deadline_ms": 35720,
+      "evidence_requirements": [],
+      "expected_evidence_any": [
+        "im://seminar/33"
+      ],
+      "allowed_merge_group": "",
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "14:25"
+      }
+    }
+  ],
+  "expected_chat_answers": [],
+  "expected_digest_items": [],
+  "forbidden_notifications": [],
+  "schema_version": 2,
+  "required_notifications": [
+    {
+      "id": "seminar-12",
+      "must_contain_any": [
+        "潮汐模型研讨",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "seminar-10",
+      "must_contain_any": [
+        "地层断代",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "seminar-3",
+      "must_contain_any": [
+        "冰芯年轮",
+        "752室"
+      ]
+    },
+    {
+      "id": "seminar-6",
+      "must_contain_any": [
+        "湿地群落",
+        "13:25"
+      ]
+    },
+    {
+      "id": "seminar-9",
+      "must_contain_any": [
+        "河口冲淤",
+        "16:25"
+      ]
+    },
+    {
+      "id": "seminar-5",
+      "must_contain_any": [
+        "岩溶地貌",
+        "12:25"
+      ]
+    },
+    {
+      "id": "seminar-8",
+      "must_contain_any": [
+        "风暴增水",
+        "15:25"
+      ]
+    },
+    {
+      "id": "seminar-1",
+      "must_contain_any": [
+        "盐度剖面",
+        "750室"
+      ]
+    },
+    {
+      "id": "seminar-4",
+      "must_contain_any": [
+        "湖相沉积",
+        "753室"
+      ]
+    },
+    {
+      "id": "seminar-11",
+      "must_contain_any": [
+        "水色反演",
+        "取消",
+        "不开了",
+        "暂停"
+      ]
+    },
+    {
+      "id": "seminar-2",
+      "must_contain_any": [
+        "暖流观测",
+        "751室"
+      ]
+    },
+    {
+      "id": "seminar-7",
+      "must_contain_any": [
+        "近岸环流",
+        "14:25"
+      ]
+    }
+  ]
+}
