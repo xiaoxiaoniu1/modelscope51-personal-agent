@@ -33,29 +33,32 @@ _CN_TIME_MAP = {
 
 _DIGIT_TIME_RE = re.compile(r"(?<!\d)([01]?\d|2[0-3])[:：]([0-5]\d)(?!\d)")
 _ROOM_RE = re.compile(
-    r"(科研楼\s*\d{3}(?:会议室)?|[A-Za-z]?\d{3}\s*会议室|会议室\s*[A-Za-z0-9]+|线上(?:腾讯)?会议|腾讯会议(?:\s*\d{6,9})?)"
+    r"([\u4e00-\u9fff]{1,5}楼\s*\d{3}(?:会议室)?|[A-Za-z]?\d{3}\s*会议室|会议室\s*[A-Za-z0-9]+|线上会议)"
 )
-_CANCEL_CUES = ("取消", "不开了", "暂停本周")
-_REVERT_CUES = ("作废", "还是", "恢复", "改回", "维持原")
-_MEETING_CUES = ("组会", "会议", "例会", "评审会", "一面", "二面", "面试", "那个会", "开会")
+_CANCEL_CUES = ("取消", "不开了", "暂停本周", "cancel")
+_REVERT_CUES = ("作废", "还是", "恢复", "改回", "维持原", "revert")
+_REOPEN_CUES = ("重新", "恢复", "重开", "照常", "改在", "改到", "reopen", "resume")
+_SCHEDULE_RE = re.compile(
+    r"组会|例会|评审会|研讨会|会议(?!室)|面试|一面|二面|排练|课程|门诊|预约|车次|列车|航班"
+    r"|(?<![a-z])(?:meeting|interview|rehearsal|appointment|class|train|flight)(?![a-z])", re.I
+)
+_ALERT_RE = re.compile(r"error|failed|exited|(?<![a-z])oom|killed|崩溃|异常退出|告警|故障|漏水|超限|报错|失败", re.I)
+_URGENT_RE = re.compile(r"急用|加急|紧急|urgent", re.I)
 
-_TOPIC_ALIASES: list[tuple[str, str, tuple[str, ...]]] = [
-    ("meeting:group-weekly", "组会", ("组会", "周一组会", "本周例会")),
-    ("meeting:interview", "实习一面", ("一面", "二面", "实习面试", "研发实习", "Agent实习", "腾讯会议")),
-    ("meeting:review", "评审会", ("评审会", "方案评审")),
-    (
-        "incident:server-3090",
-        "3090服务器告警",
-        ("3090", "CUDA", "out of memory", "爆显存", "共享盘", "gpu-node3"),
-    ),
-    (
-        "incident:docker-container",
-        "容器服务告警",
-        ("omnidesk-postgres", "Exited (137)", "OOMKilled", "容器告警", "数据库容器异常"),
-    ),
-    ("urgent:advisor", "导师急事", ("导师私聊", "消融实验对比表")),
-    ("urgent:delivery", "生鲜快递急取", ("顺丰冷链", "生鲜快递", "冰袋快化")),
-]
+
+def _slug(value: str) -> str:
+    return re.sub(r"[^\w-]+", "-", value.lower()).strip("-")
+
+
+def _schedule_title(text: str, cue: re.Match[str]) -> str:
+    """Keep a name/number prefix but strip dates and instructions from the entity."""
+    prefix = re.split(
+        r"[,，。:：|！\n]|本周|下周|周[一二三四五六日天]|今天|明天|上午|下午|今晚|重新确认|重新|取消|恢复|重开|照常|通知",
+        _DIGIT_TIME_RE.sub(" ", text[:cue.start()]),
+    )[-1].strip()
+    prefix = prefix.removesuffix("的").strip()
+    separator = " " if prefix and cue.group().isascii() else ""
+    return prefix + separator + cue.group()
 
 
 def is_low_value_ack(text: str) -> bool:
@@ -116,18 +119,118 @@ def select_effective_time(text: str) -> str | None:
 
 def extract_location(text: str) -> str | None:
     m = _ROOM_RE.search(text)
-    if not m:
-        return None
-    loc = re.sub(r"\s+", "", m.group(1))
-    if loc.startswith("腾讯会议"):
-        return "线上会议"
-    return loc
+    if m:
+        return re.sub(r"\s+", "", m[1])
+    m = re.search(r"(?:地点(?:为|是|改为)?|改到|在|至|at )\s*([A-Za-z0-9_-]+)(?![\w:：])", text, re.I)
+    return m[1] if m else None
+
+
+def apply_versioned_op(
+    matters: dict[str, MatterState], sources: list[SignalEnvelope], *,
+    matter_key: str, title: str, op: str, kind_tag: str,
+    sched: str = "", loc: str = "", summary: str = "", urgent: bool = False,
+) -> MatterDelta:
+    """Apply one bound operation. Only its own sources advance the watermark."""
+    latest = max(sources, key=lambda e: e.event_time_ms)
+    ready = max(e.ready_time_ms for e in sources)
+    refs = [e.evidence_ref or e.event_id for e in sources]
+    state = matters.get(matter_key)
+    previous = state.summary if state else ""
+    delta = MatterDelta(
+        event_id=latest.event_id, matter_key=matter_key, rev=state.rev if state else 0,
+        change_kind=ChangeKind.UNCHANGED, changed_fields={}, previous_summary=previous,
+        new_summary=previous, evidence_ref=latest.evidence_ref or latest.event_id,
+        event_time_ms=latest.event_time_ms, ready_time_ms=ready, scope=latest.scope,
+        kind_tag=kind_tag, source_event_ids=[e.event_id for e in sources], evidence_refs=refs,
+    )
+    if state and latest.event_time_ms < state.last_event_time_ms:
+        delta.change_kind = ChangeKind.STALE_IGNORED
+        return delta
+    if op == "conflict":
+        delta.change_kind = ChangeKind.CONFLICT
+        delta.needs_model_disambiguation = True
+        return delta
+
+    created = state is None
+    if state is None:
+        state = MatterState(matter_key, latest.owner, latest.scope, title, rev=0)
+        matters[matter_key] = state
+    changed = delta.changed_fields
+    reopen = state.status == "cancelled" and op in ("upsert", "reopen", "revert") and (
+        op == "reopen" or bool(sched or loc)
+        or any(c in e.observed_text.lower() for e in sources for c in _REOPEN_CUES)
+    )
+    if op == "cancel":
+        status = "cancelled"
+    elif created and kind_tag in ("incident.alert", "urgent.task"):
+        status = "alert"
+    else:
+        status = "active" if reopen else state.status
+    if created or status != state.status:
+        changed["status"] = ("" if created else state.status, status)
+        state.status = status
+
+    reverted = op == "revert"
+    for field, value, history in (
+        ("scheduled_time", sched, state.history_times),
+        ("location", loc, state.history_locations),
+    ):
+        old = getattr(state, field)
+        if not value or value == old:
+            continue
+        if old and old not in history:
+            history.append(old)
+        if value in history:
+            reverted = True
+        changed[field] = (old, value)
+        setattr(state, field, value)
+        history.append(value)
+
+    state.evidence_refs.extend(ref for ref in refs if ref not in state.evidence_refs)
+    state.last_event_time_ms = latest.event_time_ms
+    state.updated_at_ms = ready
+    if not changed and not sched and not loc and summary and summary != previous and status != "cancelled":
+        changed["summary"] = (previous, summary)
+    if not changed:
+        return delta
+
+    if status == "cancelled":
+        delta.change_kind = ChangeKind.CANCELLED
+    elif created:
+        delta.change_kind = ChangeKind.CREATED
+    elif reopen:
+        delta.change_kind = ChangeKind.REOPENED
+    elif reverted:
+        delta.change_kind = ChangeKind.REVERTED
+    else:
+        delta.change_kind = ChangeKind.UPDATED
+    state.rev += 1
+    state.summary = summary or _format_summary(state)
+    delta.rev = state.rev
+    delta.new_summary = state.summary
+    delta.urgent = urgent or delta.change_kind in (ChangeKind.CANCELLED, ChangeKind.REOPENED, ChangeKind.REVERTED)
+    return delta
+
+
+def _format_summary(state: MatterState) -> str:
+    if state.status == "cancelled":
+        return f"{state.title} 已取消"
+    parts = [state.title]
+    if state.scheduled_time:
+        parts.append(f"时间 {state.scheduled_time}")
+    if state.location:
+        parts.append(f"地点 {state.location}")
+    return " · ".join(parts)
 
 
 class MatterReducer:
     """Maintains the Active Matter Working Set and folds multimodal observations into versioned deltas."""
 
-    def __init__(self, initial_matters: list[MatterState] | None = None) -> None:
+    def __init__(
+        self, initial_matters: list[MatterState] | None = None,
+        domain_aliases: list[tuple[str, str, tuple[str, ...]]] | None = None,
+    ) -> None:
+        self.domain_aliases = domain_aliases or []
         self.matters: dict[str, MatterState] = {}
         self._last_frame_hash_by_source: dict[str, str] = {}
         self._last_active_meeting_key: str | None = None
@@ -148,7 +251,7 @@ class MatterReducer:
             time_part = f" {m.scheduled_time}" if m.scheduled_time else ""
             lines.append(
                 f"- [{m.matter_key} rev={m.rev}] {m.title}{time_part}{loc} | {m.summary} "
-                f"(status={m.status}, acks={m.ack_count}, evidence={','.join(m.evidence_refs[-2:]) or 'init'})"
+                f"(status={m.status}, acks={m.ack_count})"
             )
         return "\n".join(lines)
 
@@ -161,25 +264,41 @@ class MatterReducer:
 
         text = env.observed_text
         text_lower = text.lower()
-        for key, title, aliases in _TOPIC_ALIASES:
+        for key, title, aliases in self.domain_aliases:
             if any(a.lower() in text_lower for a in aliases):
                 return key, title, False
 
+        cue = _SCHEDULE_RE.search(text)
+        if cue:
+            title = _schedule_title(text, cue)
+            if title == cue.group() and env.subject:
+                title = env.subject if title in env.subject else f"{env.subject} {title}"
+            key = f"meeting:{_slug(title)}"
+            if title != cue.group():
+                candidates = [m for m in self.matters.values() if _slug(m.title) == _slug(title)]
+            else:
+                candidates = [
+                    m for m in self.matters.values()
+                    if title.lower() in m.title.lower() and not m.matter_key.startswith("thread:")
+                ]
+            if candidates:
+                return candidates[0].matter_key, candidates[0].title, len(candidates) > 1
+            return key, title, False
+
+        alert = _ALERT_RE.search(text)
+        urgent = _URGENT_RE.search(text)
+        if alert or urgent:
+            category = "incident" if alert else "urgent"
+            subject = env.subject or env.source
+            return f"{category}:{_slug(subject)}", subject, False
+
         mentioned_times = set(extract_times(text))
-        has_schedule_cue = any(c in text for c in _MEETING_CUES) or any(c in text for c in _REVERT_CUES)
-        if has_schedule_cue or mentioned_times:
-            candidates: list[MatterState] = []
-            for m in self.matters.values():
-                if not m.matter_key.startswith("meeting:"):
-                    continue
-                known_times = set(m.history_times) | ({m.scheduled_time} if m.scheduled_time else set())
-                if mentioned_times & known_times or has_schedule_cue:
-                    candidates.append(m)
-            if len(candidates) == 1:
-                return candidates[0].matter_key, candidates[0].title, False
-            if len(candidates) > 1:
-                candidates.sort(key=lambda c: c.last_event_time_ms, reverse=True)
-                return candidates[0].matter_key, candidates[0].title, True
+        if mentioned_times or any(c in text_lower for c in (*_REVERT_CUES, *_REOPEN_CUES, *_CANCEL_CUES)):
+            candidates = [m for m in self.matters.values() if m.matter_key.startswith("meeting:")]
+            timed = [m for m in candidates if mentioned_times.intersection(m.history_times)]
+            candidates = timed or candidates
+            if candidates:
+                return candidates[0].matter_key, candidates[0].title, len(candidates) > 1
 
         thread = env.subject or env.scope or "general"
         return f"thread:{thread}", f"会话消息({thread})", False
@@ -195,6 +314,7 @@ class MatterReducer:
                 rev = self.matters[key].rev if key in self.matters else 0
                 return MatterDelta(
                     event_id=env.event_id,
+                    source_event_ids=[env.event_id],
                     matter_key=key,
                     rev=rev,
                     change_kind=ChangeKind.NOISE_FOLDED,
@@ -219,6 +339,7 @@ class MatterReducer:
                 rev = 0
             return MatterDelta(
                 event_id=env.event_id,
+                source_event_ids=[env.event_id],
                 matter_key=target_key,
                 rev=rev,
                 change_kind=ChangeKind.NOISE_FOLDED,
@@ -233,260 +354,40 @@ class MatterReducer:
             )
 
         matter_key, title, ambiguous = self.resolve_matter(env)
-        evidence = env.evidence_ref or f"{env.source}#{env.event_id}"
+        existing = self.matters.get(matter_key)
+        is_schedule = matter_key.startswith("meeting:") or bool(_SCHEDULE_RE.search(text))
+        if existing and (existing.location or existing.scheduled_time or existing.status == "cancelled"):
+            is_schedule = True
+        is_alert = matter_key.startswith(("incident:", "urgent:"))
+        op = "upsert"
+        if ambiguous:
+            op = "conflict"
+        elif not matter_key.startswith("thread:"):
+            if any(c in text.lower() for c in _CANCEL_CUES) and not any(c in text for c in _REVERT_CUES):
+                op = "cancel"
+            elif any(c in text.lower() for c in _REVERT_CUES):
+                op = "revert"
 
-        # Structured incident / urgent alert matter (e.g. 3090 OOM, Docker exited, Advisor DM, Cold-chain delivery)
-        if matter_key.startswith(("incident:", "urgent:")):
-            kind_prefix = "incident.alert" if matter_key.startswith("incident:") else "urgent.task"
-            state = self.matters.get(matter_key)
-            if state is None:
-                state = MatterState(
-                    matter_key=matter_key,
-                    owner=env.owner,
-                    scope=env.scope,
-                    title=title,
-                    rev=1,
-                    status="alert",
-                    summary=f"{title}: {text[:220]}",
-                    last_event_time_ms=env.event_time_ms,
-                    updated_at_ms=env.ready_time_ms,
-                    evidence_refs=[evidence],
-                )
-                self.matters[matter_key] = state
-                return MatterDelta(
-                    event_id=env.event_id,
-                    matter_key=matter_key,
-                    rev=1,
-                    change_kind=ChangeKind.CREATED,
-                    changed_fields={"status": ("", "alert")},
-                    previous_summary="",
-                    new_summary=state.summary,
-                    evidence_ref=evidence,
-                    event_time_ms=env.event_time_ms,
-                    ready_time_ms=env.ready_time_ms,
-                    scope=env.scope,
-                    kind_tag=kind_prefix,
-                    urgent=True,
-                )
-            # Subsequent cross-modal confirmation of the same active incident folds into existing rev!
-            if evidence not in state.evidence_refs:
-                state.evidence_refs.append(evidence)
-            return MatterDelta(
-                event_id=env.event_id,
-                matter_key=matter_key,
-                rev=state.rev,
-                change_kind=ChangeKind.UNCHANGED,
-                changed_fields={},
-                previous_summary=state.summary,
-                new_summary=state.summary,
-                evidence_ref=evidence,
-                event_time_ms=env.event_time_ms,
-                ready_time_ms=env.ready_time_ms,
-                scope=env.scope,
-                kind_tag=f"{kind_prefix}_dup",
-                urgent=False,
-            )
-
-        # General discussion / non-meeting notification item
-        if not matter_key.startswith("meeting:"):
-            state = self.matters.get(matter_key)
-            if state is None:
-                state = MatterState(
-                    matter_key=matter_key,
-                    owner=env.owner,
-                    scope=env.scope,
-                    title=title,
-                    rev=1,
-                    summary=text,
-                    last_event_time_ms=env.event_time_ms,
-                    updated_at_ms=env.ready_time_ms,
-                    evidence_refs=[evidence],
-                )
-                self.matters[matter_key] = state
-                change_kind = ChangeKind.CREATED
-                prev_sum = ""
-            elif state.summary == text:
-                change_kind = ChangeKind.UNCHANGED
-                prev_sum = state.summary
-            else:
-                prev_sum = state.summary
-                state.rev += 1
-                state.summary = text
-                state.last_event_time_ms = max(state.last_event_time_ms, env.event_time_ms)
-                state.updated_at_ms = env.ready_time_ms
-                state.evidence_refs.append(evidence)
-                change_kind = ChangeKind.UPDATED
-            return MatterDelta(
-                event_id=env.event_id,
-                matter_key=matter_key,
-                rev=state.rev,
-                change_kind=change_kind,
-                changed_fields={"summary": (prev_sum, text)} if change_kind != ChangeKind.UNCHANGED else {},
-                previous_summary=prev_sum,
-                new_summary=text,
-                evidence_ref=evidence,
-                event_time_ms=env.event_time_ms,
-                ready_time_ms=env.ready_time_ms,
-                scope=env.scope,
-                kind_tag="chat.general",
-                urgent=env.urgent_hint,
-            )
-
-        # Structured meeting / interview schedule state machine
-        self._last_active_meeting_key = matter_key
-        new_time = select_effective_time(text)
-        new_loc = extract_location(text)
-        is_cancel = any(c in text for c in _CANCEL_CUES) and not any(r in text for r in _REVERT_CUES)
-
-        state = self.matters.get(matter_key)
-        if state is None:
-            sched = new_time or ""
-            loc = new_loc or ""
-            status = "cancelled" if is_cancel else "active"
-            summary = self._format_meeting_summary(title, sched, loc, status)
-            state = MatterState(
-                matter_key=matter_key,
-                owner=env.owner,
-                scope=env.scope,
-                title=title,
-                rev=1,
-                scheduled_time=sched,
-                location=loc,
-                status=status,
-                summary=summary,
-                last_event_time_ms=env.event_time_ms,
-                updated_at_ms=env.ready_time_ms,
-                evidence_refs=[evidence],
-                history_times=[sched] if sched else [],
-            )
-            self.matters[matter_key] = state
-            kind_tag = "meeting.cancelled" if is_cancel else "meeting.created"
-            return MatterDelta(
-                event_id=env.event_id,
-                matter_key=matter_key,
-                rev=1,
-                change_kind=ChangeKind.CANCELLED if is_cancel else ChangeKind.CREATED,
-                changed_fields={"status": ("", status), "scheduled_time": ("", sched)},
-                previous_summary="",
-                new_summary=summary,
-                evidence_ref=evidence,
-                event_time_ms=env.event_time_ms,
-                ready_time_ms=env.ready_time_ms,
-                scope=env.scope,
-                kind_tag=kind_tag,
-                urgent=True,
-                needs_model_disambiguation=ambiguous,
-            )
-
-        # Out-of-order stale evidence check
-        if env.event_time_ms < state.last_event_time_ms:
-            return MatterDelta(
-                event_id=env.event_id,
-                matter_key=matter_key,
-                rev=state.rev,
-                change_kind=ChangeKind.STALE_IGNORED,
-                changed_fields={},
-                previous_summary=state.summary,
-                new_summary=state.summary,
-                evidence_ref=evidence,
-                event_time_ms=env.event_time_ms,
-                ready_time_ms=env.ready_time_ms,
-                scope=env.scope,
-                kind_tag="meeting.stale",
-                urgent=False,
-            )
-
-        prev_summary = state.summary
-        changed: dict[str, tuple[str, str]] = {}
-        reverted = False
-
-        if is_cancel and state.status != "cancelled":
-            changed["status"] = (state.status, "cancelled")
-            state.status = "cancelled"
-        elif not is_cancel and any(r in text for r in _REVERT_CUES) and state.status == "cancelled":
-            changed["status"] = ("cancelled", "active")
-            state.status = "active"
-            reverted = True
-
-        if new_time and new_time != state.scheduled_time:
-            if new_time in state.history_times:
-                reverted = True
-            changed["scheduled_time"] = (state.scheduled_time, new_time)
-            state.scheduled_time = new_time
-            state.history_times.append(new_time)
-
-        if new_loc and new_loc != state.location:
-            # Normalize e.g. "科研楼201会议室" vs "201会议室" only if room digits actually changed
-            old_digits = re.findall(r"\d{3}", state.location)
-            new_digits = re.findall(r"\d{3}", new_loc)
-            if not (old_digits and old_digits == new_digits):
-                changed["location"] = (state.location, new_loc)
-                state.location = new_loc
-
-        if not changed:
-            if evidence not in state.evidence_refs:
-                state.evidence_refs.append(evidence)
-            return MatterDelta(
-                event_id=env.event_id,
-                matter_key=matter_key,
-                rev=state.rev,
-                change_kind=ChangeKind.UNCHANGED,
-                changed_fields={},
-                previous_summary=prev_summary,
-                new_summary=state.summary,
-                evidence_ref=evidence,
-                event_time_ms=env.event_time_ms,
-                ready_time_ms=env.ready_time_ms,
-                scope=env.scope,
-                kind_tag="meeting.duplicate",
-                urgent=False,
-            )
-
-        state.rev += 1
-        state.last_event_time_ms = env.event_time_ms
-        state.updated_at_ms = env.ready_time_ms
-        state.evidence_refs.append(evidence)
-        state.summary = self._format_meeting_summary(
-            state.title, state.scheduled_time, state.location, state.status
-        )
-
-        if state.status == "cancelled":
-            change_kind = ChangeKind.CANCELLED
-            kind_tag = "meeting.cancelled"
-        elif reverted:
-            change_kind = ChangeKind.REVERTED
-            kind_tag = "meeting.time_reverted"
-        elif "scheduled_time" in changed:
-            change_kind = ChangeKind.UPDATED
-            kind_tag = "meeting.time_changed"
+        if is_schedule:
+            tag = "meeting."
+            if not ambiguous:
+                self._last_active_meeting_key = matter_key
+        elif is_alert:
+            tag = "incident.alert" if matter_key.startswith("incident:") else "urgent.task"
         else:
-            change_kind = ChangeKind.UPDATED
-            kind_tag = "meeting.location_changed"
-
-        return MatterDelta(
-            event_id=env.event_id,
-            matter_key=matter_key,
-            rev=state.rev,
-            change_kind=change_kind,
-            changed_fields=changed,
-            previous_summary=prev_summary,
-            new_summary=state.summary,
-            evidence_ref=evidence,
-            event_time_ms=env.event_time_ms,
-            ready_time_ms=env.ready_time_ms,
-            scope=env.scope,
-            kind_tag=kind_tag,
-            urgent=True,
-            needs_model_disambiguation=ambiguous,
+            tag = "chat.general"
+        delta = apply_versioned_op(
+            self.matters, [env], matter_key=matter_key, title=title, op=op, kind_tag=tag,
+            sched=(select_effective_time(text) or "") if is_schedule else "",
+            loc=(extract_location(text) or "") if is_schedule else "",
+            summary="" if is_schedule else (f"{title}: {text[:220]}" if is_alert else text),
+            urgent=is_schedule or is_alert or env.urgent_hint,
         )
-
-    @staticmethod
-    def _format_meeting_summary(title: str, sched: str, loc: str, status: str) -> str:
-        if status == "cancelled":
-            return f"{title} 已取消"
-        parts = [title]
-        if sched:
-            parts.append(f"时间 {sched}")
-        if loc:
-            parts.append(f"地点 {loc}")
-        return " · ".join(parts)
+        if is_schedule:
+            if delta.change_kind == ChangeKind.UPDATED:
+                delta.kind_tag = "meeting.time_changed" if "scheduled_time" in delta.changed_fields else "meeting.location_changed"
+            elif delta.change_kind == ChangeKind.REVERTED:
+                delta.kind_tag = "meeting.time_reverted"
+            else:
+                delta.kind_tag += delta.change_kind.value
+        return delta

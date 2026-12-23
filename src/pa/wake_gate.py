@@ -8,13 +8,21 @@ with real-time single-slot utilization `rho_t`.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import re
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import StrEnum
+from pathlib import Path
 
 from pa.schema import MatterState, Modality, SignalEnvelope
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CALIBRATION_ARTIFACT = REPO_ROOT / "benchmarks" / "calibration" / "wake_gate_calibration.json"
+# Synthetic reference quantiles for offline use only. They carry no population risk guarantee.
+_BUILTIN_REFERENCE = [(i / 100, True) for i in range(1, 100)]
 
 _SHORT_ACK_RE = re.compile(
     r"^\s*(收到|好的|好滴|明白|了解|ok|okay|ack|thx|thanks|\+1|1+|👌|👍|收到谢谢|好的收到)[！!。.~～\s]*$",
@@ -25,7 +33,7 @@ _TEMPORAL_STRUCT_RE = re.compile(
     re.IGNORECASE,
 )
 _POLARITY_SHIFT_RE = re.compile(
-    r"(改至|改到|改为|调整|推迟|提前|取消|作废|恢复|还是|换到|变更|resched|cancel|revert|abort|fail|exited|oom|error|异常|故障|登机口)",
+    r"(改至|改到|改为|调整|推迟|提前|取消|作废|恢复|还是|换到|变更|resched|cancel|revert|abort|fail|exited|oom|error|异常|故障|失败|重开)",
     re.IGNORECASE,
 )
 _ALERT_STRUCT_RE = re.compile(
@@ -72,6 +80,13 @@ class ConformalCalibrationResult:
     tau_alpha: float
     empirical_fnr: float
     empirical_suppression_rate: float
+    permanent_drop_fnr: float = 0.0
+    true_negative_filter_rate: float = 0.0
+    overall_wake_suppression_rate: float = 0.0
+    pass_all_fallback: bool = False
+    theoretical_bound_valid: bool = False
+    dataset_hash: str = ""
+    config_hash: str = ""
 
 
 @dataclass(slots=True)
@@ -82,6 +97,10 @@ class WakeDecision:
     tau_effective: float
     utilization_rho: float
     features: WakeFeatures
+
+    @property
+    def tau_defer(self) -> float:
+        return self.tau_effective
 
 
 def _char_bigrams(text: str) -> set[str]:
@@ -102,16 +121,7 @@ def _jaccard(a: set[str], b: set[str]) -> float:
 
 
 class ConformalWakeGate:
-    """
-    Domain-agnostic neural/linear utility gate with Split Conformal Risk Control (CRC):
-    - Given target missed-event risk bound `alpha` (e.g. alpha = 0.03), sets `tau_alpha` as the
-      finite-sample conformal lower quantile over positive state-changing events:
-          k = max(1, floor(alpha * (m + 1))),  tau_alpha = s_(k)
-      guaranteeing E[FNR] <= alpha under exchangeability.
-    - Under high single-slot congestion (`rho_t > rho_knee`), modulates immediate wake threshold:
-          tau_eff(rho_t) = min(0.88, tau_alpha + gamma * max(0, rho_t - rho_knee))
-      routing marginal signals in `[tau_alpha, tau_eff)` to `DEFER_DIGEST` rather than dropping them.
-    """
+    """CRC fixes the permanent drop threshold. Load only affects deferral."""
 
     # Calibrated feature weights (bias + 8 domain-agnostic structural/graph features)
     DEFAULT_BIAS = -2.15
@@ -129,18 +139,51 @@ class ConformalWakeGate:
     def __init__(
         self,
         alpha: float = 0.03,
-        tau_alpha: float = 0.24,
+        tau_alpha: float | None = None,
         rho_knee: float = 0.75,
         load_gamma: float = 0.28,
         window_size: int = 16,
+        use_urgent_hint: bool = True,
+        enable_load_modulation: bool = True,
+        artifact_path: Path | None = None,
+        enabled: bool = True,
     ) -> None:
-        self.alpha = alpha
-        self.tau_alpha = tau_alpha
+        self.enabled = enabled
+        self.use_urgent_hint = use_urgent_hint
+        self.enable_load_modulation = enable_load_modulation
+        if tau_alpha is not None:
+            self.alpha = alpha
+            self.tau_alpha = tau_alpha
+            self.calibration_source = "fixed_manual"
+        else:
+            path = artifact_path or DEFAULT_CALIBRATION_ARTIFACT
+            if path.is_file():
+                artifact = load_calibration_artifact(path)
+                dataset_hash = artifact.get("dataset_hash") or hashlib.sha256(
+                    json.dumps(artifact["labeled_scores"]).encode()
+                ).hexdigest()
+                self.calibrate_from_labeled_scores(
+                    artifact["labeled_scores"], alpha, dataset_hash, artifact.get("config_hash", ""),
+                )
+                self.calibration_source = f"artifact:{dataset_hash}"
+            else:
+                self.calibrate_from_labeled_scores(_BUILTIN_REFERENCE, alpha)
+                self.calibration_source = "builtin_reference"
         self.rho_knee = rho_knee
         self.load_gamma = load_gamma
         self._recent_bigrams: deque[set[str]] = deque(maxlen=window_size)
         self.bias = self.DEFAULT_BIAS
         self.weights = self.DEFAULT_WEIGHTS
+
+    @property
+    def tau_drop(self) -> float:
+        return self.tau_alpha
+
+    @classmethod
+    def from_artifact_or_default(
+        cls, alpha: float = 0.03, artifact_path: Path | None = None, enabled: bool = True
+    ) -> ConformalWakeGate:
+        return cls(alpha=alpha, artifact_path=artifact_path, enabled=enabled)
 
     def reset_stream_state(self) -> None:
         self._recent_bigrams.clear()
@@ -149,6 +192,7 @@ class ConformalWakeGate:
         self,
         env: SignalEnvelope,
         active_matters: dict[str, MatterState],
+        use_urgent_hint: bool = True,
     ) -> WakeFeatures:
         text = env.observed_text.strip()
         grams = _char_bigrams(text)
@@ -168,7 +212,8 @@ class ConformalWakeGate:
         polarity_shift = min(1.0, polarity_hits * 0.65)
 
         alert_hits = len(_ALERT_STRUCT_RE.findall(text))
-        alert_severity = min(1.0, (0.75 if env.urgent_hint else 0.0) + alert_hits * 0.45)
+        hinted = self.use_urgent_hint and use_urgent_hint and env.urgent_hint
+        alert_severity = min(1.0, (0.75 if hinted else 0.0) + alert_hits * 0.45)
 
         # Entity overlap against active Matter Graph nodes (completely domain-agnostic!)
         graph_overlap = 0.0
@@ -206,17 +251,21 @@ class ConformalWakeGate:
         env: SignalEnvelope,
         active_matters: dict[str, MatterState],
         utilization_rho: float = 0.0,
+        use_urgent_hint: bool = True,
     ) -> WakeDecision:
-        feat = self.extract_features(env, active_matters)
+        feat = self.extract_features(env, active_matters, use_urgent_hint)
         s = self.score_features(feat)
-        tau_eff = min(
-            0.88,
-            self.tau_alpha + self.load_gamma * max(0.0, utilization_rho - self.rho_knee),
-        )
+        tau_defer = self.tau_drop
+        if self.enable_load_modulation:
+            tau_defer = min(0.90, self.tau_drop + self.load_gamma * max(0.0, utilization_rho - self.rho_knee))
 
-        if s < self.tau_alpha:
+        critical = (
+            feat.alert_severity >= 0.55 or feat.polarity_shift >= 0.60
+            or (self.use_urgent_hint and use_urgent_hint and env.urgent_hint)
+        )
+        if self.enabled and s < self.tau_drop:
             action = WakeAction.DROP_NOISE
-        elif s < tau_eff and not env.urgent_hint and feat.alert_severity < 0.55:
+        elif self.enabled and s < tau_defer and not critical:
             action = WakeAction.DEFER_DIGEST
         else:
             action = WakeAction.WAKE_NOW
@@ -225,7 +274,7 @@ class ConformalWakeGate:
             action=action,
             score=s,
             tau_alpha=self.tau_alpha,
-            tau_effective=tau_eff,
+            tau_effective=tau_defer,
             utilization_rho=utilization_rho,
             features=feat,
         )
@@ -234,39 +283,62 @@ class ConformalWakeGate:
         self,
         labeled_scores: list[tuple[float, bool]],
         alpha: float,
+        dataset_hash: str = "",
+        config_hash: str = "",
     ) -> ConformalCalibrationResult:
-        """
-        Split Conformal Risk Control calibration:
-        Finds the highest threshold `tau_alpha` guaranteeing finite-sample FNR <= alpha on positives.
-        """
+        """CRC Eq. (4), with loss 1{score < tau} on exchangeable positives and B=1."""
         if not 0.0 < alpha < 1.0:
             raise ValueError("alpha must be in (0, 1)")
         positives = sorted(s for s, is_pos in labeled_scores if is_pos)
-        if not positives:
-            raise ValueError("Calibration set must contain at least one positive state-changing sample.")
-
+        negatives = [s for s, is_pos in labeled_scores if not is_pos]
         m = len(positives)
-        # Finite-sample conformal order statistic index: floor(alpha * (m + 1))
-        raw_idx = int(math.floor(alpha * (m + 1)))
-        if raw_idx <= 0:
-            # Conservative finite-sample margin slightly below minimum observed positive score
-            tau = max(0.05, positives[0] * 0.92)
-        else:
-            clamped = min(m, raw_idx)
-            tau = positives[clamped - 1]
-
+        k_max = math.floor(alpha * (m + 1) - 1.0 + 1e-12)
+        fallback = m == 0 or k_max < 0
+        tau = 0.0 if fallback else positives[min(m - 1, k_max)]
         self.alpha = alpha
         self.tau_alpha = tau
+        self.calibration_source = "labeled_scores"
 
-        missed_pos = sum(1 for s in positives if s < tau)
-        suppressed_total = sum(1 for s, _ in labeled_scores if s < tau)
-        emp_fnr = missed_pos / m
-        emp_supp = suppressed_total / len(labeled_scores)
+        missed_pos = sum(s < tau for s in positives)
+        dropped_neg = sum(s < tau for s in negatives)
+        fnr = missed_pos / m if m else 0.0
+        suppression = (missed_pos + dropped_neg) / len(labeled_scores) if labeled_scores else 0.0
         return ConformalCalibrationResult(
             alpha=alpha,
             num_calibration=len(labeled_scores),
             num_positives=m,
-            tau_alpha=round(tau, 4),
-            empirical_fnr=round(emp_fnr, 4),
-            empirical_suppression_rate=round(emp_supp, 4),
+            tau_alpha=tau,
+            empirical_fnr=fnr,
+            empirical_suppression_rate=suppression,
+            permanent_drop_fnr=fnr,
+            true_negative_filter_rate=dropped_neg / len(negatives) if negatives else 0.0,
+            overall_wake_suppression_rate=suppression,
+            pass_all_fallback=fallback,
+            theoretical_bound_valid=not fallback,
+            dataset_hash=dataset_hash,
+            config_hash=config_hash,
         )
+
+
+def save_calibration_artifact(
+    path: Path, labeled_scores: list[tuple[float, bool]], alphas: tuple[float, ...],
+    dataset_hash: str, metadata: dict,
+) -> None:
+    """Store scores for exact recalibration, plus precomputed results for inspection."""
+    config_hash = metadata.get("config_hash") or hashlib.sha256(
+        json.dumps(metadata, sort_keys=True).encode()
+    ).hexdigest()
+    gate = ConformalWakeGate(tau_alpha=0.0)
+    results = [gate.calibrate_from_labeled_scores(labeled_scores, a, dataset_hash, config_hash) for a in alphas]
+    artifact = {
+        "dataset_hash": dataset_hash, "config_hash": config_hash, "metadata": metadata,
+        "labeled_scores": labeled_scores,
+        "thresholds": {str(r.alpha): r.tau_alpha for r in results},
+        "results": [asdict(r) for r in results],
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(artifact, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def load_calibration_artifact(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))

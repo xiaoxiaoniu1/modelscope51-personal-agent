@@ -17,6 +17,9 @@ _POLICY_TRIGGER_CUES = (
     "立刻告诉",
     "立即提醒",
     "立即通知",
+    "时提醒",
+    "不要提醒",
+    "别提醒",
 )
 
 _TTL_PATTERNS: list[tuple[re.Pattern[str], int]] = [
@@ -28,28 +31,64 @@ _TTL_PATTERNS: list[tuple[re.Pattern[str], int]] = [
 ]
 
 
+_FAILURE = (
+    "失败", "报错", "异常", "故障", "退", "崩溃", "超时", "错误", "禁止", "oom", "fail",
+    "error", "broken", "denied", "alert", "99%", "100%", "告警", "exited", "killed", "failed", "failure",
+)
+_SUCCESS = (
+    "全部通过", "均通过", "测试通过", "构建成功", "运行正常", "已恢复正常", "无异常",
+    "all passed", "succeeded", "healthy", "成功", "通过", "恢复正常", "success", "passed",
+)
+_CANCELLED = ("取消", "不开了", "已作废", "cancel", "cancelled", "canceled")
+_CHANGED = ("变动", "变化", "变更", "改期", "调整", "改为", "改到", "改至", "updated", "reverted", "reopened")
+_CONDITIONS = {
+    "failure": (_FAILURE, _SUCCESS),
+    "success": (_SUCCESS, _FAILURE),
+    "cancelled": (_CANCELLED, ("恢复", "重开", "照常")),
+    "changed": (_CHANGED, ()),
+}
+_NEGATION = re.compile(r"(?:未|没有|无|没|并非|不是|不|非|\bnot|\bno)\s*$", re.I)
+_STATUS_SUFFIXES = [
+    re.escape(cue) for cues, _ in _CONDITIONS.values() for cue in cues
+    if cue not in ("构建成功", "测试通过")
+]
+_STATUS_SUFFIX = re.compile(r"(?:\s*(?:" + "|".join(_STATUS_SUFFIXES) + r"|情况|消息|提醒|通知|状态|时|了))+$", re.I)
+
+
 def expand_topic_keywords(raw_topics: list[str]) -> list[str]:
-    """Normalize compound NL topic phrases (e.g. '航班登机口变动', 'GitHub CI 失败') into atomic match tokens."""
+    """Separate subject words from predicates without a domain-specific noun list."""
     out: list[str] = []
-
-    def _add(tok: str) -> None:
-        t = tok.strip()
-        if len(t) >= 2 and t not in out:
-            out.append(t)
-
-    for item in raw_topics:
-        cleaned = re.sub(r"(变动|变化|失败|报错|异常|情况|消息|提醒|通知|状态)$", "", item.strip()).strip()
-        if not cleaned:
-            continue
-        _add(cleaned)
-        # Split ASCII words (e.g. "GitHub CI" -> "GitHub", "CI")
-        for ascii_tok in re.findall(r"[A-Za-z0-9_#-]{2,}", cleaned):
-            _add(ascii_tok)
-        # Split common domain compound nouns in CJK (e.g. "航班登机口" -> "航班", "登机口"; "3090服务器" -> "3090", "服务器")
-        for known in ("组会", "面试", "一面", "服务器", "3090", "航班", "登机口", "导师", "容器"):
-            if known in cleaned:
-                _add(known)
+    for item in re.split(r"[、/]", "、".join(raw_topics)):
+        cleaned = _STATUS_SUFFIX.sub("", item.strip()).strip()
+        for token in [cleaned, *re.findall(r"[A-Za-z0-9_#-]+|[\u4e00-\u9fff]+", cleaned)]:
+            if len(token) >= 2 and token not in out:
+                out.append(token)
     return out
+
+
+def _contains_status(text: str, cues: tuple[str, ...] | list[str]) -> bool:
+    if not cues:
+        return False
+    # Consume the entire status so its suffix cannot match again after a negation.
+    pattern = "|".join(map(re.escape, sorted(cues, key=len, reverse=True)))
+    return any(not _NEGATION.search(text[:m.start()]) for m in re.finditer(pattern, text, re.I))
+
+
+def topic_exception(keywords: list[str], polarity: str | None) -> PolicyException:
+    required, excluded = _CONDITIONS.get(polarity or "", ((), ()))
+    return PolicyException(
+        kind_prefix="topic.ast", action=ActionRoute.NOTIFY, keywords=keywords,
+        required_polarity=polarity if required else None,
+        required_status_cues=list(required), excluded_status_cues=list(excluded),
+    )
+
+
+def _matches_status(exc: PolicyException, delta: MatterDelta) -> bool:
+    required, excluded = _CONDITIONS.get(exc.required_polarity or "", ((), ()))
+    required = exc.required_status_cues or required
+    excluded = exc.excluded_status_cues or excluded
+    text = f"{delta.matter_key} {delta.new_summary} {delta.change_kind.value}"
+    return not _contains_status(text, excluded) and (not required or _contains_status(text, required))
 
 
 def looks_like_policy_instruction(text: str) -> bool:
@@ -79,46 +118,28 @@ def parse_policy_instruction(
         default_action = ActionRoute.DIGEST
 
     focus_keywords: list[str] = []
-    for kw in ("组会", "面试", "一面", "评审会", "会议", "日程", "服务器", "3090", "报错", "CI", "GitHub", "航班", "登机口", "导师"):
-        if kw.lower() in text.lower():
-            focus_keywords.append(kw)
-    # Also dynamically extract quoted or "只提醒我<X>和<Y>" noun phrases for unseen domains!
-    m_focus = re.search(r"只提醒(?:我)?([^，,。；;]+)", text)
-    if m_focus:
-        phrase = re.sub(r"(变动|变化|失败|报错|异常|情况|消息)$", "", m_focus.group(1).strip())
-        for seg in re.split(r"[、和与及或/]+", phrase):
-            seg = seg.strip()
-            if 2 <= len(seg) <= 16 and seg not in focus_keywords:
-                focus_keywords.append(seg)
-
-    focus_keywords = expand_topic_keywords(focus_keywords)
-
+    excluded_keywords: list[str] = []
     exceptions: list[PolicyException] = []
-    if focus_keywords:
-        exceptions.append(
-            PolicyException(
-                kind_prefix="topic.ast",
-                action=ActionRoute.NOTIFY,
-                keywords=focus_keywords,
+    for clause in re.split(r"[，,。；;]", text):
+        negative = re.search(r"(?:忽略|不要提醒|别提醒|屏蔽)(?:我)?(.+)", clause)
+        if negative:
+            excluded_keywords.extend(expand_topic_keywords(re.split(r"[、和与及或/]", negative[1])))
+            continue
+        focus = re.search(r"(?:只提醒|立即提醒|立即通知|立刻告诉|保留)(?:我)?(.+)", clause)
+        if not focus:
+            focus = re.search(r"(.+?)时(?:立即)?(?:提醒|通知)", clause)
+        if not focus:
+            continue
+        for part in re.split(r"[、和与及或/]+", focus[1]):
+            polarity = next(
+                (name for name, (cues, _) in _CONDITIONS.items() if _contains_status(part, cues)), None
             )
-        )
-    if any(k in text for k in ("组会", "面试", "一面", "会议", "改期", "取消", "变动")):
-        exceptions.append(
-            PolicyException(
-                kind_prefix="meeting.",
-                action=ActionRoute.NOTIFY,
-                keywords=focus_keywords or ["组会", "面试", "一面", "会议"],
-            )
-        )
-    if any(k.lower() in text.lower() for k in ("服务器", "3090", "报错", "告警", "容器", "ci", "github")):
-        exceptions.append(
-            PolicyException(
-                kind_prefix="incident.",
-                action=ActionRoute.NOTIFY,
-                keywords=focus_keywords or ["3090", "服务器", "CUDA", "容器", "CI"],
-            )
-        )
-    exceptions.append(PolicyException(kind_prefix="urgent.", action=ActionRoute.NOTIFY))
+            topics = expand_topic_keywords([part])
+            if topics or (polarity and not exceptions):
+                exceptions.append(topic_exception(topics, polarity))
+                focus_keywords.extend(kw for kw in topics if kw not in focus_keywords)
+    if "只提醒" not in text:
+        exceptions.append(PolicyException(kind_prefix="urgent.", action=ActionRoute.NOTIFY))
 
     expires_at = (now_ms + ttl_ms) if ttl_ms is not None else None
     return PolicyRule(
@@ -128,6 +149,7 @@ def parse_policy_instruction(
         default_action=default_action,
         exceptions=exceptions,
         focus_keywords=focus_keywords,
+        excluded_keywords=excluded_keywords,
         created_at_ms=now_ms,
         expires_at_ms=expires_at,
         raw_instruction=text.strip(),
@@ -167,21 +189,43 @@ class PolicyEngine:
             ChangeKind.NOISE_FOLDED,
             ChangeKind.UNCHANGED,
             ChangeKind.STALE_IGNORED,
+            ChangeKind.CONFLICT,
         ):
             return ActionRoute.IGNORE, rule
 
-        # Domain-general Policy AST keyword predicate match across summary & matter_key
-        haystack = f"{delta.matter_key} {delta.new_summary}".lower()
-        if rule.focus_keywords and any(kw.lower() in haystack for kw in rule.focus_keywords):
+        if rule.scope not in ("*", delta.scope):
             return ActionRoute.NOTIFY, rule
 
-        for exc in rule.exceptions:
-            if delta.kind_tag.startswith(exc.kind_prefix):
-                if (
-                    not exc.keywords
-                    or any(k.lower() in haystack for k in exc.keywords)
-                    or delta.matter_key.startswith("meeting:")
-                ):
-                    return exc.action, rule
+        haystack = f"{delta.matter_key} {delta.new_summary}".lower()
 
+        def matches(words: list[str]) -> bool:
+            return any(word.lower() in haystack for word in words)
+
+        excluded = [kw.lower() for kw in rule.excluded_keywords if kw.lower() in haystack]
+        # Check scoped predicates before any unconditional focus or urgency shortcut.
+        matching = []
+        conditional = []
+        covered = False
+        for exc in rule.exceptions:
+            if exc.keywords and not matches(exc.keywords):
+                continue
+            covered |= bool(exc.keywords)
+            if exc.kind_prefix != "topic.ast" and not delta.kind_tag.startswith(exc.kind_prefix):
+                continue
+            if excluded and not any(
+                kw.lower() in haystack and all(x in kw.lower() and x != kw.lower() for x in excluded)
+                for kw in exc.keywords
+            ):
+                continue
+            if exc.required_polarity or exc.required_status_cues or exc.excluded_status_cues or exc.exclude_keywords:
+                conditional.append(exc)
+            else:
+                matching.append(exc)
+        for exc in conditional or matching:
+            if not matches(exc.exclude_keywords) and _matches_status(exc, delta):
+                return exc.action, rule
+        if excluded:
+            return ActionRoute.IGNORE, rule
+        if not covered and not conditional and matches(rule.focus_keywords):
+            return ActionRoute.NOTIFY, rule
         return rule.default_action, rule

@@ -32,10 +32,7 @@ DEFAULT_WHISPER_MODEL = REPO_ROOT / "models" / "ggml-small-q5_1.bin"
 VISION_SWIFT_SRC = REPO_ROOT / "scripts" / "macos_vision_ocr.swift"
 VISION_BIN_CACHE = REPO_ROOT / "models" / "macos_vision_ocr"
 
-WHISPER_INITIAL_PROMPT = (
-    "以下是普通话日常、办公与出行语音：组会、科研楼、201会议室、302会议室、九点半、十点、"
-    "3090服务器、共享盘、显存、CUDA、AI Agent实习一面、腾讯会议、顺丰冷链、CA1502航班、登机口B12、C05、GitHub PR。"
-)
+WHISPER_INITIAL_PROMPT = ""
 
 
 @dataclass(slots=True)
@@ -199,7 +196,9 @@ def run_ocr(image_path: Path) -> tuple[str, str]:
     return txt, eng
 
 
-def run_whisper_asr(audio_path: Path, model_path: Path | None = None) -> tuple[str, str]:
+def run_whisper_asr(
+    audio_path: Path, model_path: Path | None = None, initial_prompt: str = ""
+) -> tuple[str, str]:
     rms = compute_wav_rms(audio_path)
     if rms < 35.0:
         return "", "vad-silence-gate"
@@ -207,24 +206,10 @@ def run_whisper_asr(audio_path: Path, model_path: Path | None = None) -> tuple[s
     w_bin = shutil.which("whisper-cli") or shutil.which("whisper-cpp")
     m_path = model_path or DEFAULT_WHISPER_MODEL
     if w_bin is not None and m_path.exists():
-        proc = subprocess.run(
-            [
-                w_bin,
-                "-m",
-                str(m_path),
-                "-f",
-                str(audio_path),
-                "-l",
-                "zh",
-                "-nt",
-                "-np",
-                "--prompt",
-                WHISPER_INITIAL_PROMPT,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        args = [w_bin, "-m", str(m_path), "-f", str(audio_path), "-l", "zh", "-nt", "-np"]
+        if initial_prompt.strip():
+            args.extend(["--prompt", initial_prompt.strip()])
+        proc = subprocess.run(args, check=True, capture_output=True, text=True)
         return _clean_asr_text(proc.stdout), "whisper.cpp"
 
     try:
@@ -232,7 +217,7 @@ def run_whisper_asr(audio_path: Path, model_path: Path | None = None) -> tuple[s
 
         wm = WhisperModel("small", device="auto", compute_type="int8")
         segments, _ = wm.transcribe(
-            str(audio_path), language="zh", initial_prompt=WHISPER_INITIAL_PROMPT
+            str(audio_path), language="zh", initial_prompt=initial_prompt.strip() or None
         )
         text = "".join(seg.text for seg in segments)
         return _clean_asr_text(text), "faster-whisper"
@@ -262,8 +247,12 @@ def _normalize_for_text_diff(text: str) -> str:
 class MultimodalPerceptionPipeline:
     """Stateful perception preprocessor with Two-Tier Visual Denoising, Coarse-to-Fine ROI Recheck & Whisper ASR."""
 
-    def __init__(self, whisper_model_path: Path | None = None, confidence_threshold: float = 0.82) -> None:
+    def __init__(
+        self, whisper_model_path: Path | None = None, confidence_threshold: float = 0.82,
+        whisper_prompt: str = "",
+    ) -> None:
         self.whisper_model_path = whisper_model_path
+        self.whisper_prompt = whisper_prompt
         self.confidence_threshold = confidence_threshold
         self._prev_pixel_sha_by_source: dict[str, str] = {}
         self._prev_norm_ocr_by_source: dict[str, str] = {}
@@ -368,7 +357,7 @@ class MultimodalPerceptionPipeline:
             )
 
         if env.modality == Modality.AUDIO:
-            asr_text, engine_name = run_whisper_asr(media_path, self.whisper_model_path)
+            asr_text, engine_name = run_whisper_asr(media_path, self.whisper_model_path, self.whisper_prompt)
             elapsed_ms = max(1, int((time.monotonic_ns() - t0) / 1_000_000))
             new_env = SignalEnvelope.from_dict(
                 {
