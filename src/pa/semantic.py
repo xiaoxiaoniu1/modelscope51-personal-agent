@@ -9,7 +9,8 @@ from typing import Any
 from pa.model import GenerationRequest, PriorityModelGateway
 from pa.policy import expand_topic_keywords, parse_policy_instruction, topic_exception
 from pa.reducer import (
-    _CANCEL_CUES, _REOPEN_CUES, _REVERT_CUES, apply_versioned_op, match_tracked_matter, select_effective_time,
+    _CANCEL_CUES, _REOPEN_CUES, _REVERT_CUES, apply_versioned_op, extract_location,
+    match_tracked_matter, select_effective_time, strip_ui,
 )
 from pa.schema import ActionRoute, ChangeKind, MatterDelta, MatterState, PolicyException, PolicyRule, SignalEnvelope
 
@@ -290,10 +291,27 @@ async def extract_universal_matter_ops(
                 key = matched[0]
         urgency = op.get("urgency")
         tag = "urgent.semantic" if urgency == "critical" else "topic.ast"
+        src_text = " ".join(strip_ui(e.observed_text) for e in sources).strip()
+        raw_sched = (op.get("scheduled_time") or "").strip()
+        if raw_sched.isdigit():
+            sched = select_effective_time(src_text) or ""
+        else:
+            sched = raw_sched
+        raw_loc = (op.get("location") or "").strip()
+        other_text = " ".join(e.observed_text for e in batch if e not in sources).lower()
+        if raw_loc and len(batch) > 1 and raw_loc.lower() not in src_text.lower() and raw_loc.lower() in other_text:
+            loc = extract_location(src_text) or ""
+        else:
+            loc = raw_loc
+        op_kind = op["op"]
+        if op_kind == "upsert" and any(c in src_text.lower() for c in _CANCEL_CUES) and not any(
+            c in src_text.lower() for c in (*_REVERT_CUES, *_REOPEN_CUES)
+        ):
+            op_kind = "cancel"
+        summary = (op.get("notify_text") or "").strip()
         delta = apply_versioned_op(
             matters, sources, matter_key=key, title=(op.get("title") or key).strip(),
-            op=op["op"], sched=(op.get("scheduled_time") or "").strip(),
-            loc=(op.get("location") or "").strip(), summary=(op.get("notify_text") or "").strip(),
+            op=op_kind, sched=sched, loc=loc, summary=summary,
             kind_tag="chat.general" if urgency == "low" else tag,
             urgent=urgency == "critical" or any(e.urgent_hint for e in sources),
         )

@@ -488,9 +488,14 @@ class MatterReducer:
                 detail = text.replace(title, "").strip(" 已，,。！!").lower()
                 if detail not in _CANCEL_CUES:
                     summary = text if title in text and "取消" in text else f"{title} 已取消：{text}"
-            elif not (sched or loc) and (is_alert or _ALERT_RE.search(text) or _URGENT_RE.search(text)):
+            elif not (sched or loc):
                 snippet = text[-320:] if len(text) > 360 else text
                 summary = snippet if title in snippet else f"{title}: {snippet}"
+            elif (role_m := re.search(r"检票口|登机口|站台", text)) and loc:
+                role = role_m[0]
+                loc_display = loc if loc.startswith(role) else f"{role} {loc}"
+                parts = [title, *( [f"时间 {sched}"] if sched else [] ), loc_display]
+                summary = " · ".join(parts)
             if not ambiguous:
                 self._last_active_meeting_key = matter_key
         elif is_alert:

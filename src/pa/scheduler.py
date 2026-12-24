@@ -505,8 +505,9 @@ class PersonalAgentRuntime:
             context = self._snapshot(asked)
             req = GenerationRequest(
                 self._next_req_id("chat"), self.trace_id, "chat_qa", "foreground",
-                "你是常驻个人助理。依据当前最新事项状态简洁准确回答用户问题。",
-                f"当前事项快照:\n{context}\n\n用户提问: {turn.text}", max_tokens=96, preemptible=False,
+                "你是常驻个人助理。依据当前事项快照用紧凑的一两句中文直接列出所有相关最新事实、具体时间地点、"
+                "编号与原文错误码（如OOM/显存等），不输出多余客套或建议。",
+                f"当前事项快照:\n{context}\n\n用户提问: {turn.text}", max_tokens=220, preemptible=False,
             )
             res = await self.execute(req, priority_rank=0, deadline_ms=turn.deadline_ms, slack_ms=500)
             u = res.usage
@@ -544,10 +545,13 @@ class PersonalAgentRuntime:
         purpose = "signal_batch" if window else "signal_direct"
         req = GenerationRequest(
             self._next_req_id("judge"), self.trace_id, purpose, "background",
-            '你是个人助理。按当前规则判断输入。无需立即提醒时仅输出 {"action":"ignore"} 或 '
-            '{"action":"digest"}。需要立即提醒时，合并输出简明中文提醒，保留具体时间、地点或故障信息。',
+            "你是个人助理。按当前规则判断输入：凡涉及日程/会议/面试/出行/就诊/取件的时间或地点变更、"
+            "系统故障告警、紧急事项或当前规则指定关注的主题，必须直接输出一句简明中文提醒"
+            "（完整保留原文编号、错误码如OOM/显存及最新时间地点）；"
+            '仅当输入为纯附和（如收到/+1）时输出 {"action":"ignore"}；'
+            '仅当输入为与关注主题无关的普通闲聊或一般资讯时输出 {"action":"digest"}。',
             f"当前规则(v{rule.policy_rev}): {rule.raw_instruction}\n" + "\n".join(lines),
-            max_tokens=110 if window else 96, preemptible=False,
+            max_tokens=160 if window else 110, preemptible=False,
         )
         urgent = any(e.urgent_hint or re.search(r"紧急|告警|失败|取消|urgent|failed", e.observed_text, re.I)
                      for e in batch)
@@ -707,8 +711,8 @@ class PersonalAgentRuntime:
             self._dispatched[key] = delta.rev
         req = GenerationRequest(
             self._next_req_id("matter"), self.trace_id, "signal_matter", "background",
-            "你是事件驱动个人助理。输出一句简明中文提醒，保留具体事项名及最新时间、地点或故障信息。",
-            self._notify_prompt(delta, rule), max_tokens=72,
+            "你是事件驱动个人助理。输出一句简明中文提醒，完整保留具体事项名、原文编号/错误码（如OOM/显存/百分比）及最新时间、地点或故障信息。",
+            self._notify_prompt(delta, rule), max_tokens=96,
             bound_matter_key=key, bound_matter_rev=delta.rev, bound_policy_rev=rule.policy_rev,
             recovery_validator=self._make_recovery_validator(delta),
         )
