@@ -1,0 +1,155 @@
+{
+  "strata": {
+    "parametric/red_0": 3,
+    "parametric/red_35": 3,
+    "parametric/red_70": 3,
+    "parametric/red_90": 3
+  },
+  "paired_blocks": 24,
+  "draws": 2000,
+  "seed": 51,
+  "results": {
+    "matter/vs/direct/token_saving": {
+      "estimate": 0.7850023503541466,
+      "ci95": [
+        0.7720544936577913,
+        0.7964353431930223
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_on_time_critical_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_eventual_critical_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_false_interruptions": {
+      "estimate": -16.666666666666668,
+      "ci95": [
+        -16.75,
+        -16.5
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_chat_ttft_p50_ms": {
+      "estimate": -33161.625,
+      "ci95": [
+        -36597.625,
+        -30300.25
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_digest_recall": {
+      "estimate": -0.16666666666666666,
+      "ci95": [
+        -0.25,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/token_saving": {
+      "estimate": 0.6877375251965931,
+      "ci95": [
+        0.6861125513500579,
+        0.6893906251242852
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_on_time_critical_recall": {
+      "estimate": 0.8333333333333334,
+      "ci95": [
+        0.6666666666666666,
+        0.9583333333333334
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_eventual_critical_recall": {
+      "estimate": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_false_interruptions": {
+      "estimate": -16.0,
+      "ci95": [
+        -16.166666666666668,
+        -15.833333333333334
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_chat_ttft_p50_ms": {
+      "estimate": -34434.291666666664,
+      "ci95": [
+        -38069.541666666664,
+        -31600.083333333332
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_digest_recall": {
+      "estimate": -0.25,
+      "ci95": [
+        -0.25,
+        -0.25
+      ],
+      "valid_draws": 2000
+    }
+  },
+  "redundancy_curve": {
+    "0": {
+      "direct_tokens": 61557,
+      "custom_window_tokens": 26476,
+      "matter_tokens": 20952,
+      "custom_window_saving": 0.5698945692610101,
+      "matter_saving": 0.6596325356986208
+    },
+    "35": {
+      "direct_tokens": 62278,
+      "custom_window_tokens": 22196,
+      "matter_tokens": 15141,
+      "custom_window_saving": 0.6435980603102219,
+      "matter_saving": 0.7568804393204663
+    },
+    "70": {
+      "direct_tokens": 63359,
+      "custom_window_tokens": 16398,
+      "matter_tokens": 13171,
+      "custom_window_saving": 0.7411890970501429,
+      "matter_saving": 0.7921210877696934
+    },
+    "90": {
+      "direct_tokens": 63832,
+      "custom_window_tokens": 13316,
+      "matter_tokens": 4706,
+      "custom_window_saving": 0.7913898984835193,
+      "matter_saving": 0.9262752224589548
+    }
+  }
+}

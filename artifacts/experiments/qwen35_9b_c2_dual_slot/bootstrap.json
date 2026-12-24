@@ -1,0 +1,244 @@
+{
+  "strata": {
+    "blind_test/regular": 6,
+    "dev/regular": 5,
+    "dev/boundary": 1
+  },
+  "paired_blocks": 36,
+  "draws": 2000,
+  "seed": 51,
+  "results": {
+    "custom_window/vs/direct/token_saving": {
+      "estimate": 0.45114682683739815,
+      "ci95": [
+        0.32480932451988886,
+        0.5385554080393209
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_on_time_critical_recall": {
+      "estimate": -0.36250000000000004,
+      "ci95": [
+        -0.5986111111111111,
+        -0.15416666666666667
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_false_interruptions": {
+      "estimate": -1.0,
+      "ci95": [
+        -1.25,
+        -0.75
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_chat_ttft_p50_ms": {
+      "estimate": -3024.5454545454545,
+      "ci95": [
+        -3841.3611111111113,
+        -2142.909090909091
+      ],
+      "valid_draws": 2000
+    },
+    "custom_window/vs/direct/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/token_saving": {
+      "estimate": 0.6516022573512426,
+      "ci95": [
+        0.4829280735844669,
+        0.7748092138160508
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_on_time_critical_recall": {
+      "estimate": 0.05972222222222222,
+      "ci95": [
+        -0.12083333333333332,
+        0.275
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_false_interruptions": {
+      "estimate": -1.5833333333333333,
+      "ci95": [
+        -2.1666666666666665,
+        -1.0833333333333333
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_chat_accuracy": {
+      "estimate": 0.12121212121212122,
+      "ci95": [
+        0.027777777777777776,
+        0.22727272727272727
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_chat_ttft_p50_ms": {
+      "estimate": -213.72727272727272,
+      "ci95": [
+        -1451.2333333333333,
+        984.25
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_digest_recall": {
+      "estimate": -0.07142857142857142,
+      "ci95": [
+        -0.21428571428571427,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "direct_priority/vs/direct/token_saving": {
+      "estimate": 0.00046863139830366496,
+      "ci95": [
+        -2.950070064167143e-05,
+        0.0013577998932596813
+      ],
+      "valid_draws": 2000
+    },
+    "direct_priority/vs/direct/delta_on_time_critical_recall": {
+      "estimate": -0.016203703703703703,
+      "ci95": [
+        -0.03472222222222222,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "direct_priority/vs/direct/delta_false_interruptions": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "direct_priority/vs/direct/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "direct_priority/vs/direct/delta_chat_ttft_p50_ms": {
+      "estimate": -3088.2727272727275,
+      "ci95": [
+        -3924.8055555555557,
+        -2194.0333333333333
+      ],
+      "valid_draws": 2000
+    },
+    "direct_priority/vs/direct/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        -0.13333333333333333,
+        0.13333333333333333
+      ],
+      "valid_draws": 2000
+    },
+    "deterministic_no_crc/vs/direct/token_saving": {
+      "estimate": 0.7062473185703442,
+      "ci95": [
+        0.5712595672982129,
+        0.7999233583976297
+      ],
+      "valid_draws": 2000
+    },
+    "deterministic_no_crc/vs/direct/delta_on_time_critical_recall": {
+      "estimate": 0.06898148148148148,
+      "ci95": [
+        -0.07453703703703703,
+        0.23333333333333334
+      ],
+      "valid_draws": 2000
+    },
+    "deterministic_no_crc/vs/direct/delta_false_interruptions": {
+      "estimate": -1.5833333333333333,
+      "ci95": [
+        -2.1666666666666665,
+        -1.0833333333333333
+      ],
+      "valid_draws": 2000
+    },
+    "deterministic_no_crc/vs/direct/delta_chat_accuracy": {
+      "estimate": 0.07575757575757576,
+      "ci95": [
+        0.0,
+        0.16666666666666666
+      ],
+      "valid_draws": 2000
+    },
+    "deterministic_no_crc/vs/direct/delta_chat_ttft_p50_ms": {
+      "estimate": -491.2121212121212,
+      "ci95": [
+        -1574.0,
+        544.3636363636364
+      ],
+      "valid_draws": 2000
+    },
+    "deterministic_no_crc/vs/direct/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "chat_only/vs/direct/delta_on_time_critical_recall": {
+      "estimate": -0.8333333333333334,
+      "ci95": [
+        -1.0,
+        -0.6666666666666666
+      ],
+      "valid_draws": 2000
+    },
+    "chat_only/vs/direct/delta_false_interruptions": {
+      "estimate": -1.75,
+      "ci95": [
+        -2.25,
+        -1.25
+      ],
+      "valid_draws": 2000
+    },
+    "chat_only/vs/direct/delta_chat_accuracy": {
+      "estimate": 0.015151515151515152,
+      "ci95": [
+        0.0,
+        0.045454545454545456
+      ],
+      "valid_draws": 2000
+    },
+    "chat_only/vs/direct/delta_chat_ttft_p50_ms": {
+      "estimate": -3204.939393939394,
+      "ci95": [
+        -4053.733333333333,
+        -2292.8333333333335
+      ],
+      "valid_draws": 2000
+    },
+    "chat_only/vs/direct/delta_digest_recall": {
+      "estimate": -0.8809523809523809,
+      "ci95": [
+        -1.0,
+        -0.7222222222222222
+      ],
+      "valid_draws": 2000
+    }
+  }
+}

@@ -1,0 +1,852 @@
+{
+  "strata": {
+    "blind_test/regular": 6,
+    "dev/regular": 5,
+    "dev/boundary": 1
+  },
+  "paired_blocks": 12,
+  "draws": 2000,
+  "seed": 51,
+  "results": {
+    "matter/vs/direct/token_saving": {
+      "estimate": 0.6129850066351086,
+      "ci95": [
+        0.4001468428781204,
+        0.7552872860635697
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_on_time_critical_recall": {
+      "estimate": 0.06388888888888888,
+      "ci95": [
+        -0.11666666666666665,
+        0.25833333333333336
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_critical_recall": {
+      "estimate": 0.06388888888888888,
+      "ci95": [
+        -0.11666666666666665,
+        0.25833333333333336
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_false_interruptions": {
+      "estimate": -1.6666666666666667,
+      "ci95": [
+        -2.25,
+        -1.0833333333333333
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_chat_accuracy": {
+      "estimate": 0.07575757575757576,
+      "ci95": [
+        -0.09090909090909091,
+        0.2166666666666667
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_chat_ttft_p50_ms": {
+      "estimate": -5300.272727272727,
+      "ci95": [
+        -8441.181818181818,
+        -2677.5833333333335
+      ],
+      "valid_draws": 2000
+    },
+    "matter/vs/direct/delta_digest_recall": {
+      "estimate": -0.07142857142857142,
+      "ci95": [
+        -0.21428571428571427,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_wake_gate/vs/matter/token_saving": {
+      "estimate": -0.13270214943705216,
+      "ci95": [
+        -0.370199100834939,
+        0.020531858474126863
+      ],
+      "valid_draws": 2000
+    },
+    "no_wake_gate/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.18333333333333335,
+      "ci95": [
+        -0.43333333333333335,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_wake_gate/vs/matter/delta_critical_recall": {
+      "estimate": -0.18333333333333335,
+      "ci95": [
+        -0.43333333333333335,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_wake_gate/vs/matter/delta_false_interruptions": {
+      "estimate": 0.08333333333333333,
+      "ci95": [
+        0.0,
+        0.25
+      ],
+      "valid_draws": 2000
+    },
+    "no_wake_gate/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_wake_gate/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 73.45454545454545,
+      "ci95": [
+        -238.91666666666666,
+        477.8181818181818
+      ],
+      "valid_draws": 2000
+    },
+    "no_wake_gate/vs/matter/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_outbox_recheck/vs/matter/token_saving": {
+      "estimate": -0.010798362333674483,
+      "ci95": [
+        -0.049526330454165546,
+        0.012300123001230068
+      ],
+      "valid_draws": 2000
+    },
+    "no_outbox_recheck/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.016666666666666663,
+      "ci95": [
+        -0.016666666666666663,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_outbox_recheck/vs/matter/delta_critical_recall": {
+      "estimate": -0.016666666666666663,
+      "ci95": [
+        -0.016666666666666663,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_outbox_recheck/vs/matter/delta_false_interruptions": {
+      "estimate": 0.3333333333333333,
+      "ci95": [
+        0.08333333333333333,
+        0.6666666666666666
+      ],
+      "valid_draws": 2000
+    },
+    "no_outbox_recheck/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_outbox_recheck/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": -85.0909090909091,
+      "ci95": [
+        -228.9090909090909,
+        51.083333333333336
+      ],
+      "valid_draws": 2000
+    },
+    "no_outbox_recheck/vs/matter/delta_digest_recall": {
+      "estimate": -0.07142857142857142,
+      "ci95": [
+        -0.2222222222222222,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_version_aware_recovery/vs/matter/token_saving": {
+      "estimate": -0.010951893551688796,
+      "ci95": [
+        -0.02683829277190064,
+        0.00046517809675705735
+      ],
+      "valid_draws": 2000
+    },
+    "no_version_aware_recovery/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.016666666666666663,
+      "ci95": [
+        -0.016666666666666663,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_version_aware_recovery/vs/matter/delta_critical_recall": {
+      "estimate": -0.016666666666666663,
+      "ci95": [
+        -0.016666666666666663,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_version_aware_recovery/vs/matter/delta_false_interruptions": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_version_aware_recovery/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_version_aware_recovery/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": -46.90909090909091,
+      "ci95": [
+        -117.25,
+        32.833333333333336
+      ],
+      "valid_draws": 2000
+    },
+    "no_version_aware_recovery/vs/matter/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_stream_abort/vs/matter/token_saving": {
+      "estimate": 0.12231320368474918,
+      "ci95": [
+        0.04014552753732281,
+        0.19875482701552527
+      ],
+      "valid_draws": 2000
+    },
+    "no_stream_abort/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.041666666666666664,
+      "ci95": [
+        -0.25,
+        0.16666666666666666
+      ],
+      "valid_draws": 2000
+    },
+    "no_stream_abort/vs/matter/delta_critical_recall": {
+      "estimate": -0.041666666666666664,
+      "ci95": [
+        -0.25,
+        0.16666666666666666
+      ],
+      "valid_draws": 2000
+    },
+    "no_stream_abort/vs/matter/delta_false_interruptions": {
+      "estimate": 0.08333333333333333,
+      "ci95": [
+        0.0,
+        0.25
+      ],
+      "valid_draws": 2000
+    },
+    "no_stream_abort/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_stream_abort/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 1763.090909090909,
+      "ci95": [
+        647.0,
+        3281.6
+      ],
+      "valid_draws": 2000
+    },
+    "no_stream_abort/vs/matter/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_frame_diff/vs/matter/token_saving": {
+      "estimate": -0.0019447287615148579,
+      "ci95": [
+        -0.005342902711323871,
+        0.0006478082487583192
+      ],
+      "valid_draws": 2000
+    },
+    "no_frame_diff/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.016666666666666663,
+      "ci95": [
+        -0.016666666666666663,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_frame_diff/vs/matter/delta_critical_recall": {
+      "estimate": -0.016666666666666663,
+      "ci95": [
+        -0.016666666666666663,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_frame_diff/vs/matter/delta_false_interruptions": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_frame_diff/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_frame_diff/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 75.63636363636364,
+      "ci95": [
+        -23.272727272727273,
+        215.54545454545453
+      ],
+      "valid_draws": 2000
+    },
+    "no_frame_diff/vs/matter/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_prefix_cache/vs/matter/token_saving": {
+      "estimate": -0.0769191402251792,
+      "ci95": [
+        -0.09413954537762992,
+        -0.06169065747790814
+      ],
+      "valid_draws": 2000
+    },
+    "no_prefix_cache/vs/matter/delta_on_time_critical_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_prefix_cache/vs/matter/delta_critical_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_prefix_cache/vs/matter/delta_false_interruptions": {
+      "estimate": 0.08333333333333333,
+      "ci95": [
+        0.0,
+        0.25
+      ],
+      "valid_draws": 2000
+    },
+    "no_prefix_cache/vs/matter/delta_chat_accuracy": {
+      "estimate": -0.045454545454545456,
+      "ci95": [
+        -0.1,
+        0.045454545454545456
+      ],
+      "valid_draws": 2000
+    },
+    "no_prefix_cache/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": -48.90909090909091,
+      "ci95": [
+        -295.25,
+        205.1
+      ],
+      "valid_draws": 2000
+    },
+    "no_prefix_cache/vs/matter/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "llm_policy/vs/matter/token_saving": {
+      "estimate": -0.015967246673490365,
+      "ci95": [
+        -0.08484511597352062,
+        0.06801723754942468
+      ],
+      "valid_draws": 2000
+    },
+    "llm_policy/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.125,
+      "ci95": [
+        -0.2916666666666667,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "llm_policy/vs/matter/delta_critical_recall": {
+      "estimate": -0.125,
+      "ci95": [
+        -0.2916666666666667,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "llm_policy/vs/matter/delta_false_interruptions": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "llm_policy/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "llm_policy/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 31.09090909090909,
+      "ci95": [
+        -37.63636363636363,
+        118.45454545454545
+      ],
+      "valid_draws": 2000
+    },
+    "llm_policy/vs/matter/delta_digest_recall": {
+      "estimate": -0.2857142857142857,
+      "ci95": [
+        -0.625,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_matter_versioning/vs/matter/token_saving": {
+      "estimate": -0.14933469805527122,
+      "ci95": [
+        -0.27483530961791836,
+        -0.08280471710162196
+      ],
+      "valid_draws": 2000
+    },
+    "no_matter_versioning/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.1625,
+      "ci95": [
+        -0.32916666666666666,
+        -0.0375
+      ],
+      "valid_draws": 2000
+    },
+    "no_matter_versioning/vs/matter/delta_critical_recall": {
+      "estimate": -0.1625,
+      "ci95": [
+        -0.32916666666666666,
+        -0.0375
+      ],
+      "valid_draws": 2000
+    },
+    "no_matter_versioning/vs/matter/delta_false_interruptions": {
+      "estimate": 0.6666666666666666,
+      "ci95": [
+        0.3333333333333333,
+        1.0833333333333333
+      ],
+      "valid_draws": 2000
+    },
+    "no_matter_versioning/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_matter_versioning/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 724.2727272727273,
+      "ci95": [
+        189.1818181818182,
+        1351.1666666666667
+      ],
+      "valid_draws": 2000
+    },
+    "no_matter_versioning/vs/matter/delta_digest_recall": {
+      "estimate": 0.07142857142857142,
+      "ci95": [
+        0.0,
+        0.21428571428571427
+      ],
+      "valid_draws": 2000
+    },
+    "fixed_tau_gate/vs/matter/token_saving": {
+      "estimate": -0.06100307062436028,
+      "ci95": [
+        -0.29618954567659994,
+        0.07180681091938279
+      ],
+      "valid_draws": 2000
+    },
+    "fixed_tau_gate/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.08333333333333333,
+      "ci95": [
+        -0.25,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "fixed_tau_gate/vs/matter/delta_critical_recall": {
+      "estimate": -0.08333333333333333,
+      "ci95": [
+        -0.25,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "fixed_tau_gate/vs/matter/delta_false_interruptions": {
+      "estimate": 0.16666666666666666,
+      "ci95": [
+        0.0,
+        0.3333333333333333
+      ],
+      "valid_draws": 2000
+    },
+    "fixed_tau_gate/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "fixed_tau_gate/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 368.90909090909093,
+      "ci95": [
+        -78.66666666666667,
+        1102.6666666666667
+      ],
+      "valid_draws": 2000
+    },
+    "fixed_tau_gate/vs/matter/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_roi_recheck/vs/matter/token_saving": {
+      "estimate": 0.01914022517911973,
+      "ci95": [
+        -0.0028126464920048555,
+        0.0473531382622292
+      ],
+      "valid_draws": 2000
+    },
+    "no_roi_recheck/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.09999999999999999,
+      "ci95": [
+        -0.26666666666666666,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_roi_recheck/vs/matter/delta_critical_recall": {
+      "estimate": -0.09999999999999999,
+      "ci95": [
+        -0.26666666666666666,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_roi_recheck/vs/matter/delta_false_interruptions": {
+      "estimate": 0.16666666666666666,
+      "ci95": [
+        0.0,
+        0.4166666666666667
+      ],
+      "valid_draws": 2000
+    },
+    "no_roi_recheck/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_roi_recheck/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 11.636363636363637,
+      "ci95": [
+        -237.5,
+        287.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_roi_recheck/vs/matter/delta_digest_recall": {
+      "estimate": 0.07142857142857142,
+      "ci95": [
+        0.0,
+        0.21428571428571427
+      ],
+      "valid_draws": 2000
+    },
+    "with_source_priors/vs/matter/token_saving": {
+      "estimate": -0.04298874104401218,
+      "ci95": [
+        -0.11783500238435862,
+        0.00045398828710219163
+      ],
+      "valid_draws": 2000
+    },
+    "with_source_priors/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.05833333333333333,
+      "ci95": [
+        -0.14166666666666666,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "with_source_priors/vs/matter/delta_critical_recall": {
+      "estimate": -0.05833333333333333,
+      "ci95": [
+        -0.14166666666666666,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "with_source_priors/vs/matter/delta_false_interruptions": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "with_source_priors/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "with_source_priors/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 160.1818181818182,
+      "ci95": [
+        -0.7,
+        340.3636363636364
+      ],
+      "valid_draws": 2000
+    },
+    "with_source_priors/vs/matter/delta_digest_recall": {
+      "estimate": -0.07142857142857142,
+      "ci95": [
+        -0.2222222222222222,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_load_modulation/vs/matter/token_saving": {
+      "estimate": -0.002098259979529171,
+      "ci95": [
+        -0.005375687232742843,
+        0.0010948705315596552
+      ],
+      "valid_draws": 2000
+    },
+    "no_load_modulation/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.016666666666666663,
+      "ci95": [
+        -0.016666666666666663,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_load_modulation/vs/matter/delta_critical_recall": {
+      "estimate": -0.016666666666666663,
+      "ci95": [
+        -0.016666666666666663,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_load_modulation/vs/matter/delta_false_interruptions": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_load_modulation/vs/matter/delta_chat_accuracy": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_load_modulation/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 95.72727272727273,
+      "ci95": [
+        -73.2,
+        365.2
+      ],
+      "valid_draws": 2000
+    },
+    "no_load_modulation/vs/matter/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "generic_openai/vs/matter/token_saving": {
+      "estimate": -0.2559877175025589,
+      "ci95": [
+        -0.42000709471443765,
+        -0.12211371348175115
+      ],
+      "valid_draws": 2000
+    },
+    "generic_openai/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.7513888888888888,
+      "ci95": [
+        -0.8972222222222221,
+        -0.5638888888888889
+      ],
+      "valid_draws": 2000
+    },
+    "generic_openai/vs/matter/delta_critical_recall": {
+      "estimate": -0.7513888888888888,
+      "ci95": [
+        -0.8972222222222221,
+        -0.5638888888888889
+      ],
+      "valid_draws": 2000
+    },
+    "generic_openai/vs/matter/delta_false_interruptions": {
+      "estimate": 1.9166666666666667,
+      "ci95": [
+        1.5,
+        2.4166666666666665
+      ],
+      "valid_draws": 2000
+    },
+    "generic_openai/vs/matter/delta_chat_accuracy": {
+      "estimate": -0.33333333333333337,
+      "ci95": [
+        -0.5416666666666667,
+        -0.15
+      ],
+      "valid_draws": 2000
+    },
+    "generic_openai/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 3778.2727272727275,
+      "ci95": [
+        1995.1666666666667,
+        5680.454545454545
+      ],
+      "valid_draws": 2000
+    },
+    "generic_openai/vs/matter/delta_digest_recall": {
+      "estimate": -0.8095238095238095,
+      "ci95": [
+        -1.0,
+        -0.5
+      ],
+      "valid_draws": 2000
+    },
+    "no_event_time_watermark/vs/matter/token_saving": {
+      "estimate": -0.013561924257932345,
+      "ci95": [
+        -0.03546386973402105,
+        -0.002036558712497527
+      ],
+      "valid_draws": 2000
+    },
+    "no_event_time_watermark/vs/matter/delta_on_time_critical_recall": {
+      "estimate": -0.11388888888888889,
+      "ci95": [
+        -0.28055555555555556,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_event_time_watermark/vs/matter/delta_critical_recall": {
+      "estimate": -0.11388888888888889,
+      "ci95": [
+        -0.28055555555555556,
+        -0.016666666666666663
+      ],
+      "valid_draws": 2000
+    },
+    "no_event_time_watermark/vs/matter/delta_false_interruptions": {
+      "estimate": 0.16666666666666666,
+      "ci95": [
+        0.0,
+        0.4166666666666667
+      ],
+      "valid_draws": 2000
+    },
+    "no_event_time_watermark/vs/matter/delta_chat_accuracy": {
+      "estimate": -0.022727272727272728,
+      "ci95": [
+        -0.06818181818181818,
+        0.0
+      ],
+      "valid_draws": 2000
+    },
+    "no_event_time_watermark/vs/matter/delta_chat_ttft_p50_ms": {
+      "estimate": 143.72727272727272,
+      "ci95": [
+        -12.7,
+        338.7
+      ],
+      "valid_draws": 2000
+    },
+    "no_event_time_watermark/vs/matter/delta_digest_recall": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "valid_draws": 2000
+    }
+  }
+}
