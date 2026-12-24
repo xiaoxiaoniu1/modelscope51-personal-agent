@@ -8,15 +8,19 @@ from typing import Any
 
 from pa.model import GenerationRequest, PriorityModelGateway
 from pa.policy import expand_topic_keywords, parse_policy_instruction, topic_exception
-from pa.reducer import _CANCEL_CUES, _REOPEN_CUES, _REVERT_CUES, apply_versioned_op, select_effective_time
+from pa.reducer import (
+    _CANCEL_CUES, _REOPEN_CUES, _REVERT_CUES, apply_versioned_op, match_tracked_matter, select_effective_time,
+)
 from pa.schema import ActionRoute, ChangeKind, MatterDelta, MatterState, PolicyException, PolicyRule, SignalEnvelope
 
 SEMANTIC_EXTRACTOR_SYSTEM_PROMPT = (
     "你是事项状态归纳器。按时间顺序逐条提取所有独立事项的每次变更，保留同一事项的中间步骤。"
     "每个操作的source_event_ids只填写直接支持该操作的信号别名。无关信号填noop。\n"
     "新建或变更用upsert，取消用cancel，恢复原值用revert，取消后重开用reopen，无法消解的矛盾用conflict。\n"
-    "同一事项沿用原matter_key，新事项按category:entity-slug命名，区分不同主体。"
-    "notify_text写35字内中文提醒，包含事项名、最新状态及已知的时间和地点。"
+    "同一事项必须沿用已有matter_key；新事项依据具体主体生成唯一短键，严禁不同主体共用同一键。"
+    "notify_text写35字内中文提醒，包含事项名、最新状态及已知的时间和地点。\n"
+    '仅输出合法JSON对象，包含字段operations（元素含op,source_event_ids,matter_key,title,'
+    'scheduled_time,location,urgency,notify_text），不要输出多余解释。'
 )
 
 _OP_KINDS = ["upsert", "revert", "cancel", "reopen", "conflict", "noop"]
@@ -65,7 +69,9 @@ POLICY_COMPILER_SYSTEM_PROMPT = (
     "提取有效期 ttl_minutes（分钟整数，未提则填 60）、默认路由 default_route（digest/silent_record/ignore/notify）、"
     "提取需要提醒的主题名词notify_topics和排除的主题excluded_topics。"
     "condition_polarity填any（不限）、failure（失败或异常）、success（成功）或cancelled（取消）。"
-    "仅用户允许紧急事项例外时将allow_critical_override设为true。"
+    "仅用户允许紧急事项例外时将allow_critical_override设为true。\n"
+    '仅输出合法JSON对象：{"ttl_minutes":60,"default_route":"digest","notify_topics":[],'
+    '"condition_polarity":"any","excluded_topics":[],"allow_critical_override":false}。'
 )
 
 _POLICY_ROUTES = ["notify", "digest", "silent_record", "ignore"]
@@ -271,7 +277,17 @@ async def extract_universal_matter_ops(
 
     outputs = []
     for _, _, _, sources, op in sorted(bound):
-        key = _sanitize_key(op.get("matter_key") or op.get("title") or "")
+        raw_key = (op.get("matter_key") or "").strip()
+        if not raw_key or any(p in raw_key.lower() for p in ("entity-slug", ":slug", "category:")):
+            raw_key = f"topic:{_sanitize_key(op.get('title') or '')}"
+        key = _sanitize_key(raw_key)
+        if key not in matters and matters:
+            probe = f"{op.get('title', '')} {op.get('notify_text', '')} {' '.join(e.observed_text for e in sources)}"
+            matched = match_tracked_matter(
+                probe, ((m.matter_key, m.title, m.scope) for m in matters.values()), sources[0].scope
+            )
+            if matched and not matched[2]:
+                key = matched[0]
         urgency = op.get("urgency")
         tag = "urgent.semantic" if urgency == "critical" else "topic.ast"
         delta = apply_versioned_op(
