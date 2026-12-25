@@ -395,15 +395,24 @@ class PersonalAgentRuntime:
         self._record(env.event_id, "wake", gate.action, score=gate.score,
                      tau_drop=gate.tau_alpha, tau_defer=gate.tau_defer)
         confidence, minimum = perception_confidence(env)
-        low_conf_media = (env.modality in (Modality.IMAGE, Modality.AUDIO)
-                          and (confidence < 0.82 or minimum < 0.35) and not is_low_value_ack(env.observed_text))
+        marginal_audio = (
+            confidence < 0.82 and gate.action == WakeAction.DROP_NOISE
+            and not re.search(r"成功|正常|完成|已同步", env.observed_text)
+        )
+        low_conf_media = (
+            (env.modality == Modality.AUDIO and (
+                confidence < 0.50 or minimum < 0.35 or bool(env.metadata.get("asr_rechecked")) or marginal_audio
+            ))
+            or (env.modality == Modality.IMAGE and confidence < 0.25)
+        ) and not is_low_value_ack(env.observed_text)
         rule = self._last_rule
         scoped = low_conf_media and any(
             m.scope == env.scope and not m.matter_key.startswith("thread:") for m in self.reducer.matters.values()
         )
         key, title, ambiguous = self.reducer.resolve_matter(env)
         tracked = self.reducer.matters.get(key)
-        uncertain = low_conf_media and (tracked is not None or scoped or bool(rule.exceptions or rule.focus_keywords))
+        uncertain = (low_conf_media and not key.startswith("incident:")
+                     and (tracked is not None or scoped or bool(rule.exceptions or rule.focus_keywords)))
         # Also retain marginal media when independent scope and user focus both support review.
         preserve = (uncertain and len(env.observed_text.strip()) >= 4
                     and (confidence < 0.50 or minimum < 0.35 or (scoped and bool(rule.focus_keywords)))

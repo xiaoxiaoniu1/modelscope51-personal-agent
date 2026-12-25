@@ -300,7 +300,8 @@ def apply_versioned_op(
         delta.change_kind = ChangeKind.STALE_IGNORED
         return delta
     min_conf, min_tok_conf = map(min, zip(*(perception_confidence(e) for e in sources)))
-    weak = min_conf < 0.50 or min_tok_conf < 0.35
+    image_only = all(e.modality == Modality.IMAGE for e in sources)
+    weak = (min_conf < 0.25) if image_only else (min_conf < 0.50 or min_tok_conf < 0.35)
     if state and not state.matter_key.startswith("thread:") and weak and not stage_b_confirmed:
         text = " ".join(e.observed_text for e in sources)
         candidate = _pending_evidence(state, text, op, loc, sched, min_conf < 0.50 or min_tok_conf < 0.25)
@@ -332,7 +333,7 @@ def apply_versioned_op(
         matters[matter_key] = state
     changed = delta.changed_fields
     if state.pending_conflict:
-        if not stage_b_confirmed and min_conf < 0.75:
+        if not stage_b_confirmed and min_conf < (0.25 if image_only else 0.75):
             return delta
         if stage_b_confirmed or sched or loc or op in ("cancel", "reopen") or (summary and summary != previous):
             changed["pending_conflict"] = (state.pending_conflict, "")
