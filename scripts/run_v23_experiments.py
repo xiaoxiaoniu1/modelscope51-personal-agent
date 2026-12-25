@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""v2.3 Phase 0 paired experiments with explicit perception and post-run diagnostics."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import fcntl
+import hashlib
+import json
+import os
+import platform
+import random
+import subprocess
+import sys
+import time
+from dataclasses import asdict
+from datetime import datetime, timezone
+from importlib import import_module
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from pa import evaluator, streambench
+from pa.replay import load_trace_bundle, run_replay
+from pa.schema import Modality
+from pa.wake_gate import DEFAULT_CALIBRATION_ARTIFACT
+
+ROOT = Path(__file__).resolve().parents[1]
+# Reuse the frozen pairing, dataset checks, endpoint warmup and summaries, including under runpy.
+sys.path.insert(0, str(ROOT / "scripts"))
+try:
+    v22 = import_module("run_v22_experiments")
+finally:
+    sys.path.pop(0)
+
+BATCHES = (
+    "batch1_s1_s12_seed51", "batch1_parametric8", "batch1_oracle_asr_diag",
+    "batch1_public_windows", "batch2_s1_s12_seeds52_53", "batch3_stress_300s", "batch4_challenge_v1",
+)
+
+
+def sanitize_endpoint_models(value):
+    """Keep model names and snapshot identifiers without exposing server directories."""
+    if isinstance(value, dict):
+        return {k: sanitize_endpoint_models(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [sanitize_endpoint_models(v) for v in value]
+    if isinstance(value, str) and Path(value).is_absolute():
+        parts = Path(value).parts
+        start = next((i for i, part in enumerate(parts) if part.startswith("models--")), len(parts) - 1)
+        return "<SERVER_MODEL_CACHE>/" + "/".join(parts[start:])
+    return value
+
+
+def build_plan(args: argparse.Namespace) -> dict:
+    plan = v22.build_plan(args)
+    for name, batch in plan["selected_batches"].items():
+        # The separate oracle control consumes the supplied observations, never an event-ID lookup.
+        mode = "oracle" if name == "batch1_oracle_asr_diag" else args.perception_mode
+        batch["perception_mode"] = mode
+        if name == "batch1_parametric8":
+            batch["output"] = "parametric8_real_asr" if mode == "live" else f"parametric8_{mode}"
+        elif name == "batch1_oracle_asr_diag":
+            batch["output"] = "parametric8_oracle_asr_diag"
+        elif name != "batch1_public_windows":
+            batch["output"] = f"{name}_{mode}"
+    return plan
+
+
+def write_batch_metadata(out: Path, batch: str, meta: dict) -> None:
+    path = out / f"metadata_{batch}.json"
+    v22.write_json(path, meta)
+    index_path = out / "batches_index.json"
+    # Two independently launched batches must not lose each other's index entries.
+    with index_path.open("a+", encoding="utf-8") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        stream.seek(0)
+        index = json.loads(stream.read() or "{}")
+        index[batch] = {"metadata": path.name, "updated_at_utc": meta["updated_at_utc"],
+                        "git_commit": meta["git_commit"]}
+        stream.truncate(0)
+        print(json.dumps(index, ensure_ascii=False, indent=2), file=stream)
+
+
+async def execute_scored_trace_set(
+    paths: list[Path], variants: list[str], seeds: list[int], out_jsonl: Path, *,
+    backend_cfg: dict, commit: str, perception_mode: str = "live",
+    share_audio_sha_cache: bool = True, sample_interval_ms: int = 0,
+) -> list[dict]:
+    if perception_mode != "live" and "real_asr" in out_jsonl.name:
+        raise ValueError("real_asr requires perception_mode='live'")
+    rows = []
+    completed = set()
+    if out_jsonl.is_file():
+        for line in out_jsonl.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if (rec.get("perception_mode") != perception_mode or rec.get("git_commit") != commit
+                    or rec.get("share_audio_sha_cache") != share_audio_sha_cache
+                    or rec["metadata"]["backend_kind"] != backend_cfg["backend_kind"]
+                    or rec["model_id"] != backend_cfg["model_id"]):
+                raise ValueError(f"Incompatible existing runs in {out_jsonl.name}")
+            rows.append(rec)
+            completed.add((int(rec["seed"]), rec["trace_id"], rec["variant"]))
+
+    # Only the audio cache crosses trace boundaries. Frame history is always trace-local.
+    audio_cache = {} if share_audio_sha_cache else None
+    for seed_idx, seed in enumerate(seeds):
+        ordered = paths.copy()
+        random.Random(seed).shuffle(ordered)
+        for trace_idx, path in enumerate(ordered):
+            preview = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+            tid = preview["trace_id"]
+            order = [v for v in v22.rotated(variants, seed_idx + trace_idx) if (seed, tid, v) not in completed]
+            if not order:
+                continue
+            dataset_hash = v22.dataset_sha(preview, path)
+            bundle = load_trace_bundle(path, perception_mode=perception_mode, audio_cache=audio_cache)
+            _, events, _, _, pstats = bundle
+            live_media = perception_mode == "live" and any(
+                e.modality in (Modality.IMAGE, Modality.AUDIO) for e in events
+            )
+            if live_media and not pstats:
+                raise RuntimeError(f"Missing live perception records for {tid}")
+            for variant in order:
+                policy, pre, short = v22.VARIANT_SPECS[variant]
+                start = time.monotonic()
+                rep = await run_replay(
+                    path, policy, concurrency=1, db_path=":memory:", max_context_tokens=600,
+                    conformal_alpha=0.03, enable_policy_prerouting=pre, enable_urgent_short_path=short,
+                    preloaded_bundle=bundle, perception_mode=perception_mode, git_commit=commit,
+                    dataset_hash=dataset_hash, sample_interval_ms=sample_interval_ms, **backend_cfg,
+                )
+                wall_ms = int((time.monotonic() - start) * 1000)
+                if live_media and rep.perception_calls <= 0:
+                    raise RuntimeError(f"Zero live perception calls for {tid} {variant}")
+                if backend_cfg["backend_kind"] == "openai" and rep.mock_simulated_tokens:
+                    raise RuntimeError(f"Mock tokens detected in real OpenAI run: {tid} {variant}")
+                gold = evaluator.load_gold(path)
+                inputs = gold, rep.outbox_items, rep.chat_replies
+                rec = {
+                    "seed": seed, "variant": variant, "perception_mode": perception_mode,
+                    "share_audio_sha_cache": share_audio_sha_cache,
+                    "oracle_asr_diagnostic": perception_mode == "oracle", "wall_elapsed_ms": wall_ms,
+                    "git_commit": commit, "dataset_sha256": dataset_hash,
+                    "spacing_diagnostic": asdict(evaluator.evaluate_run_spacing_diagnostic(*inputs)),
+                    "semantic_diagnostics": asdict(evaluator.evaluate_run_semantic_diagnostics(*inputs)),
+                    **asdict(rep),
+                }
+                v22.append_jsonl(out_jsonl, rec)
+                rows.append(rec)
+                completed.add((seed, tid, variant))
+                print(f"[v2.3] seed={seed} trace={tid} variant={variant} perception={perception_mode} "
+                      f"perception_calls={rep.perception_calls} tokens={rep.total_tokens} "
+                      f"eventual={rep.eventual_critical_recall} qa={rep.chat_accuracy} wall={wall_ms}ms", flush=True)
+    return rows
+
+
+async def async_main(args: argparse.Namespace) -> None:
+    if args.require_clean_git or not args.dry_run:
+        dirty = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"],
+                                        cwd=ROOT, text=True).strip()
+        if args.require_clean_git and dirty:
+            raise SystemExit("--require-clean-git: tracked files have uncommitted changes")
+    plan = build_plan(args)
+    if args.dry_run:
+        print(json.dumps(plan, ensure_ascii=False, indent=2))
+        return
+
+    batches = plan["selected_batches"]
+    if "batch1_public_windows" in batches and not args.public_streams_dir:
+        raise SystemExit("--public-streams-dir is required for batch1_public_windows")
+    out = Path(args.out_dir).expanduser().resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    sources = [*sorted((ROOT / "src/pa").glob("*.py")), Path(__file__).resolve(),
+               Path(v22.__file__).resolve(), DEFAULT_CALIBRATION_ARTIFACT]
+    endpoint_models, warmup = None, []
+    if args.backend == "openai":
+        endpoint_models = sanitize_endpoint_models(v22.probe_vllm_endpoint(args.base_url))
+        warmup = await v22.warmup_triton(args.base_url, args.model)
+
+    public_args = vars(args).copy()
+    for key in ("out_dir", "public_streams_dir"):
+        if public_args[key]:
+            public_args[key] = Path(public_args[key]).name
+    write_batch_metadata(out, args.batch, {
+        "experiment_version": "v2.3", "git_commit": commit, "git_clean": not dirty,
+        "platform": platform.platform(), "args": public_args, "plan": plan,
+        "endpoint_models": endpoint_models, "warmup": warmup,
+        "source_sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
+        "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+    })
+    backend_cfg = dict(backend_kind=args.backend, model_id=args.model, base_url=args.base_url,
+                       backend_profile="vllm", api_key=os.getenv("PA_API_KEY", "EMPTY"), speedup=args.speedup)
+    for name, batch in batches.items():
+        if name == "batch1_public_windows":
+            streams = Path(args.public_streams_dir).expanduser().resolve()
+            # StreamBench keeps private replay logs outside Git, including for the default output directory.
+            cost_root = streams.parent if out.is_relative_to(ROOT) else out
+            port = urlsplit(args.base_url).port if args.backend == "openai" else None
+            await streambench.replay_streams(streams, cost_root / f"public_cost_{time.time_ns()}",
+                                            methods=args.variants, local_port=port, model=args.model)
+            continue
+        if name in ("batch1_parametric8", "batch1_oracle_asr_diag"):
+            paths = v22.discover_parametric_8()
+        elif name == "batch3_stress_300s":
+            paths = [ROOT / "benchmarks/stress" / tid for tid in batch["traces"]]
+        elif name == "batch4_challenge_v1":
+            paths = v22.discover_challenge_v1()
+        else:
+            paths = v22.discover_s1_s12()
+        stem = batch["output"]
+        rows = await execute_scored_trace_set(
+            paths, args.variants, batch["seeds"], out / f"{stem}.jsonl",
+            backend_cfg=backend_cfg, commit=commit, perception_mode=batch["perception_mode"],
+            share_audio_sha_cache=args.share_audio_sha_cache,
+            sample_interval_ms=250 if name == "batch3_stress_300s" else 0,
+        )
+        v22.write_json(out / f"summary_{stem}.json", v22.summarize_scored_rows(rows, args.variants))
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--batch", default=BATCHES[0], choices=("all", *BATCHES))
+    p.add_argument("--variants", nargs="+", default=list(v22.VARIANT_SPECS), choices=list(v22.VARIANT_SPECS))
+    p.add_argument("--backend", choices=["mock", "openai"], default="openai")
+    p.add_argument("--base-url", default="http://127.0.0.1:18029/v1")
+    p.add_argument("--model", default="qwen3.5-9b")
+    p.add_argument("--speedup", type=float, default=1.0)
+    p.add_argument("--out-dir", default=str(ROOT / "artifacts/experiments/qwen35_9b_v23_eval"))
+    p.add_argument("--public-streams-dir", help="Path to outside-repo semi-synthetic public streams folder")
+    p.add_argument("--perception-mode", choices=["live", "cached", "oracle"], default="live",
+                   help="Perception for scored batches. The separate oracle diagnostic always uses oracle.")
+    p.add_argument("--share-audio-sha-cache", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--require-clean-git", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    asyncio.run(async_main(p.parse_args()))
+
+
+if __name__ == "__main__":
+    main()

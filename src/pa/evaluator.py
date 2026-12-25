@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from statistics import median
 from typing import Iterable
@@ -397,3 +397,164 @@ def evaluate_run_spacing_diagnostic(
     for reply in replies:
         reply["reply"] = normalize_cjk_alnum_spacing(reply.get("reply", ""))
     return evaluate_run(key, entries, replies)
+
+
+@dataclass(slots=True)
+class SemanticDiagnosticReport:
+    strict_eventual_recall: float | None = None
+    spacing_eventual_recall: float | None = None
+    format_only_notify_miss_count: int = 0
+    strict_chat_accuracy: float | None = None
+    spacing_chat_accuracy: float | None = None
+    format_only_chat_miss_count: int = 0
+    contradictory_chat_ids: list[str] = field(default_factory=list)
+    contradictory_chat_count: int = 0
+    non_contradictory_strict_chat_accuracy: float | None = None
+    non_contradictory_spacing_chat_accuracy: float | None = None
+    digest_claimed_evidence_count: int = 0
+    expected_digest_count: int = 0
+    strict_digest_body_covered: int = 0
+    spacing_digest_body_covered: int = 0
+    claimed_but_uncovered_digest_ids: list[str] = field(default_factory=list)
+
+
+def _matched_notify_ids(gold: dict, entries: list[dict], *, spacing: bool) -> set[str]:
+    """Recover identities, since net recall deltas can hide simultaneous gains and losses."""
+    expected = gold.get("expected_matters")
+    forbidden = gold.get("forbidden_notifications", [])
+    if expected is None:
+        expected = [_legacy_matter(_spacing_item(m) if spacing else m, i)
+                    for i, m in enumerate(gold.get("required_notifications", []))]
+    elif spacing:
+        expected = [_spacing_item(m) for m in expected]
+    if spacing:
+        forbidden = [_spacing_item(r) for r in forbidden]
+    matters = [m for m in expected if m.get("expected_action", "notify") == "notify"]
+    matched = set()
+    for entry in entries:
+        if entry["status"] != "delivered" or entry["route"] != ActionRoute.NOTIFY:
+            continue
+        if spacing:
+            entry = dict(entry, content=normalize_cjk_alnum_spacing(entry["content"]))
+        if _forbidden(entry, forbidden):
+            continue
+        clauses = analyze_clauses(entry["content"])
+        contexts = _contexts(clauses, matters)
+        candidates = []
+        for matter in matters:
+            context = contexts[matter["matter_id"]] if len(matters) > 1 else None
+            ok, conflict = _verify(matter, clauses, context)
+            if conflict:
+                break  # A contradiction invalidates the entire merged interruption.
+            if (ok and _actual_ms(entry) >= matter.get("earliest_valid_time_ms", 0)
+                    and all(ref in entry.get("evidence_refs", []) for ref in matter.get("evidence_requirements", []))):
+                candidates.append(matter)
+        else:
+            groups = {m["allowed_merge_group"] for m in candidates if m.get("allowed_merge_group")}
+            if len(groups) <= 1:
+                matched.update(m["matter_id"] for m in candidates)
+    return matched
+
+
+_ABSENCE = re.compile(
+    r"未在快照中?提供|(?P<snapshot>快照中?未(?:包含|提供|记录))|"
+    r"(?:没有|暂无|无).{0,12}?(?:记录|时间|地点|位置|信息)|"
+    r"(?:时间|地点|位置|信息|记录)(?:并)?未(?:提供|记录|给出)"
+)
+_SECONDARY_ATTRIBUTE = re.compile(
+    r"结束时间|截止时间|持续时间|时长|联系方式|联系电话|联系人|费用|价格|新的?(?:变动|变更|变化)"
+)
+
+
+def _denies_answer(text: str, answer: dict) -> bool:
+    """Check explicit absence in its own clause, independently of uncertainty elsewhere."""
+    fields = [w for group in _groups(answer) for w in group]
+    for clause in analyze_clauses(text):
+        match = _ABSENCE.search(clause.text)
+        if clause.historical or not match:
+            continue
+        # A named object after the verb limits the denial to that attribute.
+        part = clause.text[match.end():].strip() if match["snapshot"] else clause.text
+        if (match["snapshot"] and part and not re.search(r"时间|几点|地点|位置|领取|取件|记录|信息|安排", part)
+                and not any(_contains(part, w) for w in fields)):
+            continue
+        secondary = _SECONDARY_ATTRIBUTE.search(part)
+        if secondary and not any(secondary.group() in w for w in fields):
+            part = _SECONDARY_ATTRIBUTE.sub("", part)
+            if not re.search(r"时间|几点|地点|位置|领取|取件", part):
+                continue
+        time = re.search(r"时间|几点", part)
+        place = re.search(r"地点|位置", part)
+        if time and not place and not any(_TIME.search(_normalize(w)) or "时间" in w for w in fields):
+            continue
+        if place and not time and all(_TIME.fullmatch(_normalize(w)) for w in fields):
+            continue
+        return True
+    return False
+
+
+def evaluate_run_semantic_diagnostics(
+    gold: dict | str | Path | None, outbox: Iterable[dict | OutboxEntry], chat_replies: Iterable = ()
+) -> SemanticDiagnosticReport:
+    """Post-run attribution only. Keep both original scores and their denominators intact."""
+    if gold is not None and not isinstance(gold, dict):
+        gold = load_gold(gold)
+    if gold is None or gold.get("unscored") is True:
+        return SemanticDiagnosticReport()
+
+    entries = [e if isinstance(e, dict) else asdict(e) for e in outbox]
+    replies = [r if isinstance(r, dict) else asdict(r) for r in chat_replies]
+    strict = evaluate_run(gold, entries, replies)
+    spacing = evaluate_run_spacing_diagnostic(gold, entries, replies)
+    report = SemanticDiagnosticReport(
+        strict_eventual_recall=strict.eventual_critical_recall,
+        spacing_eventual_recall=spacing.eventual_critical_recall,
+        strict_chat_accuracy=strict.chat_accuracy,
+        spacing_chat_accuracy=spacing.chat_accuracy,
+    )
+    if strict.missed_critical_count:
+        report.format_only_notify_miss_count = len(
+            _matched_notify_ids(gold, entries, spacing=True) - _matched_notify_ids(gold, entries, spacing=False)
+        )
+
+    answers = {a["chat_id"]: a for a in gold.get("expected_chat_answers", [])}
+    exact_ids, spaced_ids, contradictory = set(), set(), set()
+    for reply in replies:
+        cid = reply.get("chat_id")
+        if cid not in answers:
+            continue
+        answer = answers[cid]
+        text = reply.get("reply", "")
+        normalized = dict(reply, reply=normalize_cjk_alnum_spacing(text))
+        exact = _score_chat([answer], [reply])[0]
+        spaced = _score_chat([_spacing_item(answer)], [normalized])[0]
+        if exact:
+            exact_ids.add(cid)
+        if spaced:
+            spaced_ids.add(cid)
+        if (exact or spaced) and _denies_answer(text, answer):
+            contradictory.add(cid)
+    report.format_only_chat_miss_count = len(spaced_ids - exact_ids)
+    report.contradictory_chat_ids = [cid for cid in answers if cid in contradictory]
+    report.contradictory_chat_count = len(contradictory)
+    if strict.chat_accuracy is not None:
+        report.non_contradictory_strict_chat_accuracy = len(exact_ids - contradictory) / len(answers)
+        report.non_contradictory_spacing_chat_accuracy = len(spaced_ids - contradictory) / len(answers)
+
+    digests = [e for e in entries if e["status"] == "delivered" and e["route"] == ActionRoute.DIGEST]
+    refs = {ref for entry in digests for ref in entry.get("evidence_refs", [])}
+    bodies = [analyze_clauses(e["content"]) for e in digests]
+    spaced_bodies = [analyze_clauses(normalize_cjk_alnum_spacing(e["content"])) for e in digests]
+    items = gold.get("expected_digest_items", [])
+    report.digest_claimed_evidence_count = len(refs)
+    report.expected_digest_count = len(items)
+    for i, item in enumerate(items):
+        spaced_item = _spacing_item(item)
+        covered = any(_verify(item, clauses)[0] for clauses in bodies)
+        spaced_covered = any(_verify(spaced_item, clauses)[0] for clauses in spaced_bodies)
+        report.strict_digest_body_covered += int(covered)
+        report.spacing_digest_body_covered += int(spaced_covered)
+        required = item.get("evidence_requirements", [])
+        if not (covered or spaced_covered) and refs and (not required or refs.intersection(required)):
+            report.claimed_but_uncovered_digest_ids.append(item.get("matter_id") or f"digest_item_{i}")
+    return report

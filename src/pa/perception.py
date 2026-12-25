@@ -50,12 +50,13 @@ class PerceptionResult:
     min_confidence: float = 1.0
     fine_roi_rechecked: bool = False
     asr_rechecked: bool = False
+    media_sha256: str = ""
+    raw_text: str = ""
 
 
-def compute_file_sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    h.update(path.read_bytes())
-    return f"sha256:{h.hexdigest()[:16]}"
+def compute_file_sha256(path: Path, *, full: bool = False) -> str:
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    return digest if full else f"sha256:{digest[:16]}"
 
 
 def compute_wav_rms(path: Path) -> float:
@@ -239,16 +240,22 @@ def _whisper_cpp_pass(args: list[str], options: list[str]) -> tuple[str, list[fl
         return _clean_asr_text(proc.stdout), []
 
 
+ASRResult = tuple[str, str, float, float, bool]
+ASRWithRaw = tuple[str, str, float, float, bool, str]
+AudioCache = dict[tuple[str, str, float], ASRWithRaw]
+
+
 def _run_whisper_cpp(audio_path: Path, model: Path, binary: str, initial_prompt: str,
-                     low_conf_threshold: float = 0.30, *, cpu: bool = False) -> tuple[str, str, float, float, bool]:
+                     low_conf_threshold: float = 0.30, *, cpu: bool = False) -> ASRWithRaw:
     args = [binary, "-m", str(model), "-f", str(audio_path), "-l", "zh", "-nt", "-np"]
     if cpu:
         args.append("-ng")
     engine = "whisper.cpp-cpu" if cpu else "whisper.cpp"
     prompt = initial_prompt.strip()
     text, probs = _whisper_cpp_pass(args, ["--prompt", prompt] if prompt else [])
+    raw_text = text
     if not probs:
-        return text, engine, 1.0, 1.0, False
+        return text, engine, 1.0, 1.0, False, raw_text
     mean_conf, min_conf = sum(probs) / len(probs), min(probs)
     if min_conf < low_conf_threshold:
         with wave.open(str(audio_path), "rb") as wav:
@@ -260,23 +267,28 @@ def _run_whisper_cpp(audio_path: Path, model: Path, binary: str, initial_prompt:
                 retry, scores = _whisper_cpp_pass(args, options)
             except subprocess.CalledProcessError:
                 # The first pass is usable. Do not start another pair of CPU attempts.
-                return text, engine, mean_conf, min_conf, True
+                return text, engine, mean_conf, min_conf, True, raw_text
             if scores and (mean := sum(scores) / len(scores)) > mean_conf:
                 text, mean_conf, min_conf = retry, mean, min(scores)
-            return text, engine, mean_conf, min_conf, True
-    return text, engine, mean_conf, min_conf, False
+            return text, engine, mean_conf, min_conf, True, raw_text
+    return text, engine, mean_conf, min_conf, False, raw_text
 
 
 def run_whisper_asr_detailed(
     audio_path: Path, model_path: Path | None = None, initial_prompt: str = "", low_conf_threshold: float = 0.30,
-) -> tuple[str, str, float, float, bool]:
+    *, include_raw: bool = False, cpu: bool = False,
+) -> ASRResult | ASRWithRaw:
+    """Preserve the five-value API unless the caller requests the first pass."""
     if compute_wav_rms(audio_path) < 35.0:
-        return "", "vad-silence-gate", 1.0, 1.0, False
+        result = ("", "vad-silence-gate", 1.0, 1.0, False, "")
+        return result if include_raw else result[:5]
 
     w_bin = shutil.which("whisper-cli") or shutil.which("whisper-cpp")
     m_path = model_path or DEFAULT_WHISPER_MODEL
-    if w_bin is not None and m_path.exists():
-        return _run_whisper_cpp(audio_path, m_path, w_bin, initial_prompt, low_conf_threshold)
+    if cpu or (w_bin is not None and m_path.exists()):
+        result = _run_whisper_cpp(audio_path, m_path, w_bin or "whisper-cpp", initial_prompt,
+                                  low_conf_threshold, cpu=cpu)
+        return result if include_raw else result[:5]
 
     try:
         from faster_whisper import WhisperModel  # type: ignore
@@ -285,8 +297,9 @@ def run_whisper_asr_detailed(
         segments, _ = wm.transcribe(
             str(audio_path), language="zh", initial_prompt=initial_prompt.strip() or None
         )
-        text = "".join(seg.text for seg in segments)
-        return _clean_asr_text(text), "faster-whisper", 1.0, 1.0, False
+        text = _clean_asr_text("".join(seg.text for seg in segments))
+        result = (text, "faster-whisper", 1.0, 1.0, False, text)
+        return result if include_raw else result[:5]
     except ImportError as exc:
         raise RuntimeError(
             f"Neither whisper-cli (with {m_path}) nor faster-whisper is installed."
@@ -341,15 +354,28 @@ class MultimodalPerceptionPipeline:
 
     def __init__(
         self, whisper_model_path: Path | None = None, confidence_threshold: float = 0.82,
-        whisper_prompt: str = "",
+        whisper_prompt: str = "", asr_recheck_threshold: float = 0.30,
+        *, audio_cache: AudioCache | None = None,
     ) -> None:
         self.whisper_model_path = whisper_model_path
         self.whisper_prompt = whisper_prompt
+        self.asr_recheck_threshold = asr_recheck_threshold
+        self._audio_cache = audio_cache if audio_cache is not None else {}
         self.confidence_threshold = confidence_threshold
         self._prev_pixel_sha_by_source: dict[str, str] = {}
         self._prev_norm_ocr_by_source: dict[str, str] = {}
         self._prev_semantic_hash_by_source: dict[str, str] = {}
         self._prev_ocr_confidence: dict[str, float] = {}
+
+    def _transcribe(self, path: Path, media_sha256: str, *, cpu: bool = False) -> ASRWithRaw:
+        key = media_sha256, self.whisper_prompt, self.asr_recheck_threshold
+        if key not in self._audio_cache:
+            result = run_whisper_asr_detailed(
+                path, self.whisper_model_path, self.whisper_prompt, self.asr_recheck_threshold,
+                include_raw=True, cpu=cpu,
+            )
+            self._audio_cache[key] = result if len(result) == 6 else (*result, result[0])
+        return self._audio_cache[key]
 
     def process_envelope(
         self,
@@ -377,7 +403,7 @@ class MultimodalPerceptionPipeline:
         t0 = time.monotonic_ns()
 
         if env.modality == Modality.IMAGE:
-            pixel_sha = compute_file_sha256(media_path)
+            pixel_sha = compute_file_sha256(media_path, full=True)
             is_in_order = env.event_time_ms >= int(
                 self._prev_pixel_sha_by_source.get(f"{env.source}:ts", "0")
             )
@@ -391,7 +417,8 @@ class MultimodalPerceptionPipeline:
                         **env.to_dict(),
                         "observed_text": "",
                         "frame_hash": sem_hash,
-                        "metadata": {**env.metadata, "confidence": min_conf, "ocr_min_confidence": min_conf},
+                        "metadata": {**env.metadata, "confidence": min_conf, "ocr_min_confidence": min_conf,
+                                     "media_sha256": pixel_sha},
                         "ready_time_ms": (env.ingest_time_ms + elapsed_ms)
                         if update_ready_time
                         else env.ready_time_ms,
@@ -408,6 +435,7 @@ class MultimodalPerceptionPipeline:
                     latency_ms=elapsed_ms,
                     engine="sha256-skip",
                     min_confidence=min_conf,
+                    media_sha256=pixel_sha,
                 )
 
             ocr_text, engine_name, min_conf, roi_rechecked = run_ocr_detailed(
@@ -426,6 +454,7 @@ class MultimodalPerceptionPipeline:
                 self._prev_ocr_confidence[env.source] = min_conf
 
             meta = dict(env.metadata)
+            meta["media_sha256"] = pixel_sha
             meta["ocr_min_confidence"] = min_conf
             meta["confidence"] = min_conf
             meta["fine_roi_rechecked"] = roi_rechecked
@@ -452,18 +481,19 @@ class MultimodalPerceptionPipeline:
                 engine=engine_name,
                 min_confidence=min_conf,
                 fine_roi_rechecked=roi_rechecked,
+                media_sha256=pixel_sha,
             )
 
         if env.modality == Modality.AUDIO:
-            asr_text, engine_name, mean_conf, min_conf, rechecked = run_whisper_asr_detailed(
-                media_path, self.whisper_model_path, self.whisper_prompt,
-            )
+            digest = compute_file_sha256(media_path, full=True)
+            asr_text, engine_name, mean_conf, min_conf, rechecked, raw_text = self._transcribe(media_path, digest)
             elapsed_ms = max(1, int((time.monotonic_ns() - t0) / 1_000_000))
             new_env = SignalEnvelope.from_dict(
                 {
                     **env.to_dict(),
                     "observed_text": asr_text,
                     "metadata": {**env.metadata, "confidence": round(mean_conf, 3),
+                                 "media_sha256": digest, "asr_raw_text": raw_text,
                                  "asr_min_confidence": round(min_conf, 3), "asr_rechecked": rechecked},
                     "ready_time_ms": (env.ingest_time_ms + elapsed_ms)
                     if update_ready_time
@@ -482,6 +512,8 @@ class MultimodalPerceptionPipeline:
                 engine=engine_name,
                 min_confidence=round(min_conf, 3),
                 asr_rechecked=rechecked,
+                media_sha256=digest,
+                raw_text=raw_text,
             )
 
         return env, PerceptionResult(

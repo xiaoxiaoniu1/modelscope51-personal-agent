@@ -7,7 +7,6 @@ import hashlib
 import json
 import random
 import resource
-import shutil
 import statistics
 import subprocess
 import sys
@@ -91,18 +90,15 @@ def _cpu_perception(pipeline, env, base):
     path = base / env.evidence_ref
     start = time.monotonic()
     same_text = False
-    meta = dict(env.metadata)
+    digest = perception.compute_file_sha256(path, full=True)
+    meta = dict(env.metadata, media_sha256=digest)
     rechecked = False
+    raw_text = ""
     if env.modality == Modality.AUDIO:
-        if perception.compute_wav_rms(path) < 35.0:
-            text, engine, mean_conf, min_conf = "", "vad-silence-gate", 1.0, 1.0
-        else:
-            text, engine, mean_conf, min_conf, rechecked = perception._run_whisper_cpp(
-                path, pipeline.whisper_model_path or perception.DEFAULT_WHISPER_MODEL,
-                shutil.which("whisper-cli") or "whisper-cpp", pipeline.whisper_prompt, cpu=True,
-            )
+        text, engine, mean_conf, min_conf, rechecked, raw_text = pipeline._transcribe(path, digest, cpu=True)
         min_conf = round(min_conf, 3)
-        meta.update(confidence=round(mean_conf, 3), asr_min_confidence=min_conf, asr_rechecked=rechecked)
+        meta.update(confidence=round(mean_conf, 3), asr_min_confidence=min_conf, asr_rechecked=rechecked,
+                    asr_raw_text=raw_text)
     else:
         result = subprocess.run(["tesseract", str(path), "stdout", "-l", "chi_sim+eng", "tsv"],
                                 check=True, capture_output=True, text=True)
@@ -115,14 +111,14 @@ def _cpu_perception(pipeline, env, base):
         if env.event_time_ms >= int(pipeline._prev_pixel_sha_by_source.get(f"{src}:ts", 0)):
             same_text = pipeline._prev_norm_ocr_by_source.get(src) == norm
             pipeline._prev_norm_ocr_by_source[src] = norm
-            pipeline._prev_pixel_sha_by_source[src] = perception.compute_file_sha256(path)
+            pipeline._prev_pixel_sha_by_source[src] = digest
             pipeline._prev_pixel_sha_by_source[f"{src}:ts"] = str(env.event_time_ms)
             pipeline._prev_semantic_hash_by_source[src] = env.frame_hash
             pipeline._prev_ocr_confidence[src] = min_conf
     elapsed = int((time.monotonic() - start) * 1000)
     return replace(env, observed_text=text, metadata=meta), PerceptionResult(
         env.event_id, env.modality, env.evidence_ref, False, same_text, text, env.frame_hash, elapsed, engine,
-        min_confidence=min_conf, asr_rechecked=rechecked,
+        min_confidence=min_conf, asr_rechecked=rechecked, media_sha256=digest, raw_text=raw_text,
     )
 
 
@@ -138,33 +134,58 @@ def _default_owner(manifest):
     )
 
 
+_MEDIA = (Modality.IMAGE, Modality.AUDIO)
+
+
+def _validate_perception_mode(mode: str | None) -> None:
+    if mode not in (None, "auto", "live", "cached", "oracle"):
+        raise ValueError(f"Unknown perception_mode: {mode!r}")
+
+
+def _require_live_records(events, stats) -> None:
+    if any(e.modality in _MEDIA and e.evidence_ref for e in events) and (
+        not stats or any(not r or not r.engine or r.engine.strip().lower() in ("", "cached") for r in stats)
+    ):
+        raise RuntimeError("perception_mode='live' produced zero live perception records on a media trace")
+
+
 def load_trace_signals(trace_dir: str | Path, live_perception: bool | None = None, *,
-                       ablation: dict[str, bool] | None = None, use_source_priors: bool = False):
+                       ablation: dict[str, bool] | None = None, use_source_priors: bool = False,
+                       perception_mode: str | None = None, audio_cache: perception.AudioCache | None = None):
+    _validate_perception_mode(perception_mode)
     base = Path(trace_dir).expanduser().resolve()
     manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
     owner = _default_owner(manifest)
     events = [SignalEnvelope.from_dict({"owner": owner, **row}) for row in _read_lines(base / "events.jsonl")]
     chat_file = base / "chat.jsonl"
     chats = [ChatTurn.from_dict({"owner": owner, **row}) for row in _read_lines(chat_file)] if chat_file.exists() else []
-    media = (Modality.IMAGE, Modality.AUDIO)
-    if live_perception is None:
-        live_perception = manifest.get("requires_live_perception") or any(
-            e.modality in media and not e.observed_text.strip() for e in events
-        )
+    mode = perception_mode
+    if mode in (None, "auto"):
+        if live_perception is None:
+            live_perception = bool(manifest.get("requires_live_perception") or any(
+                e.modality in _MEDIA and not e.observed_text.strip() for e in events
+            ))
+        mode = "live" if live_perception else "cached"
     a = AblationConfig(**(ablation or {}))
     priors = use_source_priors or a.with_source_priors
     stats = []
     pipeline = MultimodalPerceptionPipeline(
         confidence_threshold=0 if a.no_roi_recheck else 0.82,
         whisper_prompt=manifest.get("whisper_prompt", "") if priors else "",
+        audio_cache=audio_cache,
     )
     events.sort(key=lambda e: e.ingest_time_ms)
     for i, env in enumerate(events):
-        if env.modality not in media or not env.evidence_ref:
+        if env.modality not in _MEDIA:
+            continue
+        if not env.evidence_ref:
+            if mode != "live":
+                env.metadata["perception_mode"] = mode
             continue
         if not (base / env.evidence_ref).is_file():
             raise FileNotFoundError(base / env.evidence_ref)
-        if not live_perception:
+        env.metadata["perception_mode"] = mode
+        if mode == "cached" or (mode == "oracle" and env.observed_text.strip()):
             continue
         if a.no_frame_diff:
             pipeline._prev_pixel_sha_by_source.clear()
@@ -180,14 +201,18 @@ def load_trace_signals(trace_dir: str | Path, live_perception: bool | None = Non
             events[i], result = _cpu_perception(pipeline, env, base)
             result.latency_ms = int((time.monotonic() - start) * 1000)
         stats.append(result)
+    if perception_mode == "live":
+        _require_live_records(events, stats)
     events.sort(key=lambda e: e.ready_time_ms)
     chats.sort(key=lambda c: c.at_ms)
     return manifest, events, chats, stats
 
 
-def load_trace_bundle(trace_dir, live_perception=None, **kwargs):
+def load_trace_bundle(trace_dir, live_perception=None, *, perception_mode: str | None = None, **kwargs):
     """Keep the legacy five-tuple interface, with no answer key in the input."""
-    manifest, events, chats, stats = load_trace_signals(trace_dir, live_perception, **kwargs)
+    manifest, events, chats, stats = load_trace_signals(
+        trace_dir, live_perception, perception_mode=perception_mode, **kwargs,
+    )
     return manifest, events, chats, None, stats
 
 
@@ -227,11 +252,16 @@ async def run_replay(
     use_source_priors: bool = False, max_wait_s: float = 5.0, backend_profile: str = "vllm",
     git_commit: str = "", dataset_hash: str = "", sample_interval_ms: int = 0,
     enable_policy_prerouting: bool = False, enable_urgent_short_path: bool = False,
+    *, perception_mode: str | None = None,
 ) -> ReplayReport:
+    _validate_perception_mode(perception_mode)
     bundle = preloaded_bundle or load_trace_bundle(
         trace_dir, live_perception, ablation=ablation, use_source_priors=use_source_priors,
+        perception_mode=perception_mode,
     )
     manifest, events, chats, supplied_gold, perception_results = bundle
+    if perception_mode == "live":
+        _require_live_records(events, perception_results)
     trace_id = str(manifest.get("trace_id", Path(trace_dir).name))
     speed = 1.0 if backend_kind == "openai" and speedup == 10.0 else max(0.1, speedup)
     store = SQLiteStore(db_path)
@@ -262,6 +292,7 @@ async def run_replay(
             enable_urgent_short_path=enable_urgent_short_path,
         )
         config = dict(speedup=speed, window_ms=window_ms, semantic_mode=runtime.semantic_mode,
+                      perception_mode=perception_mode or "auto",
                       preempt_mode=gateway.preempt_mode, conformal_alpha=conformal_alpha,
                       calibration_source=runtime.wake_gate.calibration_source, tau_drop=runtime.wake_gate.tau_drop,
                       max_context_tokens=max_context_tokens, max_wait_s=max_wait_s, ablation=ablation or {},
