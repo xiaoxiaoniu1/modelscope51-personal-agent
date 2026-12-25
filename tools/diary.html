@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>半小时观察簿 · Personal Agent</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#192e2b;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}main{max-width:990px;margin:auto;padding:26px 22px 56px}h1,h2,p{margin:0}h1{font-size:29px;letter-spacing:1px}h2{font-size:18px}small,.hint{color:#526761;font-size:13px}.cap{font-size:11px;font-weight:750;letter-spacing:2px;color:#156d5e}header,.row,.section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.section,header{justify-content:space-between}button,input,select,textarea{color:inherit;border:1px solid #ccd6d1;border-radius:9px;font:inherit;padding:9px 12px;background:white;min-width:0}input,select,textarea{width:100%;margin-top:5px;height:45px}textarea{height:72px;resize:vertical;display:block}button{cursor:pointer;font-size:14px;font-weight:600}button:hover{border-color:#136960;background:#e7f2ef}button.primary{background:#136558;color:white;border-color:#136558}button.primary:hover{background:#124e45}button:focus-visible,input:focus,textarea:focus,select:focus{outline:3px solid #a8dacb;outline-offset:1px}article{background:white;border:1px solid #dfe5dd;border-radius:16px;padding:20px 23px;margin-top:15px;box-shadow:0 2px 4px #34442604}.warn{margin-top:16px;background:#ffedcc;border-radius:11px;padding:11px 16px;font-size:14px;color:#674000}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:12px 0}.wide{grid-column:span 2}.full{grid-column:1/-1}label{font-size:14px;font-weight:600}input,select,textarea{font-weight:400}label small{font-weight:400}b.index{display:inline-block;color:#167461;margin-right:10px;font-weight:600;font-size:15px}.tag{color:#07594a;background:#e1f1e9;padding:4px 10px;border-radius:25px;font-size:13px}.delete{color:#983028}#log>div{border-top:1px solid #e3e9e2;padding:12px 0;margin-top:10px}#log p{white-space:pre-wrap;overflow-wrap:anywhere}#log span{overflow-wrap:anywhere}.inline{display:flex;gap:5px;margin-top:5px}.inline input{margin:0;flex:1}.inline button{padding:8px 11px}#msg{color:#9e330c;font-size:14px;font-weight:600}#empty{text-align:center;padding:11px 0 0}.disabled{opacity:.5}[hidden]{display:none!important}footer{padding:13px;text-align:center}#saved{font-size:13px;color:#246452}#saved.dirty{color:#a04a00}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:16px 10px}article{padding:14px}header{gap:12px}#timebox{grid-column:span 2}h1{font-size:25px}.long{grid-column:1/-1}}@media(max-width:410px){.grid{grid-template-columns:1fr}.wide,#timebox{grid-column:1/-1}}
+</style></head>
+<body><main>
+<header><div><div class="cap">PERSONAL AGENT　/　5.1</div><h1>半小时观察簿</h1></div>
+<div class="row"><button id="load">导入 JSON</button><input type="file" id="file" accept=".json,application/json" hidden><button id="new">新窗口</button><button id="save" class="primary">导出 JSON ↓</button></div></header>
+<p class="warn"><strong>关闭前务必导出。</strong> 页面离线运行，不自动保存。每个窗口单独导出，建议每天记录两次，每次 30 分钟。</p>
+<article><div class="section"><h2><b class="index">01</b>观察窗口</h2><span class="tag">30 分钟</span></div>
+<div class="grid"><label>日期<input id="date" type="date" min="1000-01-01" max="9999-12-31" required></label>
+<label>开始时间<input id="start" type="time" required></label>
+<label class="wide">覆盖情况<select id="coverage"><option value="complete">完整观察（含全程没有消息）</option><option value="partial">部分观察（中途漏记）</option><option value="missing">未观察（全程缺失）</option></select></label>
+<label class="full">当时的状态与偏好 <small>选填</small><input id="context" placeholder="例如，正在写代码，只想及时收到实验失败提醒" autocomplete="off"></label></div>
+<div class="hint">全程没有消息也可直接导出。若漏记，请如实选择覆盖情况。修改开始时间会整体平移已记录事件。</div></article>
+<article><div class="section"><h2 id="title"><b class="index">02</b>记录一条消息</h2><span class="hint">先写下自己的判断，再看模型结果</span></div>
+<form id="form" autocomplete="off">
+<div class="grid">
+<div id="timebox"><label for="time">距开始 <small>分:秒</small></label><div class="inline"><input type="text" id="time" placeholder="00:00" pattern="[0-2]?[0-9]:[0-5][0-9]" title="填写 00:00 至 29:59" required aria-label="距开始分秒"><button type="button" id="now">此刻</button></div></div>
+<label>来源<select id="source"><option value="im">群聊 / 私信</option><option value="audio">语音转述</option><option value="image">截图转述</option><option value="system">系统通知</option><option value="mail">邮件</option><option value="chat">我向助手提问</option></select></label>
+<label>我希望助手怎么做<select id="action" required><option value="">请选择</option><option value="notify">立即提醒</option><option value="digest">稍后汇总</option><option value="silent_record">静默记录</option><option value="ignore">忽略</option><option value="uncertain">拿不准</option><option value="chat" disabled>回答我的问题</option></select></label>
+<label>最多等待 <small id="unit">秒，选填</small><input id="deadline" type="number" min="0" max="9007199254740991" step="1" placeholder="从这条消息起算"></label>
+<label class="full">消息内容 <small>手动脱敏后填写，截图和录音仅写转述</small><textarea id="text" required placeholder="例如，导师说原定的组会提前半小时。请勿填写真实姓名、联系方式、密钥或其他隐私。"></textarea></label>
+<label>事项编号 <small>选填</small><input id="matter" placeholder="例如 m1"></label>
+<label style="grid-column:span 3" class="reason">判断依据 <small>选填</small><input id="note" placeholder="例如，与上一条属于同一场组会，时间变更需要及时知道"></label>
+</div>
+<div class="section"><small>实时记录点「此刻」，补录可手填 00:00 至 29:59。相同事项请用相同编号。</small><div class="row"><button type="button" id="cancel" hidden>取消修改</button><button class="primary" id="add">＋ 加入记录</button></div></div>
+</form><div id="msg" role="alert"></div></article>
+<article><div class="section"><h2><b class="index">03</b>本次记录 <span class="tag" id="n">0 条</span></h2><span id="saved" role="status">尚未导出</span></div><div id="log"></div><p class="hint" id="empty">还没有记录。请区分全程安静和没有观察。</p></article>
+<footer class="hint">导出后请检查下载文件。下次打开本页，点击「导入 JSON」即可继续编辑。</footer></main>
+<style>@media(max-width:760px){.reason{grid-column:1/-1!important}}</style>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),src=$('source'),act=$('action'),pad=x=>String(x).padStart(2,'0');
+let rows=[],editing=null,dirty=false,draft=false;
+function mark(){dirty=true;$('saved').textContent='有更改，导出后再关闭';$('saved').className='dirty'}
+function clearForm(){editing=null;$('form').reset();$('add').textContent='＋ 加入记录';$('cancel').hidden=true;$('cancel').textContent='取消修改';$('msg').textContent='';sync();draft=false}
+function reset(){
+ const d=new Date();$('date').value=[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');$('start').value=pad(d.getHours())+':'+pad(d.getMinutes());$('coverage').value='complete';$('context').value='';rows=[];clearForm();render();dirty=false;$('saved').textContent='尚未导出';$('saved').className='';
+}
+function sync(){
+ const chat=src.value==='chat';act.disabled=chat;if(chat)act.value='chat';else if(act.value==='chat')act.value='';
+ const req=act.value==='notify';$('deadline').required=req;$('unit').textContent=req?'秒，必填':'秒，选填';
+}
+const clock=n=>pad(Math.floor(n/60))+':'+pad(n%60);
+function now(){
+ const n=Math.floor((Date.now()-new Date($('date').value+'T'+$('start').value).getTime())/1000);
+ if(!(n>=0&&n<1800)){$('msg').textContent='此刻超出观察窗口，请检查开始时间或手填相对分秒。';return}
+ $('time').value=clock(n);started()
+}
+function render(){
+ rows.sort((a,b)=>a.at_s-b.at_s);$('log').replaceChildren();$('n').textContent=rows.length+' 条';$('empty').hidden=!!rows.length;
+ for(const r of rows){
+ const block=document.createElement('div'),line=document.createElement('div'),meta=document.createElement('span'),p=document.createElement('p'),sub=document.createElement('span'),buttons=document.createElement('div');
+ line.className='section';buttons.className='row';sub.className='hint';
+ const label=(sel,v)=>Array.from(sel.options).find(o=>o.value===v).textContent;
+ meta.textContent=[clock(r.at_s),label(src,r.source),label(act,r.action),r.deadline_s===null?'':r.deadline_s+' 秒内'].filter(Boolean).join(' · ');
+ p.textContent=r.text;sub.textContent=[r.id,r.matter,r.note].filter(Boolean).join(' · ');
+ for(const title of ['修改','删除']){const b=document.createElement('button');b.textContent=title;
+ if(title==='删除'){b.className='delete';b.onclick=()=>{if(confirm('删除 '+r.id+' 这条记录？')){rows=rows.filter(x=>x.id!==r.id);if(editing===r.id)clearForm();mark();render()}}}
+ else b.onclick=()=>{if(draft&&!confirm('放弃当前未加入的内容？'))return;editing=r.id;src.value=r.source;act.value=r.action;sync();$('deadline').value=r.deadline_s??'';$('time').value=clock(r.at_s);for(const k of ['text','matter','note'])$(k).value=r[k];$('add').textContent='保存修改';$('cancel').textContent='取消修改';$('cancel').hidden=false;$('msg').textContent='';$('text').focus();draft=true};
+ buttons.append(b)}
+ line.append(meta,buttons);block.append(line,p,sub);$('log').append(block)
+ }}
+function started(){draft=true;$('cancel').hidden=false;$('cancel').textContent=editing?'取消修改':'清空草稿';$('msg').textContent=''}
+$('form').oninput=started;
+$('form').onsubmit=e=>{
+ e.preventDefault();if(!$('text').value.trim()){$('msg').textContent='请填写脱敏后的消息。';return}
+ if($('coverage').value==='missing'){$('msg').textContent='未观察窗口不能包含消息，请先调整覆盖情况。';return}
+ const [m,s]=$('time').value.split(':').map(Number);let i=1;while(rows.some(r=>r.id==='e'+String(i).padStart(3,'0')))i++;
+ const r={id:editing||'e'+String(i).padStart(3,'0'),at_s:m*60+s,source:src.value,text:$('text').value.trim(),matter:$('matter').value.trim(),action:act.value,deadline_s:$('deadline').value===''?null:Number($('deadline').value),note:$('note').value.trim()};
+ try{check({version:1,date:$('date').value,start:$('start').value,duration_s:1800,coverage:$('coverage').value,context:$('context').value,events:[r]})}catch(err){$('msg').textContent='请检查日期和时间，立即提醒须填最多等待秒数。';return}
+ if(editing)rows[rows.findIndex(x=>x.id===editing)]=r;else rows.push(r);
+ clearForm();mark();render()
+};
+function check(v){
+ if(!v||v.version!==1||v.duration_s!==1800||!Array.isArray(v.events)||typeof v.context!=='string'||typeof v.date!=='string'||typeof v.start!=='string'||!/^[1-9]\d{3}-\d\d-\d\d$/.test(v.date)||new Date(v.date).toISOString().slice(0,10)!==v.date||!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.start)||!['complete','partial','missing'].includes(v.coverage)||(v.coverage==='missing'&&v.events.length))throw Error('请检查日期、时间、覆盖情况和版本。未观察窗口必须为空。');
+ const ids=new Set();
+ for(const r of v.events){
+ if(!r||!['id','text','matter','note'].every(k=>typeof r[k]==='string')||!/^e\d+$/.test(r.id)||ids.has(r.id)||!r.text.trim()||!Number.isInteger(r.at_s)||r.at_s<0||r.at_s>=1800||!['im','audio','image','mail','system','chat'].includes(r.source)||!['notify','digest','silent_record','ignore','uncertain','chat'].includes(r.action)||((r.action==='chat')!==(r.source==='chat'))||!(r.deadline_s===null?r.action!=='notify':Number.isSafeInteger(r.deadline_s)&&r.deadline_s>=0))throw Error('发现格式有误的记录，请检查时间、编号、动作和最迟等待秒数。');
+ ids.add(r.id)}
+}
+$('save').onclick=()=>{
+ if(draft){alert('有尚未加入的记录，请先加入、保存修改或清空草稿。');$('cancel').hidden=false;$('cancel').textContent='清空草稿';return}
+ const v={version:1,date:$('date').value,start:$('start').value,duration_s:1800,coverage:$('coverage').value,context:$('context').value,events:rows};
+ try{check(v)}catch(err){alert(err.message);return}
+ const url=URL.createObjectURL(new Blob([JSON.stringify(v,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='pa_'+v.date+'_'+v.start.replace(':','')+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ dirty=false;$('saved').textContent='已请求导出，请核对下载文件';$('saved').className=''
+};
+const discard=()=>!(draft||dirty)||confirm('尚有未导出内容，确定放弃？');
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const v=JSON.parse(await f.text());check(v);if(!discard())return;
+ clearForm();for(const k of ['date','start','context','coverage'])$(k).value=v[k];rows=v.events.map(({id,at_s,source,text,matter,action,deadline_s,note})=>({id,at_s,source,text,matter,action,deadline_s,note}));render();dirty=false;$('saved').textContent='已导入';$('saved').className='';
+ }catch(err){alert('导入失败。请使用本页导出的 JSON，确保文件格式完整。')}
+};
+$('new').onclick=()=>{if(discard())reset()};$('now').onclick=now;$('cancel').onclick=clearForm;act.onchange=sync;src.onchange=sync;
+for(const k of ['date','start','context','coverage'])$(k).oninput=mark;
+window.onbeforeunload=e=>{if(dirty||draft){e.preventDefault();e.returnValue=''}};
+reset()
+</script></body></html>

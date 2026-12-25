@@ -1,0 +1,86 @@
+{
+  "expected_matters": [
+    {
+      "matter_id": "demo-interview",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "一面",
+          "面试"
+        ],
+        [
+          "15:30",
+          "3点半",
+          "三点半"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:30",
+        "两点半",
+        "2点半"
+      ],
+      "effective_status": "active",
+      "polarity": "affirmative",
+      "earliest_valid_time_ms": 860,
+      "delivery_deadline_ms": 8860,
+      "evidence_requirements": [],
+      "expected_final_state": {
+        "status": "active",
+        "scheduled_time": "15:30"
+      }
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "after_ms": 60,
+      "keywords": [
+        "报销",
+        "麻辣香锅",
+        "技术沙龙",
+        "14:30"
+      ]
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "demo-qa",
+      "required_fields": [
+        [
+          "15:30",
+          "3点半",
+          "三点半"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:30"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "d1",
+      "required_fields": [
+        [
+          "报销"
+        ]
+      ]
+    },
+    {
+      "digest_id": "d2",
+      "required_fields": [
+        [
+          "沙龙"
+        ]
+      ]
+    },
+    {
+      "digest_id": "d3",
+      "required_fields": [
+        [
+          "食堂",
+          "香锅"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "ami_raw": {
+    "rows": 176195,
+    "users": 14,
+    "nonempty_user_5min": 19320,
+    "quantile_nearest_rank": {
+      "50": 3,
+      "90": 17,
+      "95": 29,
+      "99": 122,
+      "100": 657
+    },
+    "at_least": {
+      "75": {
+        "windows": 270,
+        "rows": 56637,
+        "users": 12
+      },
+      "210": {
+        "windows": 146,
+        "rows": 42143,
+        "users": 5
+      },
+      "420": {
+        "windows": 4,
+        "rows": 2230,
+        "users": 1
+      }
+    },
+    "source_sha256": "214c40433a118eba1d6caf986b3fa5bcb690eb725203997a8c7f31b3840e5594",
+    "license": "GPL-3.0 repository; upstream README requests academic citation"
+  },
+  "ami_collapse_same_user_second_nid_app_sensitivity": {
+    "rows": 142384,
+    "users": 14,
+    "nonempty_user_5min": 19320,
+    "quantile_nearest_rank": {
+      "50": 2,
+      "90": 12,
+      "95": 19,
+      "99": 103,
+      "100": 305
+    },
+    "at_least": {
+      "75": {
+        "windows": 223,
+        "rows": 49364,
+        "users": 9
+      },
+      "210": {
+        "windows": 136,
+        "rows": 38329,
+        "users": 5
+      },
+      "420": {
+        "windows": 0,
+        "rows": 0,
+        "users": 0
+      }
+    }
+  },
+  "pitch": {
+    "source_sha256": "02684a4355eb3bf716fe157a66330d2241233504ebe630b8870f263e08a14471",
+    "license": "MIT",
+    "conversations": 35,
+    "turns": 2194,
+    "candidate_items": 384,
+    "annotations": 1091,
+    "both_show_and_dont_show": 37,
+    "two_or_more_show": 374,
+    "no_common_turn_among_show_voters": 55
+  },
+  "tencent": {
+    "license": "CC BY-NC 4.0",
+    "semi_synthetic": true,
+    "source_sha256": "e92559be90323cbee2a2d5eacab8cab8c8c7938d345728c0388424140fbcfb9f",
+    "cutoff_enforced": true,
+    "cutoffs_sha256": "467ee0cea8e3c486e93b1727f696cfde36307ca100ee40f8d1c5b52f4db3cb9e",
+    "groups": 50,
+    "prefix_turns": 3141,
+    "eligible_groups": {
+      "3": 44,
+      "17": 32,
+      "29": 28
+    }
+  }
+}

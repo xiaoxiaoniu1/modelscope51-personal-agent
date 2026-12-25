@@ -216,23 +216,59 @@ uv run python scripts/run_v2_experiments.py \
 
 ---
 
-## 6. 从原始 JSONL 日志独立重算全部报告数字
+## 6. `v2.2` 周末升级新增复现入口（三模态回放 Demo、`PA-StreamBench` 与 `run_v22_experiments.py`）
 
-所有文档与 `README.md` 中的指标均可直接从 `artifacts/experiments/*/raw_runs.jsonl`、`preemption.jsonl` 与 `stress.jsonl` 无损复算：
+> [!NOTE]
+> 仓库保留旧版 `scripts/slurm_vllm_single_slot.sh`（历史 `Qwen3-4B` 默认参数）不动以兼容旧记录，并新增了专用于 `Qwen/Qwen3.5-9B` 的可配置单卡启动脚本 [scripts/slurm_vllm_qwen35_9b_single_slot.sh](../../scripts/slurm_vllm_qwen35_9b_single_slot.sh)。
+
+```bash
+# 1. 运行 v2.2 全量 282 项自动化单测 + 离线反例与泄漏自检
+uv run pytest -v
+uv run python scripts/verify_counterexamples.py
+uv run python scripts/check_pa_51.py .
+
+# 2. 60-90 秒可复现三模态回放演示（支持 --mode recorded 实测账本回放 / mock 离线仿真 / live 现场推理）
+uv run python scripts/demo_v22_replay.py --mode recorded
+uv run python scripts/demo_v22_replay.py --mode mock --pace-seconds 0
+
+# 3. PA-StreamBench 公开源统计复核与半合成五分钟原速流构建（输出必须指定在 Git 仓库外的本地私有目录）
+uv run python scripts/streambench_audit.py --repo-root . --out /tmp/pa_streambench_audit.json
+uv run python scripts/streambench_prepare.py \
+  --ami-zip /path/to/private_cache/ami2018.zip \
+  --contexts-json /path/to/private_cache/contexts.json \
+  --cutoffs-json /path/to/private_cache/cutoffs.json \
+  --pitch-json /path/to/private_cache/pitch.json \
+  --mode zh_focus \
+  --out /tmp/pa_private_public_streams/zh_focus
+
+# 4. v2.2 真机分批实验驱动（先 --dry-run 检查轮数与耗时，严禁误触旧全量消融套件）
+uv run python scripts/run_v22_experiments.py --batch all --dry-run
+uv run python scripts/run_v22_experiments.py \
+  --batch batch1_core batch2_s1_s12_3rep batch3_stress_300s batch4_challenge_v1 \
+  --variants B0 B3 A-fix A-preroute A-short \
+  --backend openai --base-url http://127.0.0.1:18029/v1 --model Qwen/Qwen3.5-9B --speedup 1.0
+```
+
+---
+
+## 7. 从原始 JSONL 日志独立重算全部报告数字
+
+所有文档与 `README.md` 中的指标均可直接从 `artifacts/experiments/qwen35_9b_v22_eval/*.jsonl`（以及历史 `qwen35_9b_c1_main_3rep`、`qwen35_9b_v21_preroute_eval`）无损复算：
 
 ```bash
 uv run python - <<'PY'
 import json
 from pathlib import Path
 
-for exp in ("qwen35_9b_c1_main_3rep", "qwen35_9b_c2_dual_slot"):
-    p = Path("artifacts/experiments") / exp / "raw_runs.jsonl"
-    if not p.exists():
-        continue
-    rows = [json.loads(line) for line in p.open()]
-    b0 = sum(r["total_tokens"] for r in rows if r["variant"] == "direct")
-    b2 = sum(r["total_tokens"] for r in rows if r["variant"] == "custom_window")
-    ma = sum(r["total_tokens"] for r in rows if r["variant"] == "matter")
-    print(f"{exp}: runs={len(rows)} B0={b0} B2={b2} (save={1-b2/b0:.2%}) A={ma} (save={1-ma/b0:.2%})")
+root = Path("artifacts/experiments/qwen35_9b_v22_eval")
+rows = [json.loads(line) for line in (root / "s1_s12_runs.jsonl").open() if line.strip()]
+b0 = sum(r["total_tokens"] for r in rows if r["variant"] == "B0")
+for v in ("B0", "B3", "A-fix", "A-preroute", "A-short"):
+    sub = [r for r in rows if r["variant"] == v]
+    tok = sum(r["total_tokens"] for r in sub)
+    sav = 0.0 if v == "B0" else 1.0 - tok / b0
+    ot = 84 - sum(r["late_critical_count"] + r["missed_critical_count"] for r in sub)
+    ev = 84 - sum(r["missed_critical_count"] for r in sub)
+    print(f"{v:10s}: runs={len(sub)} tokens={tok:6d} save={sav:.2%} eventual={ev}/84 ({ev/84:.2%}) on_time={ot}/84 ({ot/84:.2%})")
 PY
 ```

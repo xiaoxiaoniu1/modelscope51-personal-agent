@@ -387,9 +387,10 @@ def test_physical_gold_isolation(monkeypatch):
     load = evaluator.load_gold
 
     async def capture(self, req, **kwargs):
-        result = await generate(self, req, **kwargs)
-        calls.append(req.purpose)
-        return result
+        try:
+            return await generate(self, req, **kwargs)
+        finally:
+            calls.append(req.purpose)
 
     def after_runtime(path):
         calls.append("scored")

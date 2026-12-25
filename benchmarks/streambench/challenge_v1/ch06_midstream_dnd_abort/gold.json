@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "workshop",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 1400,
+      "delivery_deadline_ms": 9400,
+      "required_fields": [
+        [
+          "实训"
+        ],
+        [
+          "16:00"
+        ],
+        [
+          "实验楼106"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active"
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q3",
+      "required_fields": [
+        [
+          "16:00"
+        ],
+        [
+          "实验楼106"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active"
+    }
+  ]
+}

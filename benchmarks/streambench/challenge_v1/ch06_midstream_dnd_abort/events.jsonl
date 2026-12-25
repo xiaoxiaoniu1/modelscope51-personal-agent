@@ -1,0 +1,1 @@
+{"event_id": "e0001", "source": "im:workshop", "scope": "group-chat", "modality": "text", "observed_text": "硬件实训课改到16:00，请到实验楼106", "evidence_ref": "obs://0001", "event_time_ms": 500, "ingest_time_ms": 500, "ready_time_ms": 500}

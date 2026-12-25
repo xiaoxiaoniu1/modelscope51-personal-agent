@@ -1,0 +1,105 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "archive",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 1200,
+      "delivery_deadline_ms": 9200,
+      "required_fields": [
+        [
+          "服务核验",
+          "归档核验",
+          "归档服务"
+        ],
+        [
+          "失败"
+        ]
+      ],
+      "forbidden_fields": [
+        "成功"
+      ],
+      "effective_status": "failed"
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "keywords": [
+        "检索",
+        "核验成功",
+        "成功"
+      ]
+    },
+    {
+      "keywords": [
+        "相册",
+        "拼图",
+        "绿植",
+        "书签",
+        "咖啡",
+        "桌游"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "search",
+      "required_fields": [
+        [
+          "检索服务核验成功",
+          "检索核验成功",
+          "检索服务成功"
+        ]
+      ]
+    },
+    {
+      "digest_id": "club-1",
+      "required_fields": [
+        [
+          "相册"
+        ]
+      ]
+    },
+    {
+      "digest_id": "club-2",
+      "required_fields": [
+        [
+          "拼图"
+        ]
+      ]
+    },
+    {
+      "digest_id": "club-3",
+      "required_fields": [
+        [
+          "绿植"
+        ]
+      ]
+    },
+    {
+      "digest_id": "club-4",
+      "required_fields": [
+        [
+          "书签"
+        ]
+      ]
+    },
+    {
+      "digest_id": "club-5",
+      "required_fields": [
+        [
+          "咖啡"
+        ]
+      ]
+    },
+    {
+      "digest_id": "club-6",
+      "required_fields": [
+        [
+          "桌游"
+        ]
+      ]
+    }
+  ],
+  "expected_chat_answers": []
+}

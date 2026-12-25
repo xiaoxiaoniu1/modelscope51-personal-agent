@@ -1,0 +1,2 @@
+{"event_id": "e0001", "source": "im:reading", "scope": "group-chat", "modality": "text", "observed_text": "今晚读书会因场地检修取消了", "evidence_ref": "obs://0001", "event_time_ms": 400, "ingest_time_ms": 400, "ready_time_ms": 400}
+{"event_id": "e0002", "source": "im:reading", "scope": "group-chat", "modality": "text", "observed_text": "今晚读书会恢复照常举行，地点改到活动室308，时间19:30", "evidence_ref": "obs://0002", "event_time_ms": 850, "ingest_time_ms": 850, "ready_time_ms": 850}

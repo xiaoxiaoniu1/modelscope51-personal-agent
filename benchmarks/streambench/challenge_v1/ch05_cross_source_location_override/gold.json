@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "rehearsal",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 900,
+      "delivery_deadline_ms": 8900,
+      "required_fields": [
+        [
+          "答辩",
+          "预演"
+        ],
+        [
+          "图书馆报告厅3号"
+        ]
+      ],
+      "forbidden_fields": [
+        "科研楼502"
+      ],
+      "effective_status": "active"
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "图书馆报告厅3号"
+        ]
+      ],
+      "forbidden_fields": [
+        "科研楼502"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

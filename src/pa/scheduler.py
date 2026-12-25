@@ -16,7 +16,8 @@ from pa.policy import (
 )
 from pa.reducer import (
     _ALERT_RE, _ASSIGN_RE, _CANCEL_CUES, _CODE_MOVE_RE, _REOPEN_CUES, _REVERT_CUES, _SCHEDULE_RE, _URGENT_RE,
-    MatterReducer, extract_location, is_low_value_ack, match_tracked_matter, select_effective_time,
+    MatterReducer, complete_summary, extract_location, is_low_value_ack, is_promotion, match_tracked_matter,
+    select_effective_time,
 )
 from pa.schema import (
     ActionRoute, ChangeKind, ChatTurn, MatterDelta, MatterState, Modality, OutboxEntry,
@@ -103,11 +104,16 @@ class RuntimeMetrics:
     stage_b_tokens: int = 0
     stage_b_wait_p50_ms: int | None = None
     stage_b_wait_max_ms: int | None = None
+    short_urgent_triggered_count: int = 0
+    short_urgent_saved_calls: int = 0
+    short_urgent_superseded_corrections: int = 0
+    fallback_template_count: int = 0
 
 
-_STOP = set("请问 现在 到底 什么 哪个 哪里 几点 怎么 状态 今天 我的 最新 多少 是哪 在哪 的是 有没有".split())
+_STOP = set(("请问 现在 到底 什么 哪个 哪里 几点 怎么 状态 今天 我的 最新 多少 是哪 在哪 的是 有没有 "
+             "通知 提醒 时间 地点 消息 更新 变更 变动 报到").split())
 _TIMEOUT_WARNING = (
-    "[系统提示：与当前提问关联的最新信号仍在后台解析（等待超时），以下快照仅为此前旧版本，"
+    "[系统提示：与当前提问关联的最新信号仍在后台解析（等待超时），以下是当前已确认记录，"
     "请明确告知用户最新变动仍在核实中，切勿将旧状态断言为最终最新事实。]"
 )
 _NON_INTERRUPT = re.compile(r'"action"\s*:\s*"(ignore|digest|silent_record|none)"', re.I)
@@ -193,7 +199,7 @@ class PersonalAgentRuntime:
         conformal_alpha: float = 0.03, max_context_tokens: int = 600,
         max_wait_s: float = 5.0, ablation: dict[str, bool] | None = None,
         use_source_priors: bool = False, preempt_mode: str = "version_aware_resume",
-        enable_policy_prerouting: bool = False,
+        enable_policy_prerouting: bool = False, enable_urgent_short_path: bool = False,
     ) -> None:
         if policy_mode == "window":
             policy_mode = "custom_window"
@@ -205,7 +211,6 @@ class PersonalAgentRuntime:
         self.gateway = gateway
         self.store = store
         self.now_ms = now_ms_fn
-        self.trace_id = trace_id
         self.window_ms = window_ms
         self.speedup = max(0.1, speedup)
         if max_context_tokens < 0 or max_wait_s < 0:
@@ -217,6 +222,7 @@ class PersonalAgentRuntime:
         self.use_source_priors = use_source_priors or a.with_source_priors
         self.use_llm_policy_compiler = use_llm_policy_compiler
         self.enable_policy_prerouting = enable_policy_prerouting and policy_mode == "matter"
+        self.enable_urgent_short_path = enable_urgent_short_path and policy_mode == "matter"
         deterministic = policy_mode == "deterministic_no_crc"
         self.stateful = deterministic or policy_mode == "matter"
         self.semantic_mode = "rule" if deterministic else semantic_mode
@@ -237,7 +243,12 @@ class PersonalAgentRuntime:
         self.metrics = RuntimeMetrics(policy_mode, gateway.concurrency)
         self._aliases: dict[str, dict[str, str]] = {"ev": {}, "ref": {}}
         self._redactions: dict[str, str] = {}
-        self.reducer = MatterReducer(deepcopy(initial_matters))
+        self.policy_engine = PolicyEngine(initial_policy)
+        self._last_rule = self.policy_engine.active_rule(0)
+        owners = {m.owner for m in initial_matters or []}
+        if initial_policy is None and len(owners) == 1:
+            self._last_rule.owner = next(iter(owners))
+        self.reducer = MatterReducer([deepcopy(m) for m in initial_matters or [] if m.owner == self._last_rule.owner])
         self._snapshots: dict[str, list[MatterState]] = {}
         for m in self.reducer.matters.values():
             for ref in m.evidence_refs:
@@ -247,8 +258,8 @@ class PersonalAgentRuntime:
         self._initial_context = self.reducer.active_working_set_summary() if initial_matters else ""
         self._delivery_states: dict[str, MatterState] = {}
         self._observed_history: list[tuple[int, str, str]] = []
-        self.policy_engine = PolicyEngine(initial_policy)
-        self._last_rule = self.policy_engine.active_rule(0)
+        self._trusted_sources: dict[str, bool] = {}
+        self._short_delivered: dict[tuple[str, str], int] = {}
         for rule in self.policy_engine._stack:
             self.store.save_policy(rule)
         self._prerouter = PolicyPreRouter(self.policy_engine, self.reducer)
@@ -265,7 +276,7 @@ class PersonalAgentRuntime:
         self._pending_matter_deltas: dict[str, MatterDelta] = {}
         self._latest: dict[str, MatterDelta] = {}
         self._dispatched: dict[str, int] = {}
-        self._in_flight_batches: dict[asyncio.Task, set[str]] = {}
+        self._in_flight_batches: dict[asyncio.Task, list[set[str]]] = {}
         self._active_query_tokens: Counter[str] = Counter()
         self._stage_b_waits: list[int] = []
         self._prerouted_items: list[PreRoutedItem] = []
@@ -322,7 +333,7 @@ class PersonalAgentRuntime:
         self._req_counter += 1
         return f"{prefix}-{self._req_counter:04d}"
 
-    def _spawn(self, coro, tokens: set[str] | None = None) -> asyncio.Task:
+    def _spawn(self, coro, tokens: list[set[str]] | None = None) -> asyncio.Task:
         task = asyncio.create_task(coro)
         self._tasks.add(task)
         if tokens is not None:
@@ -338,6 +349,8 @@ class PersonalAgentRuntime:
                                    opaque_event_id=self._aliases["ev"].get(event_id, ""), **details)
 
     async def ingest_signal(self, env: SignalEnvelope) -> None:
+        if env.owner != self._last_rule.owner:
+            return
         self._check_policy_expiry()
         self.metrics.total_signals += 1
         hinted = env.urgent_hint
@@ -362,6 +375,13 @@ class PersonalAgentRuntime:
             self.metrics.duplicate_folded += 1
             self._record(env.event_id, "dedup", "duplicate")
             return
+        if self.enable_urgent_short_path:
+            # Different sources may reuse an event ID. Require all matching observations to be reliable.
+            self._trusted_sources[env.event_id] = (
+                self._trusted_sources.get(env.event_id, True)
+                and float(env.metadata.get("confidence", 1.0)) >= 0.82
+                and float(env.metadata.get("asr_min_confidence", 1.0)) >= 0.35
+            )
         if self.policy_mode == "custom_window":
             channel = (env.owner, env.scope, env.source, env.subject, env.modality)
             value = env.frame_hash or env.observed_text
@@ -425,7 +445,8 @@ class PersonalAgentRuntime:
             and not (select_effective_time(env.observed_text) or extract_location(env.observed_text))
         )
         stage_b = self.semantic_mode == "llm" or (
-            self.semantic_mode == "hybrid" and (ambiguous or (strong and (key.startswith("thread:") or unresolved_frame)))
+            self.semantic_mode == "hybrid" and not is_promotion(env.observed_text)
+            and (ambiguous or (strong and (key.startswith("thread:") or unresolved_frame)))
         )
         if (self.enable_policy_prerouting
                 and self._prerouter.eligible(env, features, key, ambiguous, unresolved_frame, now)
@@ -490,14 +511,14 @@ class PersonalAgentRuntime:
         self._semantic_timer = None
         batch, self._semantic_buffer = self._semantic_buffer, []
         if batch:
-            tokens = set().union(*map(self._signal_tokens, batch))
+            tokens = [self._signal_tokens(env) for env in batch]
             self._spawn(self._run_semantic_microbatch(batch), tokens)
 
     async def _run_semantic_microbatch(self, batch):
         self.metrics.semantic_graph_calls += 1
         stats = {}
         extracted = await extract_universal_matter_ops(
-            self, self.trace_id, self._next_req_id("sem"), batch, self.reducer.matters,
+            self, self.store.run_id, self._next_req_id("sem"), batch, self.reducer.matters,
             self.policy_engine.active_rule(self.now_ms()), stats_out=stats,
         )
         covered = set()
@@ -561,9 +582,13 @@ class PersonalAgentRuntime:
             self._dispatched[key] = delta.rev
             self._publish(delta, draft, rule, state)
             return
+        # A later revision may replace the pending notification during debounce.
+        # Keep the earlier state queryable at its own observation time.
+        _, revoked = self.store.commit_matter_and_outbox(state, None)
+        self.metrics.revoked_outbox_count += revoked
         self._pending_matter_deltas[key] = delta
         if not pending:
-            self._spawn(self._settle_and_dispatch_matter(key), tokens=None)
+            self._spawn(self._settle_and_dispatch_matter(key, delta.ready_time_ms))
 
     def _query_tokens(self, text: str) -> set[str]:
         tokens = _entities(text)
@@ -580,12 +605,14 @@ class PersonalAgentRuntime:
         return _entities(f"{env.subject} {env.observed_text} {title}") | {key.lower(), title.lower()}
 
     def _snapshot(self, asked_ms: int, tokens: set[str] | None = None,
-                  revs: dict[str, int] | None = None) -> str:
+                  revs: dict[str, int] | None = None, *, timed_out: bool = False) -> str:
         if self.stateful:
             visible = {}
             for key, versions in self._snapshots.items():
                 current = next((m for m in reversed(versions) if m.updated_at_ms <= asked_ms), None)
                 if current:
+                    if timed_out and tokens and tokens & ({key.lower()} | _entities(current.title)):
+                        current = replace(current, summary=f"新变动仍在核实中。{current.summary}")
                     visible[key] = current
             # Put matching evidence before the bounded working set. Thread messages
             # can be independent facts even when they share a reducer key.
@@ -623,8 +650,8 @@ class PersonalAgentRuntime:
     async def _wait_dependencies(self, tokens: set[str]) -> tuple[int | None, int | None, bool]:
         if any(tokens & self._signal_tokens(e) for e in self._semantic_buffer):
             self._flush_semantic()
-        tasks = [task for task, entities in self._in_flight_batches.items()
-                 if not task.done() and tokens & entities]
+        tasks = [task for task, batch in self._in_flight_batches.items()
+                 if not task.done() and any(tokens & entities for entities in batch)]
         if not tasks:
             return None, None, False
         start = self.now_ms()
@@ -638,6 +665,8 @@ class PersonalAgentRuntime:
         return start, self.now_ms(), any(not task.done() for task in tasks)
 
     async def handle_chat(self, turn: ChatTurn) -> ChatResponseRecord:
+        if turn.owner != self._last_rule.owner:
+            raise PermissionError("Chat owner does not match this personal runtime")
         asked = turn.at_ms
         self._check_policy_expiry()
         if looks_like_policy_instruction(turn.text):
@@ -645,7 +674,7 @@ class PersonalAgentRuntime:
                 engine = self.policy_engine
                 if self.use_llm_policy_compiler and not restores_notifications(turn.text):
                     rule = await compile_policy_ast_via_llm(
-                        self, self.trace_id, self._next_req_id("pol"), turn.text,
+                        self, self.store.run_id, self._next_req_id("pol"), turn.text,
                         engine._next_rev, asked, turn.owner,
                     )
                     # The guided schema has one polarity. Preserve distinct per-topic predicates.
@@ -741,7 +770,7 @@ class PersonalAgentRuntime:
     async def _answer_chat(self, turn: ChatTurn, tokens: set[str]) -> ChatResponseRecord:
         start, end, timed_out = await self._wait_dependencies(tokens)
         revs = {}
-        context = self._snapshot(turn.at_ms, tokens, revs)
+        context = self._snapshot(turn.at_ms, tokens, revs, timed_out=timed_out)
         dependent = start is not None or any(
             d.ready_time_ms <= turn.at_ms and tokens & ({key.lower()} | _entities(d.new_summary))
             for key, d in self._latest.items()
@@ -750,18 +779,19 @@ class PersonalAgentRuntime:
         if timed_out:
             context = f"{_TIMEOUT_WARNING}\n{context}"
         req = GenerationRequest(
-            self._next_req_id("chat"), self.trace_id, "chat_qa", "foreground",
+            self._next_req_id("chat"), self.store.run_id, "chat_qa", "foreground",
             "你是常驻个人助理。依据当前事项快照用紧凑的一两句中文直接列出所有相关最新事实、具体时间地点、"
             "编号与原文错误码（如OOM/显存等），不输出多余客套或建议。",
             f"当前事项快照:\n{context}\n\n用户提问: {turn.text}", max_tokens=220, preemptible=False,
         )
         res = await self.execute(req, priority_rank=0, deadline_ms=turn.deadline_ms, slack_ms=500)
         u = res.usage
-        reply = f"最新变动仍在核实中。此前快照供参考：{res.text}" if timed_out else res.text
+        reply = f"注：后台仍有新信号正在核实中。当前已确认记录：{res.text}" if timed_out else res.text
         return ChatResponseRecord(
             turn.chat_id, turn.at_ms, u.first_token_ms, u.done_ms, reply,
             first_visible_token_ms=u.first_token_ms, first_meaningful_token_ms=u.first_meaningful_token_ms,
-            first_correct_fact_ms=None if timed_out else u.done_ms, query_kind=turn.query_kind,
+            first_correct_fact_ms=None if timed_out else u.done_ms,
+            query_kind="dependent" if dependent else "independent",
             waited_dependency_ms=end - start if start is not None else 0, wait_started_ms=start, wait_ended_ms=end,
             inferred_dependent=dependent, dependency_timed_out=timed_out, snapshot_matter_revs=revs,
             request_id=u.request_id, submitted_ms=u.submitted_ms,
@@ -792,7 +822,7 @@ class PersonalAgentRuntime:
                          f"{header}\n内容: {e.observed_text}\n证据: {ref}")
         purpose = "signal_batch" if window else "signal_direct"
         req = GenerationRequest(
-            self._next_req_id("judge"), self.trace_id, purpose, "background",
+            self._next_req_id("judge"), self.store.run_id, purpose, "background",
             "你是个人助理。按当前规则判断输入：凡涉及日程/会议/面试/出行/就诊/取件的时间或地点变更、"
             "系统故障告警、紧急事项或当前规则指定关注的主题，必须直接输出一句简明中文提醒"
             "（完整保留原文编号、错误码如OOM/显存及最新时间地点）；"
@@ -826,6 +856,8 @@ class PersonalAgentRuntime:
             self._publish(delta, content, rule)
 
     def _publish(self, delta, content, rule, state=None, route=ActionRoute.NOTIFY):
+        if state and state.owner != rule.owner:
+            return False
         self._delivery_counter += 1
         correction = bool(state and self.store.has_delivered_earlier_rev(delta.matter_key, delta.rev))
         check = state is not None and not self.ablation.no_outbox_recheck
@@ -855,13 +887,17 @@ class PersonalAgentRuntime:
                     self._digest_buffer.append(delta)
                 return False
         self.metrics.correction_sent_count += correction
+        identity = (rule.owner, delta.matter_key)
+        if correction and self._short_delivered.get(identity, delta.rev) < delta.rev:
+            self.metrics.short_urgent_superseded_corrections += 1
+            del self._short_delivered[identity]
         return True
 
     def _notify_prompt(self, delta, rule, correct=False):
         ref = self._alias("ref", delta.evidence_ref)
         summary = delta.new_summary
-        if set(delta.changed_fields) == {"scheduled_time"} and delta.matter_key in self.reducer.matters:
-            summary = f"{self.reducer.matters[delta.matter_key].title} 时间 {delta.changed_fields['scheduled_time'][1]}"
+        if state := self.reducer.matters.get(delta.matter_key):
+            summary = self._format_short_urgent_notice(state, delta)
         return self._clean(
             f"规则v{rule.policy_rev}: {rule.raw_instruction}\n"
             f"{'[更正] ' if correct else ''}事项[{delta.matter_key} rev={delta.rev}] ({delta.change_kind})\n"
@@ -943,10 +979,12 @@ class PersonalAgentRuntime:
 
         return validate
 
-    async def _settle_and_dispatch_matter(self, key):
+    async def _settle_and_dispatch_matter(self, key, ready_ms):
         rho = self.gateway.current_utilization()
         settle = min(1000, min(650, self.window_ms) * (1 + 0.35 * max(0, rho - 0.6)))
-        await asyncio.sleep(settle / 1000 / self.speedup)
+        # Measure the coalescing window from the first ready signal, including reduction and archive time.
+        remaining = max(0, settle - max(0, self.now_ms() - ready_ms))
+        await asyncio.sleep(remaining / 1000 / self.speedup)
         async with self._policy_lock:
             pending = self._pending_matter_deltas.pop(key, None)
             if pending is None:
@@ -961,10 +999,52 @@ class PersonalAgentRuntime:
             self._dispatched[key] = delta.rev
         await self._dispatch_matter(delta, rule)
 
+    @staticmethod
+    def _format_short_urgent_notice(state: MatterState, delta: MatterDelta) -> str:
+        summary = delta.new_summary.strip()
+        if state.status == "cancelled" or delta.change_kind == ChangeKind.CANCELLED:
+            if state.title not in summary:
+                summary = f"{state.title} · {summary}"
+            details = " ".join(filter(None, (state.scheduled_time, state.location)))
+            return f"{summary}（已取消的安排 {details}）" if details else summary
+        summary = complete_summary(state, summary)
+        if delta.changed_fields.keys() == {"scheduled_time"} and state.location:
+            # Distinguish the new time from a venue carried over from the existing booking.
+            summary = summary.replace(" · 时间 ", " ").replace(f" · 地点 {state.location}", f"，原定{state.location}不变")
+        return summary
+
+    def _can_send_short_notice(self, state: MatterState | None, delta: MatterDelta, rule: PolicyRule) -> bool:
+        if (not delta.urgent or delta.needs_model_disambiguation or delta.change_kind == ChangeKind.CONFLICT
+                or not state or not state.title.strip() or state.owner != rule.owner or state.rev != delta.rev
+                or not state.confidence >= 0.82 or not delta.source_event_ids
+                or not all(self._trusted_sources.get(eid) for eid in delta.source_event_ids)):
+            return False
+        route, active = self.policy_engine.decide_route(delta, self.now_ms())
+        if route != ActionRoute.NOTIFY or active.policy_rev != rule.policy_rev:
+            return False
+        if state.status == "cancelled" or delta.change_kind == ChangeKind.CANCELLED:
+            return any(cue in delta.new_summary.lower() for cue in _CANCEL_CUES)
+        if delta.matter_key.startswith("meeting:"):
+            return bool(state.scheduled_time or state.location)
+        return delta.matter_key.startswith(("incident:", "urgent:")) and len(delta.new_summary.strip()) >= 8
+
     async def _dispatch_matter(self, delta: MatterDelta, rule: PolicyRule, *, backfill: bool = False) -> bool:
         key = delta.matter_key
+        if self.enable_urgent_short_path and not backfill and not self.ablation.no_outbox_recheck:
+            slot_contended = self.gateway._active_total >= self.gateway.concurrency or len(self.gateway._waiters) > 0
+            state = self._state(key)
+            if slot_contended and self._can_send_short_notice(state, delta, rule):
+                content = self._format_short_urgent_notice(state, delta)
+                self._record(delta.event_id, "short_urgent_fastpath", "slot_busy_structured_deliver",
+                             matter_key=key, matter_rev=delta.rev, policy_rev=rule.policy_rev)
+                self.metrics.short_urgent_triggered_count += 1
+                self.metrics.short_urgent_saved_calls += 1
+                delivered = self._publish(delta, content, rule, state)
+                if delivered:
+                    self._short_delivered[rule.owner, key] = delta.rev
+                return delivered
         req = GenerationRequest(
-            self._next_req_id("matter"), self.trace_id, "signal_matter", "background",
+            self._next_req_id("matter"), self.store.run_id, "signal_matter", "background",
             "你是事件驱动个人助理。输出一句简明中文提醒，完整保留具体事项名、原文编号/错误码（如OOM/显存/百分比）及最新时间、地点或故障信息。",
             self._notify_prompt(delta, rule), max_tokens=96,
             bound_matter_key=key, bound_matter_rev=delta.rev, bound_policy_rev=rule.policy_rev,
@@ -982,6 +1062,7 @@ class PersonalAgentRuntime:
                 if state.rev == delta.rev and route == ActionRoute.DIGEST:
                     self._digest_buffer.append(delta)
                 return False
+            self.metrics.fallback_template_count += 1
             content = f"[降级模板] {delta.new_summary}"
         else:
             content = res.text
@@ -996,8 +1077,8 @@ class PersonalAgentRuntime:
                 if not batch:
                     return
             req = GenerationRequest(
-                self._next_req_id("digest"), self.trace_id, "digest", "background",
-                "你是个人助理汇总器。把延后通知整理为简明摘要，保留各项要点。",
+                self._next_req_id("digest"), self.store.run_id, "digest", "background",
+                "你是个人助理汇总器。逐条用一行最简中文列出各延后通知的主体与核心事实（时间/地点/编号/天气等），严禁输出Markdown标题、导语、总结或空行。",
                 self._digest_prompt(batch, rule), max_tokens=128, bound_matter_key="digest:batch",
                 bound_matter_rev=max(d.rev for d in batch), bound_policy_rev=rule.policy_rev,
                 recovery_validator=self._make_recovery_validator(batch=batch),

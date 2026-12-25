@@ -1,0 +1,96 @@
+{
+  "method": "paired_scenario_cluster_bootstrap",
+  "n_clusters": 12,
+  "seeds_pooled_per_cluster": [
+    51,
+    52,
+    53
+  ],
+  "n_draws": 2000,
+  "comparisons": {
+    "B3_vs_B0": {
+      "token_saving_point": 0.7211172547303658,
+      "token_saving_ci95": [
+        0.5683440504984957,
+        0.8186815525597291
+      ],
+      "macro_on_time_recall_diff_pp": 2.083333333333333,
+      "macro_on_time_recall_diff_pp_ci95": [
+        -15.972222222222221,
+        25.0
+      ]
+    },
+    "A-fix_vs_B0": {
+      "token_saving_point": 0.6374623758569022,
+      "token_saving_ci95": [
+        0.43481834873662295,
+        0.7752756410256411
+      ],
+      "macro_on_time_recall_diff_pp": 8.749999999999996,
+      "macro_on_time_recall_diff_pp_ci95": [
+        -14.166666666666671,
+        33.33333333333333
+      ]
+    },
+    "A-preroute_vs_B0": {
+      "token_saving_point": 0.6396899903204848,
+      "token_saving_ci95": [
+        0.445333843078222,
+        0.7870536211205893
+      ],
+      "macro_on_time_recall_diff_pp": 12.5,
+      "macro_on_time_recall_diff_pp_ci95": [
+        -9.722222222222223,
+        36.11111111111111
+      ]
+    },
+    "A-short_vs_B0": {
+      "token_saving_point": 0.6910908681066603,
+      "token_saving_ci95": [
+        0.5498438604497177,
+        0.8058721796862214
+      ],
+      "macro_on_time_recall_diff_pp": 14.583333333333334,
+      "macro_on_time_recall_diff_pp_ci95": [
+        -4.861111111111112,
+        36.11111111111111
+      ]
+    },
+    "A-preroute_vs_A-fix": {
+      "token_saving_point": 0.006144505605032657,
+      "token_saving_ci95": [
+        -0.035038303138936966,
+        0.04237074977705624
+      ],
+      "macro_on_time_recall_diff_pp": 3.750000000000004,
+      "macro_on_time_recall_diff_pp_ci95": [
+        -6.25,
+        13.333333333333336
+      ]
+    },
+    "A-short_vs_A-preroute": {
+      "token_saving_point": 0.1426573683919996,
+      "token_saving_ci95": [
+        0.04819912152269401,
+        0.2172671432163512
+      ],
+      "macro_on_time_recall_diff_pp": 2.083333333333333,
+      "macro_on_time_recall_diff_pp_ci95": [
+        -9.027777777777777,
+        13.88888888888889
+      ]
+    },
+    "A-short_vs_A-fix": {
+      "token_saving_point": 0.1479253149973484,
+      "token_saving_ci95": [
+        0.038151832235283956,
+        0.2413150245564799
+      ],
+      "macro_on_time_recall_diff_pp": 5.8333333333333375,
+      "macro_on_time_recall_diff_pp_ci95": [
+        -5.277777777777773,
+        19.72222222222223
+      ]
+    }
+  }
+}

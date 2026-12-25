@@ -80,6 +80,10 @@ class ReplayReport(evaluator.EvaluationResult):
     stage_b_tokens: int = 0
     stage_b_wait_p50_ms: int | None = None
     stage_b_wait_max_ms: int | None = None
+    short_urgent_triggered_count: int = 0
+    short_urgent_saved_calls: int = 0
+    short_urgent_superseded_corrections: int = 0
+    fallback_template_count: int = 0
 
 
 def _cpu_perception(pipeline, env, base):
@@ -87,19 +91,24 @@ def _cpu_perception(pipeline, env, base):
     path = base / env.evidence_ref
     start = time.monotonic()
     same_text = False
+    meta = dict(env.metadata)
+    rechecked = False
     if env.modality == Modality.AUDIO:
-        args = [shutil.which("whisper-cli") or "whisper-cpp", "-ng", "-m", str(perception.DEFAULT_WHISPER_MODEL),
-                "-f", str(path), "-l", "zh", "-nt", "-np"]
-        if pipeline.whisper_prompt:
-            args.extend(["--prompt", pipeline.whisper_prompt])
-        result = subprocess.run(args, check=True, capture_output=True, text=True)
-        text = perception._clean_asr_text(result.stdout)
-        engine = "whisper.cpp-cpu"
+        if perception.compute_wav_rms(path) < 35.0:
+            text, engine, mean_conf, min_conf = "", "vad-silence-gate", 1.0, 1.0
+        else:
+            text, engine, mean_conf, min_conf, rechecked = perception._run_whisper_cpp(
+                path, pipeline.whisper_model_path or perception.DEFAULT_WHISPER_MODEL,
+                shutil.which("whisper-cli") or "whisper-cpp", pipeline.whisper_prompt, cpu=True,
+            )
+        min_conf = round(min_conf, 3)
+        meta.update(confidence=round(mean_conf, 3), asr_min_confidence=min_conf, asr_rechecked=rechecked)
     else:
-        result = subprocess.run(["tesseract", str(path), "stdout", "-l", "chi_sim+eng"],
+        result = subprocess.run(["tesseract", str(path), "stdout", "-l", "chi_sim+eng", "tsv"],
                                 check=True, capture_output=True, text=True)
-        text = perception._clean_ocr_text(result.stdout)
+        text, min_conf = perception._tesseract_result(result.stdout)
         engine = "tesseract-cpu"
+        meta.update(confidence=min_conf, ocr_min_confidence=min_conf)
         norm = perception._normalize_for_text_diff(text)
         env.frame_hash = "ocrsha:" + hashlib.sha256(norm.encode()).hexdigest()[:16]
         src = env.source
@@ -109,9 +118,11 @@ def _cpu_perception(pipeline, env, base):
             pipeline._prev_pixel_sha_by_source[src] = perception.compute_file_sha256(path)
             pipeline._prev_pixel_sha_by_source[f"{src}:ts"] = str(env.event_time_ms)
             pipeline._prev_semantic_hash_by_source[src] = env.frame_hash
+            pipeline._prev_ocr_confidence[src] = min_conf
     elapsed = int((time.monotonic() - start) * 1000)
-    return replace(env, observed_text=text), PerceptionResult(
+    return replace(env, observed_text=text, metadata=meta), PerceptionResult(
         env.event_id, env.modality, env.evidence_ref, False, same_text, text, env.frame_hash, elapsed, engine,
+        min_confidence=min_conf, asr_rechecked=rechecked,
     )
 
 
@@ -119,13 +130,22 @@ def _read_lines(path):
     return [json.loads(s) for s in path.read_text(encoding="utf-8").splitlines() if s.strip()]
 
 
+def _default_owner(manifest):
+    # Legacy inputs may declare the owner only on the initial working set.
+    owners = {m["owner"] for m in manifest.get("initial_matters", []) if "owner" in m}
+    return (manifest.get("initial_policy") or {}).get("owner") or (
+        next(iter(owners)) if len(owners) == 1 else "demo-user"
+    )
+
+
 def load_trace_signals(trace_dir: str | Path, live_perception: bool | None = None, *,
                        ablation: dict[str, bool] | None = None, use_source_priors: bool = False):
     base = Path(trace_dir).expanduser().resolve()
     manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
-    events = [SignalEnvelope.from_dict(row) for row in _read_lines(base / "events.jsonl")]
+    owner = _default_owner(manifest)
+    events = [SignalEnvelope.from_dict({"owner": owner, **row}) for row in _read_lines(base / "events.jsonl")]
     chat_file = base / "chat.jsonl"
-    chats = [ChatTurn.from_dict(row) for row in _read_lines(chat_file)] if chat_file.exists() else []
+    chats = [ChatTurn.from_dict({"owner": owner, **row}) for row in _read_lines(chat_file)] if chat_file.exists() else []
     media = (Modality.IMAGE, Modality.AUDIO)
     if live_perception is None:
         live_perception = manifest.get("requires_live_perception") or any(
@@ -183,7 +203,8 @@ def build_backend(backend_kind: str, model_id: str | None = None,
 
 
 def _initial(manifest):
-    return [MatterState(**{"owner": "demo-user", "scope": "group-chat", **row})
+    owner = _default_owner(manifest)
+    return [MatterState(**{"owner": owner, "scope": "group-chat", **row})
             for row in manifest.get("initial_matters", [])]
 
 
@@ -192,7 +213,7 @@ def _policy(manifest):
     if not raw:
         return None
     exceptions = [PolicyException(**{**e, "action": ActionRoute(e["action"])}) for e in raw.get("exceptions", [])]
-    return PolicyRule(**{"policy_rev": 1, **raw, "exceptions": exceptions,
+    return PolicyRule(**{"policy_rev": 1, "owner": _default_owner(manifest), **raw, "exceptions": exceptions,
                          "default_action": ActionRoute(raw.get("default_action", "notify"))})
 
 
@@ -205,7 +226,7 @@ async def run_replay(
     preloaded_bundle=None, ablation: dict[str, bool] | None = None, max_context_tokens: int = 600,
     use_source_priors: bool = False, max_wait_s: float = 5.0, backend_profile: str = "vllm",
     git_commit: str = "", dataset_hash: str = "", sample_interval_ms: int = 0,
-    enable_policy_prerouting: bool = False,
+    enable_policy_prerouting: bool = False, enable_urgent_short_path: bool = False,
 ) -> ReplayReport:
     bundle = preloaded_bundle or load_trace_bundle(
         trace_dir, live_perception, ablation=ablation, use_source_priors=use_source_priors,
@@ -234,16 +255,18 @@ async def run_replay(
         backend = build_backend(backend_kind, model_id, base_url, api_key, speed, backend_profile)
         gateway = PriorityModelGateway(backend, store, concurrency, policy_mode != "direct", preempt_mode, clock)
         runtime = PersonalAgentRuntime(
-            policy_mode, gateway, store, clock, trace_id, _initial(manifest), _policy(manifest),
+            policy_mode, gateway, store, clock, store.run_id, _initial(manifest), _policy(manifest),
             window_ms, speed, semantic_mode, use_llm_policy_compiler, conformal_alpha,
             max_context_tokens, max_wait_s, ablation, use_source_priors, preempt_mode,
             enable_policy_prerouting=enable_policy_prerouting,
+            enable_urgent_short_path=enable_urgent_short_path,
         )
         config = dict(speedup=speed, window_ms=window_ms, semantic_mode=runtime.semantic_mode,
                       preempt_mode=gateway.preempt_mode, conformal_alpha=conformal_alpha,
                       calibration_source=runtime.wake_gate.calibration_source, tau_drop=runtime.wake_gate.tau_drop,
                       max_context_tokens=max_context_tokens, max_wait_s=max_wait_s, ablation=ablation or {},
                       enable_policy_prerouting=runtime.enable_policy_prerouting,
+                      enable_urgent_short_path=runtime.enable_urgent_short_path,
                       use_source_priors=runtime.use_source_priors, use_llm_policy_compiler=use_llm_policy_compiler,
                       backend_profile=backend_profile if backend_kind == "openai" else "mock",
                       capabilities=asdict(gateway.capabilities))
@@ -311,12 +334,14 @@ async def run_replay(
 
 
 async def run_stress_test(intensity="smoke_60s", policy_mode="matter", stress_root="benchmarks/stress",
-                          sample_interval_ms=250, enable_policy_prerouting: bool = False, **kwargs):
+                          sample_interval_ms=250, enable_policy_prerouting: bool = False,
+                          enable_urgent_short_path: bool = False, **kwargs):
     if sample_interval_ms <= 0:
         raise ValueError("Sampling interval must be positive")
     path = Path(stress_root) / ("stress_" + intensity.removeprefix("stress_"))
     return await run_replay(path, policy_mode, sample_interval_ms=sample_interval_ms,
-                            enable_policy_prerouting=enable_policy_prerouting, **kwargs)
+                            enable_policy_prerouting=enable_policy_prerouting,
+                            enable_urgent_short_path=enable_urgent_short_path, **kwargs)
 
 
 def _missed_preroutes(gold, outbox, evidence):
@@ -381,7 +406,8 @@ def _evaluate_run(trace_id, policy_mode, concurrency, model_id, runtime, gateway
         critical_notify_p50_ms=int(statistics.median(score.critical_notify_latency_ms))
         if score.critical_notify_latency_ms else None,
         revoked_outbox_count=runtime.metrics.revoked_outbox_count,
-        perception_calls=sum(not p.skipped_by_tier1 and p.engine != "vad-silence-gate" for p in perception_results),
+        perception_calls=sum(1 + int(p.asr_rechecked) for p in perception_results
+                             if not p.skipped_by_tier1 and p.engine != "vad-silence-gate"),
         perception_total_ms=sum(p.latency_ms for p in perception_results),
         outbox_items=outbox, chat_replies=replies, perception_stats=perception_results,
         usage_ledger=[asdict(u) for u in usages], event_decisions=decisions,
@@ -390,6 +416,10 @@ def _evaluate_run(trace_id, policy_mode, concurrency, model_id, runtime, gateway
         preroute_false_route_count=metrics.preroute_false_route_count,
         stage_b_calls=metrics.stage_b_calls, stage_b_tokens=metrics.stage_b_tokens,
         stage_b_wait_p50_ms=metrics.stage_b_wait_p50_ms, stage_b_wait_max_ms=metrics.stage_b_wait_max_ms,
+        short_urgent_triggered_count=metrics.short_urgent_triggered_count,
+        short_urgent_saved_calls=metrics.short_urgent_saved_calls,
+        short_urgent_superseded_corrections=metrics.short_urgent_superseded_corrections,
+        fallback_template_count=metrics.fallback_template_count,
     )
 
 
