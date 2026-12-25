@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import platform
 import re
 import shutil
@@ -48,6 +49,7 @@ class PerceptionResult:
     engine: str
     min_confidence: float = 1.0
     fine_roi_rechecked: bool = False
+    asr_rechecked: bool = False
 
 
 def compute_file_sha256(path: Path) -> str:
@@ -75,6 +77,9 @@ def ensure_macos_vision_binary() -> Path | None:
     if shutil.which("swiftc") is None:
         return None
     VISION_BIN_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    # A shared, read-only model cache can only supply a prebuilt helper.
+    if not os.access(VISION_BIN_CACHE.parent, os.W_OK):
+        return VISION_BIN_CACHE if VISION_BIN_CACHE.is_file() else None
     if (
         not VISION_BIN_CACHE.exists()
         or VISION_BIN_CACHE.stat().st_mtime < VISION_SWIFT_SRC.stat().st_mtime
@@ -149,15 +154,29 @@ def run_ocr_detailed(image_path: Path, confidence_threshold: float = 0.82) -> tu
     tess = shutil.which("tesseract")
     if tess is not None:
         proc = subprocess.run(
-            [tess, str(image_path), "stdout", "-l", "chi_sim+eng"],
+            [tess, str(image_path), "stdout", "-l", "chi_sim+eng", "tsv"],
             check=False,
             capture_output=True,
             text=True,
         )
         if proc.returncode == 0 and proc.stdout.strip():
-            return _clean_ocr_text(proc.stdout), "tesseract", 0.85, False
+            text, min_conf = _tesseract_result(proc.stdout)
+            return text, "tesseract", min_conf, False
 
     raise RuntimeError(f"No OCR engine available to process {image_path}")
+
+
+def _tesseract_result(output: str) -> tuple[str, float]:
+    if not output.startswith("level\t"):
+        return _clean_ocr_text(output), 0.85
+    words, scores = [], []
+    for line in output.splitlines()[1:]:
+        fields = line.split("\t", 11)
+        if len(fields) == 12 and fields[0] == "5" and fields[11].strip():
+            words.append(fields[11])
+            if re.search(r"[0-9A-Za-z\u4e00-\u9fff]", fields[11]):
+                scores.append(float(fields[10]) / 100)
+    return _clean_ocr_text(" ".join(words)), round(min(scores, default=0.0), 3)
 
 
 def _fine_recheck_vision_roi(
@@ -199,18 +218,65 @@ def run_ocr(image_path: Path) -> tuple[str, str]:
 def run_whisper_asr(
     audio_path: Path, model_path: Path | None = None, initial_prompt: str = ""
 ) -> tuple[str, str]:
-    rms = compute_wav_rms(audio_path)
-    if rms < 35.0:
-        return "", "vad-silence-gate"
+    text, engine, *_ = run_whisper_asr_detailed(audio_path, model_path, initial_prompt)
+    return text, engine
+
+
+def _whisper_cpp_pass(args: list[str], options: list[str]) -> tuple[str, list[float]]:
+    with tempfile.TemporaryDirectory() as directory:
+        prefix = str(Path(directory) / "transcript")
+        proc = subprocess.run([*args, "-ojf", "-of", prefix, *options],
+                              check=True, capture_output=True, text=True)
+        try:
+            segments = json.loads(Path(prefix + ".json").read_text(encoding="utf-8"))["transcription"]
+            probs = [float(token["p"]) for segment in segments for token in segment.get("tokens", [])
+                     if "p" in token and not token.get("text", "").strip().startswith("[")]
+            if probs:
+                text = "".join(segment.get("text", "") for segment in segments) or proc.stdout
+                return _clean_asr_text(text), probs
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return _clean_asr_text(proc.stdout), []
+
+
+def _run_whisper_cpp(audio_path: Path, model: Path, binary: str, initial_prompt: str,
+                     low_conf_threshold: float = 0.30, *, cpu: bool = False) -> tuple[str, str, float, float, bool]:
+    args = [binary, "-m", str(model), "-f", str(audio_path), "-l", "zh", "-nt", "-np"]
+    if cpu:
+        args.append("-ng")
+    engine = "whisper.cpp-cpu" if cpu else "whisper.cpp"
+    prompt = initial_prompt.strip()
+    text, probs = _whisper_cpp_pass(args, ["--prompt", prompt] if prompt else [])
+    if not probs:
+        return text, engine, 1.0, 1.0, False
+    mean_conf, min_conf = sum(probs) / len(probs), min(probs)
+    if min_conf < low_conf_threshold:
+        with wave.open(str(audio_path), "rb") as wav:
+            duration_s = wav.getnframes() / wav.getframerate()
+        if 0.3 <= duration_s < 6.0:
+            ac = max(128, ((int(duration_s * 50) + 64 + 31) // 32) * 32)
+            options = ["--audio-ctx", str(ac), "-mc", "0", "-bs", "5", "-bo", "5"]
+            try:
+                retry, scores = _whisper_cpp_pass(args, options)
+            except subprocess.CalledProcessError:
+                # The first pass is usable. Do not start another pair of CPU attempts.
+                return text, engine, mean_conf, min_conf, True
+            if scores and (mean := sum(scores) / len(scores)) > mean_conf:
+                text, mean_conf, min_conf = retry, mean, min(scores)
+            return text, engine, mean_conf, min_conf, True
+    return text, engine, mean_conf, min_conf, False
+
+
+def run_whisper_asr_detailed(
+    audio_path: Path, model_path: Path | None = None, initial_prompt: str = "", low_conf_threshold: float = 0.30,
+) -> tuple[str, str, float, float, bool]:
+    if compute_wav_rms(audio_path) < 35.0:
+        return "", "vad-silence-gate", 1.0, 1.0, False
 
     w_bin = shutil.which("whisper-cli") or shutil.which("whisper-cpp")
     m_path = model_path or DEFAULT_WHISPER_MODEL
     if w_bin is not None and m_path.exists():
-        args = [w_bin, "-m", str(m_path), "-f", str(audio_path), "-l", "zh", "-nt", "-np"]
-        if initial_prompt.strip():
-            args.extend(["--prompt", initial_prompt.strip()])
-        proc = subprocess.run(args, check=True, capture_output=True, text=True)
-        return _clean_asr_text(proc.stdout), "whisper.cpp"
+        return _run_whisper_cpp(audio_path, m_path, w_bin, initial_prompt, low_conf_threshold)
 
     try:
         from faster_whisper import WhisperModel  # type: ignore
@@ -220,7 +286,7 @@ def run_whisper_asr(
             str(audio_path), language="zh", initial_prompt=initial_prompt.strip() or None
         )
         text = "".join(seg.text for seg in segments)
-        return _clean_asr_text(text), "faster-whisper"
+        return _clean_asr_text(text), "faster-whisper", 1.0, 1.0, False
     except ImportError as exc:
         raise RuntimeError(
             f"Neither whisper-cli (with {m_path}) nor faster-whisper is installed."
@@ -283,6 +349,7 @@ class MultimodalPerceptionPipeline:
         self._prev_pixel_sha_by_source: dict[str, str] = {}
         self._prev_norm_ocr_by_source: dict[str, str] = {}
         self._prev_semantic_hash_by_source: dict[str, str] = {}
+        self._prev_ocr_confidence: dict[str, float] = {}
 
     def process_envelope(
         self,
@@ -317,12 +384,14 @@ class MultimodalPerceptionPipeline:
 
             if is_in_order and self._prev_pixel_sha_by_source.get(env.source) == pixel_sha:
                 sem_hash = self._prev_semantic_hash_by_source[env.source]
+                min_conf = self._prev_ocr_confidence[env.source]
                 elapsed_ms = max(1, int((time.monotonic_ns() - t0) / 1_000_000))
                 new_env = SignalEnvelope.from_dict(
                     {
                         **env.to_dict(),
                         "observed_text": "",
                         "frame_hash": sem_hash,
+                        "metadata": {**env.metadata, "confidence": min_conf, "ocr_min_confidence": min_conf},
                         "ready_time_ms": (env.ingest_time_ms + elapsed_ms)
                         if update_ready_time
                         else env.ready_time_ms,
@@ -338,6 +407,7 @@ class MultimodalPerceptionPipeline:
                     frame_hash=sem_hash,
                     latency_ms=elapsed_ms,
                     engine="sha256-skip",
+                    min_confidence=min_conf,
                 )
 
             ocr_text, engine_name, min_conf, roi_rechecked = run_ocr_detailed(
@@ -353,9 +423,11 @@ class MultimodalPerceptionPipeline:
                 self._prev_pixel_sha_by_source[f"{env.source}:ts"] = str(env.event_time_ms)
                 self._prev_norm_ocr_by_source[env.source] = norm_text
                 self._prev_semantic_hash_by_source[env.source] = sem_hash
+                self._prev_ocr_confidence[env.source] = min_conf
 
             meta = dict(env.metadata)
             meta["ocr_min_confidence"] = min_conf
+            meta["confidence"] = min_conf
             meta["fine_roi_rechecked"] = roi_rechecked
             new_env = SignalEnvelope.from_dict(
                 {
@@ -383,12 +455,16 @@ class MultimodalPerceptionPipeline:
             )
 
         if env.modality == Modality.AUDIO:
-            asr_text, engine_name = run_whisper_asr(media_path, self.whisper_model_path, self.whisper_prompt)
+            asr_text, engine_name, mean_conf, min_conf, rechecked = run_whisper_asr_detailed(
+                media_path, self.whisper_model_path, self.whisper_prompt,
+            )
             elapsed_ms = max(1, int((time.monotonic_ns() - t0) / 1_000_000))
             new_env = SignalEnvelope.from_dict(
                 {
                     **env.to_dict(),
                     "observed_text": asr_text,
+                    "metadata": {**env.metadata, "confidence": round(mean_conf, 3),
+                                 "asr_min_confidence": round(min_conf, 3), "asr_rechecked": rechecked},
                     "ready_time_ms": (env.ingest_time_ms + elapsed_ms)
                     if update_ready_time
                     else env.ready_time_ms,
@@ -404,6 +480,8 @@ class MultimodalPerceptionPipeline:
                 frame_hash="",
                 latency_ms=elapsed_ms,
                 engine=engine_name,
+                min_confidence=round(min_conf, 3),
+                asr_rechecked=rechecked,
             )
 
         return env, PerceptionResult(

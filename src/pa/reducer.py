@@ -21,31 +21,43 @@ _SPOKEN_TIME_RE = re.compile(
 _PERIOD_RE = re.compile(r"(下午|傍晚|今晚|晚上|\bpm\b)|上午|早上|清晨|\bam\b|[。！？；;\n]", re.I)
 _DAY_RE = re.compile(r"今天|明天|后天|(?:下周|本周|周|星期)[一二三四五六日天]")
 _ROOM_RE = re.compile(
-    r"([\u4e00-\u9fff]{1,5}楼\s*\d{3}(?:会议室)?|[A-Za-z]?\d{3}\s*会议室|会议室\s*[A-Za-z0-9]+"
-    r"|线上会议|\d+\s*诊室|\d+\s*室)"
+    r"([\u4e00-\u9fff]{2,6}\s*\d{1,4}\s*号(?:站台|检票口|登机口|窗口|诊室|会议室|报告厅|台|间|室|区|柜|店|厅)?"
+    r"|(?:报告厅|会议室|展厅|诊室)\s*[A-Za-z0-9]{1,4}(?:号)?"
+    r"|(?:[\u4e00-\u9fff]{1,5}楼|[A-Za-z]座)\s*\d{2,4}(?:室|会议室)?"
+    r"|[A-Za-z]?\d{3}\s*会议室|线上会议|\d+\s*诊室|\d+\s*室)"
+    r"(?![A-Za-z0-9:：]|\s*\d+点)"
 )
 _GATE_RE = re.compile(
     r"(?:检票口|登机口|站台)\s*(?:已)?(?:最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|变为|为|是)?"
     r"\s*([A-Za-z0-9]{1,5}(?:\s*号(?:站台|检票口|登机口))?)(?![A-Za-z0-9:：])"
 )
 _PLACE_RE = re.compile(
-    r"(?:(?:集合地点|取件地点|取件门店|地点|位置|门店)\s*(?:已)?"
-    r"(?:确认在|最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|移至|迁至|定在|设在|更新为|为|是|在)"
-    r"|改到|改至|换到|移至|迁至|确认在|设在|定在)\s*"
-    r"([\u4e00-\u9fffA-Za-z0-9_-]{2,14}?)(?=集合|举行|上课|开会|办理|$|[\s，,。！!；;|])"
+    r"(?:(?:集合地点|取件地点|取件门店|报到地点|就诊地点|试衣地点|领取地点|活动地点|地点|位置|门店)\s*[:：]?\s*(?:已)?"
+    r"(?:确认在|最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|移至|迁至|定在|设在|更新为|为|是|在)?"
+    r"|改到|改至|换到|移至|迁至|确认在|设在|定在|挪到|改在)\s*"
+    r"([\u4e00-\u9fffA-Za-z0-9_-]{2,16}?)(?=集合|举行|上课|开会|办理|领取|试衣|就诊|报到|$|[\s，,。！!；;|])"
 )
-_CANCEL_CUES = ("取消", "不开了", "暂停本周", "cancel")
+_DIRECTION_RE = re.compile(
+    r"(?:请到|请前往|前往|请去|请至|移步至|移步)\s*([\u4e00-\u9fffA-Za-z0-9_-]{2,16}?)"
+    r"(?=领取|取表|取件|取货|试衣|报到|就诊|候车|登机|乘车|办理|集合|举行|上课|开会|参加|$|[\s，,。！!；;|])"
+)
+_INVALID_PLACE_RE = re.compile(r"\d+月\d+号|\d+号\d+点|(?:版本|v)\s*\d+|听比|订阅|已?同步", re.I)
+_PLACE_CODE_RE = re.compile(r"(?:地点(?:为|是|改为)?|改到|在|至|at )\s*([A-Za-z0-9_-]+)(?![\w:：])", re.I)
+_CANCEL_CUES = ("取消", "撤回", "不开了", "暂停本周", "cancel")
 _REVERT_CUES = ("作废", "还是", "恢复", "改回", "维持原", "revert")
 _REOPEN_CUES = ("重新", "恢复", "重开", "照常", "改在", "改到", "reopen", "resume")
 _SCHEDULE_RE = re.compile(
     r"组会|例会|评审会|研讨会|会议(?!室)|面试|一面|二面|排练|课程|门诊|预约|车次|列车|高铁|航班|班车|接驳车|工作坊|沙龙|讲座|答疑"
+    r"|定制|集训|寄养|维修|碰头|读书会|实训|答辩|预演|取件"
     r"|(?<![a-z0-9_.-])(?:meeting|interview|rehearsal|appointment|class|train|flight)(?![a-z0-9_.-])", re.I
 )
 _ALERT_RE = re.compile(r"error|failed|exited|(?<![a-z])oom|killed|崩溃|异常退出|告警|故障|漏水|超限|报错|失败", re.I)
 _URGENT_RE = re.compile(r"急用|加急|紧急|urgent|半小时内|尽快|立即|马上|限时|务必|急需", re.I)
+_PROMO_RE = re.compile(r"优惠券|福利|满减|折扣|特惠|促销|领券|立减|抢购|返现|会员日", re.I)
 _CODE_MOVE_RE = re.compile(r"[a-z]+\d+\s*改\s*([a-z]+\d+|\d+[a-z]+)(?![a-z0-9])", re.I)
 _ASSIGN_RE = re.compile(
     r"改到|改至|改为|换到|移至|迁至|提前|推迟|延后|确认在|定在|定于|设在|最终改为|恢复为|重新开放|变更为|调整至|调整为|更新为"
+    r"|请于|请在|窗口定在|挪到|改在"
 )
 _CODE_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{1,3}\d{2,4})(?![A-Za-z0-9])")
 _CHROME_RE = re.compile(r"^(?:(?:消息中心|实时动态|提醒|更正|通知|转发)[\s•·|:：-]*)+")
@@ -152,6 +164,10 @@ def is_low_value_ack(text: str) -> bool:
     return bool(_ACK_PATTERNS.match(stripped))
 
 
+def is_promotion(text: str) -> bool:
+    return bool(_PROMO_RE.search(text) and not _ALERT_RE.search(text))
+
+
 def _time_number(value: str) -> int:
     if value == "半":
         return 30
@@ -204,15 +220,21 @@ def select_effective_time(text: str) -> str | None:
 def extract_location(text: str) -> str | None:
     if move := _CODE_MOVE_RE.search(text):
         return move[1]
-    for pattern in (_GATE_RE, _PLACE_RE, _ROOM_RE):
-        matches = list(pattern.finditer(text))
-        if matches:
-            location = re.sub(r"\s+", "", matches[-1][1])
+    for pattern in (_GATE_RE, _PLACE_RE, _DIRECTION_RE, _ROOM_RE, _PLACE_CODE_RE):
+        for match in reversed(list(pattern.finditer(text))):
+            if pattern in (_PLACE_RE, _DIRECTION_RE):
+                # OCR may insert spaces between the venue, number and suffix.
+                room = _ROOM_RE.match(text, match.start(1))
+                if room and room.end() > match.end():
+                    match = room
+            location = re.sub(r"\s+", "", match[1])
+            if (_INVALID_PLACE_RE.search(location) or _ASSIGN_RE.fullmatch(location)
+                    or (location.isdigit() and pattern in (_PLACE_RE, _DIRECTION_RE))):
+                continue
             rest = _DAY_RE.sub("", location)
             if rest and not (_PERIOD_RE.fullmatch(rest) or extract_times(location)):
                 return location
-    m = re.search(r"(?:地点(?:为|是|改为)?|改到|在|至|at )\s*([A-Za-z0-9_-]+)(?![\w:：])", text, re.I)
-    return m[1] if m else None
+    return None
 
 
 def apply_versioned_op(
@@ -277,10 +299,14 @@ def apply_versioned_op(
         history.append(value)
 
     prev_event_ms = state.last_event_time_ms
-    state.evidence_refs.extend(ref for ref in refs if ref not in state.evidence_refs)
     state.last_event_time_ms = latest.event_time_ms
-    state.updated_at_ms = ready
     has_structured = bool(state.scheduled_time or state.location)
+    min_conf = min((float(e.metadata.get("confidence", 1.0)) for e in sources), default=1.0)
+    min_tok_conf = min((float(e.metadata.get("asr_min_confidence", e.metadata.get("confidence", 1.0)))
+                        for e in sources), default=1.0)
+    if (not created and has_structured and op != "cancel" and not sched and not loc
+            and (min_conf < 0.82 or min_tok_conf < 0.35)):
+        summary = ""
     if not changed and summary and summary != previous and (
         op == "cancel" or (
             not sched and not loc and status != "cancelled"
@@ -291,6 +317,11 @@ def apply_versioned_op(
     if not changed:
         return delta
 
+    state.evidence_refs.extend(ref for ref in refs if ref not in state.evidence_refs)
+    state.updated_at_ms = ready
+    # A partial update does not reconfirm a low-confidence field inherited from a prior revision.
+    inherited = (state.location and not loc) or (state.scheduled_time and not sched)
+    state.confidence = min(state.confidence, min_conf) if inherited else min_conf
     if status == "cancelled":
         delta.change_kind = ChangeKind.CANCELLED
     elif created:
@@ -302,6 +333,8 @@ def apply_versioned_op(
     else:
         delta.change_kind = ChangeKind.UPDATED
     state.rev += 1
+    if status != "cancelled" and has_structured and (sched or loc):
+        summary = complete_summary(state, summary)
     state.summary = summary or _format_summary(state)
     delta.rev = state.rev
     delta.new_summary = state.summary
@@ -312,11 +345,20 @@ def apply_versioned_op(
 def _format_summary(state: MatterState) -> str:
     if state.status == "cancelled":
         return f"{state.title} 已取消"
-    parts = [state.title]
-    if state.scheduled_time:
+    return complete_summary(state, "")
+
+
+def complete_summary(state: MatterState, summary: str) -> str:
+    """Keep details supplied by the source, filling in unchanged structured fields."""
+    parts = [summary] if summary else []
+    if state.title and state.title not in summary:
+        parts.insert(0, state.title)
+    if state.scheduled_time and state.scheduled_time not in summary:
         parts.append(f"时间 {state.scheduled_time}")
-    if state.location:
-        parts.append(f"地点 {state.location}")
+    if state.location and state.location not in summary:
+        role = re.search(r"检票口|登机口|站台", state.summary)
+        label = role[0] if role and role[0] not in state.location else "地点"
+        parts.append(f"{label} {state.location}")
     return " · ".join(parts)
 
 
@@ -361,6 +403,9 @@ class MatterReducer:
 
         text = strip_ui(env.observed_text)
         text_lower = text.lower()
+        thread = env.subject or env.scope or "general"
+        if is_promotion(text):
+            return f"thread:{thread}", f"会话消息({thread})", False
         for key, title, aliases in self.domain_aliases:
             if any(a.lower() in text_lower for a in aliases):
                 return key, title, False
@@ -379,6 +424,16 @@ class MatterReducer:
         if move := _CODE_MOVE_RE.search(text):
             return new_schedule(move[0].partition("改")[0].strip())
         cue = _SCHEDULE_RE.search(text)
+        mentioned_times = set(extract_times(text))
+        assignment = _ASSIGN_RE.search(text)
+        bound = assignment is not None and bool(mentioned_times or extract_location(text))
+        # An instruction can omit the appointment name and mention a schedule noun only in the venue.
+        if (bound and assignment[0] in ("请于", "请在", "窗口定在", "挪到", "改在")
+                and (not cue or cue.start() > assignment.start()) and not _CODE_RE.search(text)):
+            scoped = [m for m in self.matters.values() if m.scope == env.scope and m.owner == env.owner
+                      and m.matter_key.startswith("meeting:")]
+            if len(scoped) == 1:
+                return scoped[0].matter_key, scoped[0].title, False
         if cue:
             title = _schedule_title(text, cue)
             if cue.group() in ("班车", "接驳车") and not _CODE_RE.search(title):
@@ -389,9 +444,6 @@ class MatterReducer:
                 title = subject if title in subject else f"{subject} {title}"
             return new_schedule(title)
 
-        mentioned_times = set(extract_times(text))
-        assignment = _ASSIGN_RE.search(text)
-        bound = assignment is not None and bool(mentioned_times or extract_location(text))
         if assignment and bound:
             prefix = text[:assignment.start()].split("|")[0]
             prefix = _SPOKEN_TIME_RE.sub("", _DIGIT_TIME_RE.sub("", prefix))
@@ -403,7 +455,10 @@ class MatterReducer:
         urgent = _URGENT_RE.search(text)
         if not bound and (alert or urgent):
             category = "incident" if alert else "urgent"
-            subject = subject or env.source
+            if not subject:
+                topic = re.sub(r"^(?:[\u4e00-\u9fff]{2,4}(?:通知|提醒|告警)[，,:：\s]*)?"
+                               r"(?:请(?:马上|立即|尽快)?(?:去|到|前往)?)?", "", text)
+                subject = (topic.strip("，,。！! ") or text)[:16]
             return f"{category}:{_slug(subject)}", subject, False
 
         reference = bound or any(c in text_lower for c in (*_REVERT_CUES, *_REOPEN_CUES, *_CANCEL_CUES))
@@ -418,7 +473,6 @@ class MatterReducer:
             if bound:
                 return new_schedule(subject or env.scope)
 
-        thread = env.subject or env.scope or "general"
         return f"thread:{thread}", f"会话消息({thread})", False
 
     def apply(self, env: SignalEnvelope) -> MatterDelta:
@@ -475,9 +529,9 @@ class MatterReducer:
         existing = self.matters.get(matter_key)
         sched = select_effective_time(text) or ""
         loc = extract_location(text) or ""
-        is_schedule = (
+        is_schedule = not matter_key.startswith("thread:") and (
             matter_key.startswith("meeting:") or bool(_SCHEDULE_RE.search(text))
-            or (existing is not None and not matter_key.startswith("thread:"))
+            or existing is not None
             or bool((sched or loc) and _ASSIGN_RE.search(text))
         )
         is_alert = matter_key.startswith(("incident:", "urgent:"))
@@ -510,7 +564,7 @@ class MatterReducer:
         elif is_alert:
             tag = "incident.alert" if matter_key.startswith("incident:") else "urgent.task"
             snippet = text[-320:] if len(text) > 360 else text
-            summary = f"{title}: {snippet}"
+            summary = snippet if title in snippet else f"{title}: {snippet}"
         else:
             tag = "chat.general"
             summary = text
