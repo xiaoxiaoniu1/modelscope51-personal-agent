@@ -170,6 +170,7 @@ class MatterState:
     history_locations: list[str] = field(default_factory=list)
     entity_tags: list[str] = field(default_factory=list)
     confidence: float = 1.0
+    pending_conflict: str = ""
 
     def snapshot_dict(self) -> dict[str, Any]:
         return {
@@ -180,6 +181,7 @@ class MatterState:
             "location": self.location,
             "status": self.status,
             "summary": self.summary,
+            "pending_conflict": self.pending_conflict,
             "evidence_refs": list(self.evidence_refs[-3:]),
             "ack_count": self.ack_count,
         }

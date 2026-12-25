@@ -242,8 +242,18 @@ def _policy(manifest):
                          "default_action": ActionRoute(raw.get("default_action", "notify"))})
 
 
+@dataclass(frozen=True, slots=True)
+class ReplayVariant:
+    """Carry an explicit flag combination through runners that accept only a policy argument."""
+
+    policy_mode: str
+    enable_policy_prerouting: bool
+    enable_urgent_short_path: bool
+    enable_query_memory_view: bool
+
+
 async def run_replay(
-    trace_dir: str | Path, policy_mode: str, concurrency: int = 1, backend_kind: str = "mock",
+    trace_dir: str | Path, policy_mode: str | ReplayVariant, concurrency: int = 1, backend_kind: str = "mock",
     model_id: str | None = None, base_url: str = "http://127.0.0.1:8000/v1", api_key: str = "EMPTY",
     db_path: str = ":memory:", speedup: float = 10.0, window_ms: int = 800,
     live_perception: bool | None = None, preempt_mode: str = "version_aware_resume",
@@ -252,8 +262,13 @@ async def run_replay(
     use_source_priors: bool = False, max_wait_s: float = 5.0, backend_profile: str = "vllm",
     git_commit: str = "", dataset_hash: str = "", sample_interval_ms: int = 0,
     enable_policy_prerouting: bool = False, enable_urgent_short_path: bool = False,
-    *, perception_mode: str | None = None,
+    *, perception_mode: str | None = None, enable_query_memory_view: bool = True,
 ) -> ReplayReport:
+    if isinstance(policy_mode, ReplayVariant):
+        enable_policy_prerouting = policy_mode.enable_policy_prerouting
+        enable_urgent_short_path = policy_mode.enable_urgent_short_path
+        enable_query_memory_view = policy_mode.enable_query_memory_view
+        policy_mode = policy_mode.policy_mode
     _validate_perception_mode(perception_mode)
     bundle = preloaded_bundle or load_trace_bundle(
         trace_dir, live_perception, ablation=ablation, use_source_priors=use_source_priors,
@@ -290,6 +305,7 @@ async def run_replay(
             max_context_tokens, max_wait_s, ablation, use_source_priors, preempt_mode,
             enable_policy_prerouting=enable_policy_prerouting,
             enable_urgent_short_path=enable_urgent_short_path,
+            enable_query_memory_view=enable_query_memory_view,
         )
         config = dict(speedup=speed, window_ms=window_ms, semantic_mode=runtime.semantic_mode,
                       perception_mode=perception_mode or "auto",
@@ -298,6 +314,7 @@ async def run_replay(
                       max_context_tokens=max_context_tokens, max_wait_s=max_wait_s, ablation=ablation or {},
                       enable_policy_prerouting=runtime.enable_policy_prerouting,
                       enable_urgent_short_path=runtime.enable_urgent_short_path,
+                      enable_query_memory_view=runtime.enable_query_memory_view,
                       use_source_priors=runtime.use_source_priors, use_llm_policy_compiler=use_llm_policy_compiler,
                       backend_profile=backend_profile if backend_kind == "openai" else "mock",
                       capabilities=asdict(gateway.capabilities))

@@ -10,6 +10,7 @@ from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 
+from pa.memory import MemoryQuery, infer_matter_category, memory_tokens as _entities, pack_working_memory
 from pa.model import GenerationRequest, GenerationResult, PriorityModelGateway, TokenizerAdapter
 from pa.policy import (
     PolicyEngine, has_policy_cue, looks_like_policy_instruction, parse_policy_instruction, restores_notifications,
@@ -17,7 +18,7 @@ from pa.policy import (
 from pa.reducer import (
     _ALERT_RE, _ASSIGN_RE, _CANCEL_CUES, _CODE_MOVE_RE, _REOPEN_CUES, _REVERT_CUES, _SCHEDULE_RE, _URGENT_RE,
     MatterReducer, complete_summary, extract_location, is_low_value_ack, is_promotion, match_tracked_matter,
-    select_effective_time,
+    perception_confidence, select_effective_time,
 )
 from pa.schema import (
     ActionRoute, ChangeKind, ChatTurn, MatterDelta, MatterState, Modality, OutboxEntry,
@@ -110,21 +111,11 @@ class RuntimeMetrics:
     fallback_template_count: int = 0
 
 
-_STOP = set(("请问 现在 到底 什么 哪个 哪里 几点 怎么 状态 今天 我的 最新 多少 是哪 在哪 的是 有没有 "
-             "通知 提醒 时间 地点 消息 更新 变更 变动 报到").split())
 _TIMEOUT_WARNING = (
     "[系统提示：与当前提问关联的最新信号仍在后台解析（等待超时），以下是当前已确认记录，"
     "请明确告知用户最新变动仍在核实中，切勿将旧状态断言为最终最新事实。]"
 )
 _NON_INTERRUPT = re.compile(r'"action"\s*:\s*"(ignore|digest|silent_record|none)"', re.I)
-
-
-def _entities(text: str) -> set[str]:
-    words = set(re.findall(r"[a-z0-9]{2,}", text.lower()))
-    words.update(re.findall(r"[a-z]+\d+|\d+[a-z]+", text.lower()))
-    for word in re.findall(r"[\u4e00-\u9fff]+", text):
-        words.update(word[i:i+2] for i in range(len(word) - 1))
-    return words - _STOP
 
 
 @dataclass(slots=True)
@@ -147,7 +138,7 @@ class PolicyPreRouter:
         self._observations: dict[str, dict[Modality, str]] = {}
 
     def eligible(self, env: SignalEnvelope, features: WakeFeatures, key: str, ambiguous: bool,
-                 unresolved_frame: bool, now: int) -> bool:
+                 unresolved_observation: bool, now: int) -> bool:
         text = f"{env.subject} {env.observed_text}".strip().lower()
         # Keep even rejected observations as conflict evidence for later modalities.
         identities = {f"scope:{env.scope}", key, *re.findall(r"[a-z]+\d+|\d+[a-z]+", text)}
@@ -159,7 +150,7 @@ class PolicyPreRouter:
         rule = self.engine.active_rule(now)
         if rule.default_action not in (ActionRoute.DIGEST, ActionRoute.SILENT_RECORD, ActionRoute.IGNORE):
             return False
-        if (ambiguous or unresolved_frame or conflict or env.urgent_hint or features.alert_severity >= 0.75
+        if (ambiguous or unresolved_observation or conflict or env.urgent_hint or features.alert_severity >= 0.75
                 or features.polarity_shift or not float(env.metadata.get("confidence", 1.0)) >= 0.82
                 or is_low_value_ack(env.observed_text) or features.ack_template_flag
                 or (key in self.reducer.matters and not key.startswith("thread:"))):
@@ -200,6 +191,7 @@ class PersonalAgentRuntime:
         max_wait_s: float = 5.0, ablation: dict[str, bool] | None = None,
         use_source_priors: bool = False, preempt_mode: str = "version_aware_resume",
         enable_policy_prerouting: bool = False, enable_urgent_short_path: bool = False,
+        enable_query_memory_view: bool = True,
     ) -> None:
         if policy_mode == "window":
             policy_mode = "custom_window"
@@ -223,6 +215,7 @@ class PersonalAgentRuntime:
         self.use_llm_policy_compiler = use_llm_policy_compiler
         self.enable_policy_prerouting = enable_policy_prerouting and policy_mode == "matter"
         self.enable_urgent_short_path = enable_urgent_short_path and policy_mode == "matter"
+        self.enable_query_memory_view = enable_query_memory_view
         deterministic = policy_mode == "deterministic_no_crc"
         self.stateful = deterministic or policy_mode == "matter"
         self.semantic_mode = "rule" if deterministic else semantic_mode
@@ -255,7 +248,6 @@ class PersonalAgentRuntime:
                 self._alias("ref", ref)
             self._snapshots[m.matter_key] = [deepcopy(m)]
             self.store.save_matter_revision(m)
-        self._initial_context = self.reducer.active_working_set_summary() if initial_matters else ""
         self._delivery_states: dict[str, MatterState] = {}
         self._observed_history: list[tuple[int, str, str]] = []
         self._trusted_sources: dict[str, bool] = {}
@@ -402,7 +394,21 @@ class PersonalAgentRuntime:
         gate = self.wake_gate.decide(env, self.reducer.matters, self.gateway.current_utilization())
         self._record(env.event_id, "wake", gate.action, score=gate.score,
                      tau_drop=gate.tau_alpha, tau_defer=gate.tau_defer)
-        if gate.action == WakeAction.DROP_NOISE:
+        confidence, minimum = perception_confidence(env)
+        low_conf_media = (env.modality in (Modality.IMAGE, Modality.AUDIO)
+                          and (confidence < 0.82 or minimum < 0.35) and not is_low_value_ack(env.observed_text))
+        rule = self._last_rule
+        scoped = low_conf_media and any(
+            m.scope == env.scope and not m.matter_key.startswith("thread:") for m in self.reducer.matters.values()
+        )
+        key, title, ambiguous = self.reducer.resolve_matter(env)
+        tracked = self.reducer.matters.get(key)
+        uncertain = low_conf_media and (tracked is not None or scoped or bool(rule.exceptions or rule.focus_keywords))
+        # Also retain marginal media when independent scope and user focus both support review.
+        preserve = (uncertain and len(env.observed_text.strip()) >= 4
+                    and (confidence < 0.50 or minimum < 0.35 or (scoped and bool(rule.focus_keywords)))
+                    and (self.semantic_mode != "rule" or tracked is not None))
+        if gate.action == WakeAction.DROP_NOISE and not preserve:
             self.metrics.conformal_gated += 1
             # A short status can fall below the wake threshold. Retain it
             # deterministically without calling Stage B or claiming a skip.
@@ -417,13 +423,10 @@ class PersonalAgentRuntime:
                 return
             self._route(self.reducer.apply(env), deferred=True)
             return
-        if gate.action == WakeAction.DEFER_DIGEST:
-            self.metrics.load_deferred_count += 1
         if self.policy_mode == "matter" and is_low_value_ack(env.observed_text):
             self._route(self.reducer.apply(env))
             return
 
-        key, title, ambiguous = self.reducer.resolve_matter(env)
         # Spoken times immediately before a known title are attributes, not a new entity.
         if key not in self.reducer.matters and not ambiguous and "matter_key" not in env.metadata:
             candidates = [m for m in self.reducer.matters.values() if m.scope == env.scope
@@ -440,16 +443,20 @@ class PersonalAgentRuntime:
                   or any(k.lower() in env.observed_text.lower() for k in rule.focus_keywords))
         # An identifier may survive OCR even when the state fields are unreadable.
         tracked = self.reducer.matters.get(key)
-        unresolved_frame = (
-            env.modality == Modality.IMAGE and tracked and (tracked.location or tracked.scheduled_time)
+        unresolved_observation = uncertain or (
+            env.modality == Modality.IMAGE and tracked is not None and (tracked.location or tracked.scheduled_time)
             and not (select_effective_time(env.observed_text) or extract_location(env.observed_text))
         )
         stage_b = self.semantic_mode == "llm" or (
-            self.semantic_mode == "hybrid" and not is_promotion(env.observed_text)
-            and (ambiguous or (strong and (key.startswith("thread:") or unresolved_frame)))
+            self.semantic_mode == "hybrid" and (unresolved_observation or (
+                not is_promotion(env.observed_text) and (ambiguous or (strong and key.startswith("thread:")))
+            ))
         )
+        deferred = gate.action == WakeAction.DEFER_DIGEST and not (stage_b and unresolved_observation)
+        if deferred:
+            self.metrics.load_deferred_count += 1
         if (self.enable_policy_prerouting
-                and self._prerouter.eligible(env, features, key, ambiguous, unresolved_frame, now)
+                and self._prerouter.eligible(env, features, key, ambiguous, unresolved_observation, now)
                 and not hinted and not self._signal_tokens(env).intersection(self._active_query_tokens)):
             delta = self.reducer.apply(env)
             self._route(delta)
@@ -461,11 +468,13 @@ class PersonalAgentRuntime:
                 self._record(env.event_id, "preroute", rule.default_action.value, policy_rev=rule.policy_rev,
                              matter_key=delta.matter_key, matter_rev=delta.rev, skipped_stage_b=skipped)
             return
-        if gate.action == WakeAction.DEFER_DIGEST:
+        if deferred:
             delta = self.reducer.apply(env)
             self._route(delta, deferred=not delta.urgent)
             return
         if stage_b:
+            if low_conf_media and tracked and not ambiguous and not key.startswith("thread:"):
+                env.metadata["matter_key"] = key
             if env.frame_hash:
                 self.reducer._last_frame_hash_by_source[env.source] = env.frame_hash
             # A short status may carry the user-selected topic only in its subject.
@@ -515,6 +524,17 @@ class PersonalAgentRuntime:
             self._spawn(self._run_semantic_microbatch(batch), tokens)
 
     async def _run_semantic_microbatch(self, batch):
+        # A newer observation may have committed while uncertain media waited in the buffer.
+        current = []
+        for env in batch:
+            state = self.reducer.matters.get(env.metadata.get("matter_key"))
+            if state and env.event_time_ms < state.last_event_time_ms:
+                self._route(self.reducer.apply(replace(env, frame_hash="")))
+            else:
+                current.append(env)
+        batch = current
+        if not batch:
+            return
         self.metrics.semantic_graph_calls += 1
         stats = {}
         extracted = await extract_universal_matter_ops(
@@ -539,7 +559,11 @@ class PersonalAgentRuntime:
             if env.event_id not in covered:
                 reason = next((k for k, count in stats.items() if count), "uncovered")
                 self._record(env.event_id, "semantic", reason)
-                if reason != "explicit_noop":
+                confidence, minimum = perception_confidence(env)
+                key, _, ambiguous = self.reducer.resolve_matter(env)
+                check_conflict = ((confidence < 0.50 or minimum < 0.35) and not ambiguous
+                                  and key in self.reducer.matters and not key.startswith("thread:"))
+                if reason != "explicit_noop" or check_conflict:
                     # This frame was registered on enqueue. Don't fold its own fallback.
                     self._route(self.reducer.apply(replace(env, frame_hash="")))
 
@@ -595,7 +619,7 @@ class PersonalAgentRuntime:
         match = match_tracked_matter(
             text, ((m.matter_key, m.title, m.scope) for m in self.reducer.matters.values()), "*",
         )
-        if match:
+        if match and not match[2]:
             key, title, _ = match
             tokens.update((key.lower(), title.lower()))
         return tokens
@@ -605,43 +629,56 @@ class PersonalAgentRuntime:
         return _entities(f"{env.subject} {env.observed_text} {title}") | {key.lower(), title.lower()}
 
     def _snapshot(self, asked_ms: int, tokens: set[str] | None = None,
-                  revs: dict[str, int] | None = None, *, timed_out: bool = False) -> str:
-        if self.stateful:
-            visible = {}
-            for key, versions in self._snapshots.items():
-                current = next((m for m in reversed(versions) if m.updated_at_ms <= asked_ms), None)
-                if current:
-                    if timed_out and tokens and tokens & ({key.lower()} | _entities(current.title)):
-                        current = replace(current, summary=f"新变动仍在核实中。{current.summary}")
-                    visible[key] = current
-            # Put matching evidence before the bounded working set. Thread messages
-            # can be independent facts even when they share a reducer key.
+                  revs: dict[str, int] | None = None, *, timed_out: bool = False, query_text: str = "") -> str:
+        visible = {}
+        owner = self._last_rule.owner
+        for key, versions in self._snapshots.items():
+            current = next((m for m in reversed(versions) if m.owner == owner and m.updated_at_ms <= asked_ms), None)
+            if current:
+                if timed_out and tokens and tokens & ({key.lower()} | _entities(current.title)):
+                    current = replace(current, summary=f"新变动仍在核实中。{current.summary}")
+                visible[key] = current
+        if self.enable_query_memory_view:
+            query = MemoryQuery(owner, as_of_ms=asked_ms, max_tokens=self.max_context_tokens,
+                                query_text=query_text, query_tokens=frozenset(tokens or ()))
+            snapshot = pack_working_memory(
+                query, visible.values(), self.tokenizer, clean=self._clean,
+                observations=((i.matter_key, i.matter_rev, i.env) for i in self._prerouted_items),
+            )
+            context = snapshot.text
+            if revs is not None:
+                revs.update((m.matter_key, m.rev) for m in snapshot.matters)
+        else:
+            # v2.2 evidence-first insertion order, still bounded at whole lines.
             lines = []
             for item in reversed(self._prerouted_items):
                 env, key = item.env, item.matter_key
-                if env.ready_time_ms > asked_ms or not tokens or not tokens & self._signal_tokens(env):
+                if (env.owner != owner or env.ready_time_ms > asked_ms
+                        or not tokens or not tokens & self._signal_tokens(env)):
                     continue
                 if key not in visible or (not key.startswith("thread:") and visible[key].rev != item.matter_rev):
                     continue
                 ref = env.metadata["opaque_evidence_ref"]
                 lines.append(f"- [{key} rev={item.matter_rev} ref={ref}] {env.subject} {env.observed_text}")
-            working = MatterReducer(list(visible.values())).active_working_set_summary()
-            context = "\n".join([*lines, working])
-        else:
-            context = self._initial_context
+            if visible:
+                lines.extend(MatterReducer(list(visible.values())).active_working_set_summary().splitlines())
+            context = ""
+            for line in lines:
+                candidate = "\n".join(filter(None, (context, self._clean(line))))
+                if self.tokenizer.count(candidate) > self.max_context_tokens:
+                    break
+                context = candidate
+        if not self.stateful:
             history = sorted(self._observed_history, key=lambda item: item[0])
             lines = []
             for ready, alias, text in reversed(history):
                 if ready > asked_ms or not text:
                     continue
-                candidate = f"- [{alias}] {text}"
+                candidate = self._clean(f"- [{alias}] {text}")
                 if self.tokenizer.count("\n".join([context, candidate, *lines])) > self.max_context_tokens:
                     continue
                 lines.insert(0, candidate)
             context = "\n".join(filter(None, [context, *lines]))
-        context = self._clean(context)
-        while context and self.tokenizer.count(context) > self.max_context_tokens:
-            context = context[:len(context) * self.max_context_tokens // self.tokenizer.count(context)]
         if self.stateful and revs is not None:
             for key, version in re.findall(r"^- \[(.+?) rev=(\d+)", context, re.M):
                 revs.setdefault(key, int(version))
@@ -770,19 +807,21 @@ class PersonalAgentRuntime:
     async def _answer_chat(self, turn: ChatTurn, tokens: set[str]) -> ChatResponseRecord:
         start, end, timed_out = await self._wait_dependencies(tokens)
         revs = {}
-        context = self._snapshot(turn.at_ms, tokens, revs, timed_out=timed_out)
+        context = self._snapshot(turn.at_ms, tokens, revs, timed_out=timed_out, query_text=turn.text)
         dependent = start is not None or any(
             d.ready_time_ms <= turn.at_ms and tokens & ({key.lower()} | _entities(d.new_summary))
             for key, d in self._latest.items()
         ) or any(item.env.ready_time_ms <= turn.at_ms and tokens & self._signal_tokens(item.env)
                  for item in self._prerouted_items)
-        if timed_out:
-            context = f"{_TIMEOUT_WARNING}\n{context}"
+        warning = f"{_TIMEOUT_WARNING}\n" if timed_out else ""
         req = GenerationRequest(
             self._next_req_id("chat"), self.store.run_id, "chat_qa", "foreground",
             "你是常驻个人助理。依据当前事项快照用紧凑的一两句中文直接列出所有相关最新事实、具体时间地点、"
-            "编号与原文错误码（如OOM/显存等），不输出多余客套或建议。",
-            f"当前事项快照:\n{context}\n\n用户提问: {turn.text}", max_tokens=220, preemptible=False,
+            "编号与原文错误码（如OOM/显存等），不输出多余客套或建议。"
+            "快照记录各类日程、出行、预约、维修、寄养或告警事项的最新有效状态。询问取件、接送、候车、就诊或参与"
+            "时间地点时，依据对应事项的最新时间地点正面作答，切勿因内部键名前缀误称为会议或自相矛盾地声称无记录。"
+            "有待核实冲突时必须同时说明原记录和待核实新值，不得将任一未确认值断言为唯一确定事实。",
+            f"{warning}当前事项快照:\n{context}\n\n用户提问: {turn.text}", max_tokens=220, preemptible=False,
         )
         res = await self.execute(req, priority_rank=0, deadline_ms=turn.deadline_ms, slack_ms=500)
         u = res.usage
@@ -858,6 +897,9 @@ class PersonalAgentRuntime:
     def _publish(self, delta, content, rule, state=None, route=ActionRoute.NOTIFY):
         if state and state.owner != rule.owner:
             return False
+        if state and route == ActionRoute.NOTIFY:
+            # Cover semantic drafts, generated notices, and both template paths.
+            content = self._ensure_readable_notice(content, state, delta)
         self._delivery_counter += 1
         correction = bool(state and self.store.has_delivered_earlier_rev(delta.matter_key, delta.rev))
         check = state is not None and not self.ablation.no_outbox_recheck
@@ -893,14 +935,30 @@ class PersonalAgentRuntime:
             del self._short_delivered[identity]
         return True
 
+    @staticmethod
+    def _ensure_readable_notice(content: str, state: MatterState | None, delta: MatterDelta) -> str:
+        title = state.title.strip() if state else ""
+        if not title or title == delta.matter_key:
+            return content
+        key = re.escape(delta.matter_key)
+        content = re.sub(rf"(?:事项\s*)?\[{key}(?:\s+rev=\d+)?\]\s*", "", content).strip()
+        cjk = "".join(re.findall(r"[\u4e00-\u9fff]+", title))
+        if title in content or (len(cjk) >= 2 and cjk[-2:] in content):
+            return content
+        return f"【{title}】{content}"
+
     def _notify_prompt(self, delta, rule, correct=False):
         ref = self._alias("ref", delta.evidence_ref)
         summary = delta.new_summary
-        if state := self.reducer.matters.get(delta.matter_key):
+        state = self._state(delta.matter_key)
+        title = state.title if state else delta.matter_key
+        if state:
             summary = self._format_short_urgent_notice(state, delta)
+        category = infer_matter_category(delta.matter_key, title, summary)
         return self._clean(
             f"规则v{rule.policy_rev}: {rule.raw_instruction}\n"
-            f"{'[更正] ' if correct else ''}事项[{delta.matter_key} rev={delta.rev}] ({delta.change_kind})\n"
+            f"{'[更正] ' if correct else ''}事项名称: {title}（类别: {category}, 内部标识: {delta.matter_key}, "
+            f"rev={delta.rev}, 变更: {delta.change_kind}）\n"
             f"新状态: {summary} | 证据: {ref}"
         )
 
@@ -985,6 +1043,13 @@ class PersonalAgentRuntime:
         # Measure the coalescing window from the first ready signal, including reduction and archive time.
         remaining = max(0, settle - max(0, self.now_ms() - ready_ms))
         await asyncio.sleep(remaining / 1000 / self.speedup)
+        # Do not announce an old value while a correction to this very matter is being read.
+        if any(e.metadata.get("matter_key") == key for e in self._semantic_buffer):
+            self._flush_semantic()
+        resolving = [task for task, batch in self._in_flight_batches.items()
+                     if any(key.lower() in tokens for tokens in batch)]
+        if resolving:
+            await asyncio.wait(resolving, timeout=min(2.5, self.max_wait_s) / self.speedup)
         async with self._policy_lock:
             pending = self._pending_matter_deltas.pop(key, None)
             if pending is None:
@@ -1015,7 +1080,8 @@ class PersonalAgentRuntime:
 
     def _can_send_short_notice(self, state: MatterState | None, delta: MatterDelta, rule: PolicyRule) -> bool:
         if (not delta.urgent or delta.needs_model_disambiguation or delta.change_kind == ChangeKind.CONFLICT
-                or not state or not state.title.strip() or state.owner != rule.owner or state.rev != delta.rev
+                or not state or state.pending_conflict or not state.title.strip()
+                or state.owner != rule.owner or state.rev != delta.rev
                 or not state.confidence >= 0.82 or not delta.source_event_ids
                 or not all(self._trusted_sources.get(eid) for eid in delta.source_event_ids)):
             return False
@@ -1024,8 +1090,8 @@ class PersonalAgentRuntime:
             return False
         if state.status == "cancelled" or delta.change_kind == ChangeKind.CANCELLED:
             return any(cue in delta.new_summary.lower() for cue in _CANCEL_CUES)
-        if delta.matter_key.startswith("meeting:"):
-            return bool(state.scheduled_time or state.location)
+        if not delta.matter_key.startswith("thread:") and (state.scheduled_time or state.location):
+            return True
         return delta.matter_key.startswith(("incident:", "urgent:")) and len(delta.new_summary.strip()) >= 8
 
     async def _dispatch_matter(self, delta: MatterDelta, rule: PolicyRule, *, backfill: bool = False) -> bool:
@@ -1045,7 +1111,9 @@ class PersonalAgentRuntime:
                 return delivered
         req = GenerationRequest(
             self._next_req_id("matter"), self.store.run_id, "signal_matter", "background",
-            "你是事件驱动个人助理。输出一句简明中文提醒，完整保留具体事项名、原文编号/错误码（如OOM/显存/百分比）及最新时间、地点或故障信息。",
+            "你是事件驱动个人助理。输出一句简明中文提醒，完整保留原文编号/错误码（如OOM/显存/百分比）及最新时间、地点或故障信息。"
+            "必须写出用户可读的中文事项名称（如具体活动、门诊、车次或服务名），严禁仅输出内部英文键名。"
+            "如有待核实冲突，区分原记录与未确认的新值。",
             self._notify_prompt(delta, rule), max_tokens=96,
             bound_matter_key=key, bound_matter_rev=delta.rev, bound_policy_rev=rule.policy_rev,
             recovery_validator=self._make_recovery_validator(delta),

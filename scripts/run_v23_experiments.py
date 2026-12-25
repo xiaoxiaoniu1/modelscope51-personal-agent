@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from pa import evaluator, streambench
-from pa.replay import load_trace_bundle, run_replay
+from pa.replay import ReplayVariant, load_trace_bundle, run_replay
 from pa.schema import Modality
 from pa.wake_gate import DEFAULT_CALIBRATION_ARTIFACT
 
@@ -32,6 +32,9 @@ try:
     v22 = import_module("run_v22_experiments")
 finally:
     sys.path.pop(0)
+
+VARIANT_SPECS = {name: ReplayVariant(*flags, False) for name, flags in v22.VARIANT_SPECS.items()}
+VARIANT_SPECS["A-v23-m1"] = ReplayVariant("matter", True, True, True)
 
 BATCHES = (
     "batch1_s1_s12_seed51", "batch1_parametric8", "batch1_oracle_asr_diag",
@@ -55,6 +58,7 @@ def sanitize_endpoint_models(value):
 def build_plan(args: argparse.Namespace) -> dict:
     plan = v22.build_plan(args)
     for name, batch in plan["selected_batches"].items():
+        batch["variants"] = args.variants
         # The separate oracle control consumes the supplied observations, never an event-ID lookup.
         mode = "oracle" if name == "batch1_oracle_asr_diag" else args.perception_mode
         batch["perception_mode"] = mode
@@ -124,11 +128,13 @@ async def execute_scored_trace_set(
             if live_media and not pstats:
                 raise RuntimeError(f"Missing live perception records for {tid}")
             for variant in order:
-                policy, pre, short = v22.VARIANT_SPECS[variant]
+                spec = VARIANT_SPECS[variant]
                 start = time.monotonic()
                 rep = await run_replay(
-                    path, policy, concurrency=1, db_path=":memory:", max_context_tokens=600,
-                    conformal_alpha=0.03, enable_policy_prerouting=pre, enable_urgent_short_path=short,
+                    path, spec.policy_mode, concurrency=1, db_path=":memory:", max_context_tokens=600,
+                    conformal_alpha=0.03, enable_policy_prerouting=spec.enable_policy_prerouting,
+                    enable_urgent_short_path=spec.enable_urgent_short_path,
+                    enable_query_memory_view=spec.enable_query_memory_view,
                     preloaded_bundle=bundle, perception_mode=perception_mode, git_commit=commit,
                     dataset_hash=dataset_hash, sample_interval_ms=sample_interval_ms, **backend_cfg,
                 )
@@ -200,8 +206,15 @@ async def async_main(args: argparse.Namespace) -> None:
             # StreamBench keeps private replay logs outside Git, including for the default output directory.
             cost_root = streams.parent if out.is_relative_to(ROOT) else out
             port = urlsplit(args.base_url).port if args.backend == "openai" else None
-            await streambench.replay_streams(streams, cost_root / f"public_cost_{time.time_ns()}",
-                                            methods=args.variants, local_port=port, model=args.model)
+            # Public windows share the same variants while retaining StreamBench's private cost log.
+            previous = streambench.METHODS
+            try:
+                streambench.METHODS = {name: (spec, spec.enable_policy_prerouting)
+                                       for name, spec in VARIANT_SPECS.items()}
+                await streambench.replay_streams(streams, cost_root / f"public_cost_{time.time_ns()}",
+                                                methods=args.variants, local_port=port, model=args.model)
+            finally:
+                streambench.METHODS = previous
             continue
         if name in ("batch1_parametric8", "batch1_oracle_asr_diag"):
             paths = v22.discover_parametric_8()
@@ -224,7 +237,7 @@ async def async_main(args: argparse.Namespace) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--batch", default=BATCHES[0], choices=("all", *BATCHES))
-    p.add_argument("--variants", nargs="+", default=list(v22.VARIANT_SPECS), choices=list(v22.VARIANT_SPECS))
+    p.add_argument("--variants", nargs="+", default=list(v22.VARIANT_SPECS), choices=list(VARIANT_SPECS))
     p.add_argument("--backend", choices=["mock", "openai"], default="openai")
     p.add_argument("--base-url", default="http://127.0.0.1:18029/v1")
     p.add_argument("--model", default="qwen3.5-9b")

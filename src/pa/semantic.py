@@ -9,15 +9,17 @@ from typing import Any
 from pa.model import GenerationRequest, PriorityModelGateway
 from pa.policy import expand_topic_keywords, parse_policy_instruction, topic_exception
 from pa.reducer import (
-    _CANCEL_CUES, _REOPEN_CUES, _REVERT_CUES, apply_versioned_op, extract_location,
-    match_tracked_matter, select_effective_time, strip_ui,
+    _ALERT_RE, _CANCEL_CUES, _CODE_RE, _REOPEN_CUES, _REVERT_CUES, _SCHEDULE_RE,
+    apply_versioned_op, extract_location, match_tracked_matter, perception_confidence, select_effective_time, strip_ui,
 )
-from pa.schema import ActionRoute, ChangeKind, MatterDelta, MatterState, PolicyException, PolicyRule, SignalEnvelope
+from pa.schema import ActionRoute, ChangeKind, MatterDelta, MatterState, Modality, PolicyException, PolicyRule, SignalEnvelope
 
 SEMANTIC_EXTRACTOR_SYSTEM_PROMPT = (
     "你是事项状态归纳器。按时间顺序逐条提取所有独立事项的每次变更，保留同一事项的中间步骤。"
     "每个操作的source_event_ids只填写直接支持该操作的信号别名。无关信号填noop。\n"
     "新建或变更用upsert，取消用cancel，恢复原值用revert，取消后重开用reopen，无法消解的矛盾用conflict。\n"
+    "低置信audio/image可能含同音误识或错字，仅当句法和上下文明确支持时间地点变更、取消、恢复或核验失败时更新，"
+    "有歧义用conflict，静音和噪声用noop，不得臆造事实。\n"
     "同一事项必须沿用已有matter_key；新事项依据具体主体生成唯一短键，严禁不同主体共用同一键。"
     "notify_text写35字内中文提醒，包含事项名、最新状态及已知的时间和地点。\n"
     '仅输出合法JSON对象，包含字段operations（元素含op,source_event_ids,matter_key,title,'
@@ -211,7 +213,8 @@ async def extract_universal_matter_ops(
 
     graph_lines = [
         f"- key={m.matter_key} | rev={m.rev} | title={m.title} | time={m.scheduled_time} "
-        f"| loc={m.location} | status={m.status} | last_t={m.last_event_time_ms}"
+        f"| loc={m.location} | status={m.status} | last_t={m.last_event_time_ms} | scope={m.scope}"
+        + (f" | {m.pending_conflict}" if m.pending_conflict else "")
         for m in matters.values() if not m.matter_key.startswith("thread:")
     ]
     graph_str = "\n".join(graph_lines) or "(空)"
@@ -224,7 +227,10 @@ async def extract_universal_matter_ops(
             while alias in aliases:
                 alias = f"ev#{int(alias[3:]) + 1:03d}"
         aliases[alias] = i
-        sig_lines.append(f"- [id={alias} | mod={e.modality.value} | event_t={e.event_time_ms}] {e.observed_text}")
+        confidence, minimum = perception_confidence(e)
+        quality = (f" | 低置信 confidence={confidence} min={minimum} scope={e.scope}"
+                   if confidence < 0.82 or minimum < 0.35 else "")
+        sig_lines.append(f"- [id={alias} | mod={e.modality.value} | event_t={e.event_time_ms}{quality}] {e.observed_text}")
 
     has_urgent = any(e.urgent_hint for e in batch)
     req = GenerationRequest(
@@ -289,6 +295,8 @@ async def extract_universal_matter_ops(
             )
             if matched and not matched[2]:
                 key = matched[0]
+            elif len(sources) == 1 and sources[0].metadata.get("matter_key") in matters:
+                key = sources[0].metadata["matter_key"]
         urgency = op.get("urgency")
         tag = "urgent.semantic" if urgency == "critical" else "topic.ast"
         src_text = " ".join(strip_ui(e.observed_text) for e in sources).strip()
@@ -309,11 +317,38 @@ async def extract_universal_matter_ops(
         ):
             op_kind = "cancel"
         summary = (op.get("notify_text") or "").strip()
+        if op_kind == "revert" and (loc or sched):
+            # A draft can quote a superseded value or attach a negation to the new value.
+            summary = ""
+            venue = extract_location(src_text)
+            if loc.isdigit() and venue and re.search(rf"(?<!\d){loc}(?!\d)", venue):
+                loc = venue
+        alert = op_kind == "upsert" and bool(_ALERT_RE.search(summary))
+        # Unidentified OCR can repeat a field already confirmed by a newer observation.
+        # Only use this fallback for a unique stale match, never to write a new value.
+        source = sources[0]
+        if (key not in matters and len(sources) == 1 and source.modality == Modality.IMAGE
+                and perception_confidence(source)[0] < 0.50 and op_kind == "upsert" and not alert
+                and (sched or loc) and not (_SCHEDULE_RE.search(src_text) or _CODE_RE.search(src_text))):
+            repeated = [m.matter_key for m in matters.values()
+                        if m.owner == source.owner and m.scope == source.scope and not m.matter_key.startswith("thread:")
+                        and source.event_time_ms < m.last_event_time_ms
+                        and (not sched or sched == m.scheduled_time) and (not loc or loc == m.location)]
+            if len(repeated) == 1:
+                key = repeated[0]
+        if alert:
+            # Retain a user-selected topic when a terse alert omits its channel.
+            topics = [kw for kw in active_rule.focus_keywords if kw.lower() not in summary.lower()
+                      and any(kw.lower() in re.findall(r"\w+", e.scope.lower()) for e in sources)]
+            if topics:
+                summary = f"{' '.join(topics)} · {summary}"
+        confirmed = op_kind != "conflict" and bool(sched or loc or alert or op_kind in ("cancel", "reopen"))
         delta = apply_versioned_op(
             matters, sources, matter_key=key, title=(op.get("title") or key).strip(),
             op=op_kind, sched=sched, loc=loc, summary=summary,
-            kind_tag="chat.general" if urgency == "low" else tag,
+            kind_tag="incident.alert" if alert else "chat.general" if urgency == "low" else tag,
             urgent=urgency == "critical" or any(e.urgent_hint for e in sources),
+            stage_b_confirmed=confirmed,
         )
         if delta.change_kind in (ChangeKind.STALE_IGNORED, ChangeKind.UNCHANGED):
             stats[delta.change_kind.value] += 1

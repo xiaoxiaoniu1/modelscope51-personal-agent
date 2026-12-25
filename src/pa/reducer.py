@@ -28,7 +28,7 @@ _ROOM_RE = re.compile(
     r"(?![A-Za-z0-9:：]|\s*\d+点)"
 )
 _GATE_RE = re.compile(
-    r"(?:检票口|登机口|站台)\s*(?:已)?(?:最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|变为|为|是)?"
+    r"(?:[检檢减简验]票口|登机口|站台|候车口)\s*(?:已)?(?:最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|变为|为|是)?"
     r"\s*([A-Za-z0-9]{1,5}(?:\s*号(?:站台|检票口|登机口))?)(?![A-Za-z0-9:：])"
 )
 _PLACE_RE = re.compile(
@@ -60,6 +60,7 @@ _ASSIGN_RE = re.compile(
     r"|请于|请在|窗口定在|挪到|改在"
 )
 _CODE_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{1,3}\d{2,4})(?![A-Za-z0-9])")
+_ALNUM_RE = re.compile(r"(?<![a-z0-9])(?:[a-z]+\d+|\d+[a-z]+)(?![a-z0-9])", re.I)
 _CHROME_RE = re.compile(r"^(?:(?:消息中心|实时动态|提醒|更正|通知|转发)[\s•·|:：-]*)+")
 _STATUS_RE = re.compile(r"(?:提醒|更正|通知|转发)+$")
 
@@ -244,10 +245,43 @@ def extract_location(text: str) -> str | None:
     return None
 
 
+def perception_confidence(env: SignalEnvelope) -> tuple[float, float]:
+    return float(env.metadata.get("confidence", 1.0)), float(env.metadata.get("asr_min_confidence", 1.0))
+
+
+def _assigned_code(text: str) -> str:
+    assignment = _ASSIGN_RE.search(text)
+    if assignment and (code := _ALNUM_RE.match(text[assignment.end():].lstrip(" ：:"))):
+        return code[0]
+    return ""
+
+
+def _pending_evidence(state: MatterState, text: str, op: str, loc: str, sched: str,
+                      uncertain_cue: bool) -> str:
+    """A proposed value is evidence, not permission to replace a confirmed field."""
+    loc = loc or extract_location(text) or _assigned_code(text)
+    sched = sched or select_effective_time(text)
+    known = f"{state.matter_key} {state.title} {state.location} {state.scheduled_time}"
+    known_codes = set(_ALNUM_RE.findall(known.lower()))
+    changes = []
+    if loc and loc != state.location and loc.lower() not in _ALNUM_RE.findall(state.location.lower()):
+        changes.append(loc)
+    if sched and sched != state.scheduled_time:
+        changes.append(sched)
+    if _ALNUM_RE.search(state.location):
+        changes.extend(c for c in _ALNUM_RE.findall(text) if c.lower() not in known_codes and c not in loc)
+    if not changes and (op in ("conflict", "cancel") or (
+        uncertain_cue and not (loc or sched) and _ASSIGN_RE.search(text)
+    )):
+        changes.append(" ".join(text.split())[:80])
+    return "、".join(dict.fromkeys(changes))
+
+
 def apply_versioned_op(
     matters: dict[str, MatterState], sources: list[SignalEnvelope], *,
     matter_key: str, title: str, op: str, kind_tag: str,
     sched: str = "", loc: str = "", summary: str = "", urgent: bool = False,
+    stage_b_confirmed: bool = False,
 ) -> MatterDelta:
     """Apply one bound operation. Only its own sources advance the watermark."""
     latest = max(sources, key=lambda e: e.event_time_ms)
@@ -265,6 +299,28 @@ def apply_versioned_op(
     if state and latest.event_time_ms < state.last_event_time_ms:
         delta.change_kind = ChangeKind.STALE_IGNORED
         return delta
+    min_conf, min_tok_conf = map(min, zip(*(perception_confidence(e) for e in sources)))
+    weak = min_conf < 0.50 or min_tok_conf < 0.35
+    if state and not state.matter_key.startswith("thread:") and weak and not stage_b_confirmed:
+        text = " ".join(e.observed_text for e in sources)
+        candidate = _pending_evidence(state, text, op, loc, sched, min_conf < 0.50 or min_tok_conf < 0.25)
+        if not candidate:
+            return delta
+        pending = f"低置信新证据提及 {candidate} 待核实"
+        if pending == state.pending_conflict:
+            return delta
+        base = previous.removesuffix(" | " + state.pending_conflict)
+        delta.changed_fields["pending_conflict"] = (state.pending_conflict, pending)
+        state.pending_conflict = pending
+        state.summary = f"{complete_summary(state, base)} | {pending}"
+        state.last_event_time_ms = latest.event_time_ms
+        state.updated_at_ms = ready
+        state.evidence_refs.extend(ref for ref in refs if ref not in state.evidence_refs)
+        state.rev += 1
+        delta.rev, delta.new_summary = state.rev, state.summary
+        delta.change_kind = ChangeKind.CONFLICT
+        delta.needs_model_disambiguation = True
+        return delta
     if op == "conflict":
         delta.change_kind = ChangeKind.CONFLICT
         delta.needs_model_disambiguation = True
@@ -275,13 +331,19 @@ def apply_versioned_op(
         state = MatterState(matter_key, latest.owner, latest.scope, title, rev=0)
         matters[matter_key] = state
     changed = delta.changed_fields
+    if state.pending_conflict:
+        if not stage_b_confirmed and min_conf < 0.75:
+            return delta
+        if stage_b_confirmed or sched or loc or op in ("cancel", "reopen") or (summary and summary != previous):
+            changed["pending_conflict"] = (state.pending_conflict, "")
+            state.pending_conflict = ""
     reopen = state.status == "cancelled" and op in ("upsert", "reopen", "revert") and (
         op == "reopen" or bool(sched or loc)
         or any(c in e.observed_text.lower() for e in sources for c in _REOPEN_CUES)
     )
     if op == "cancel":
         status = "cancelled"
-    elif created and kind_tag in ("incident.alert", "urgent.task"):
+    elif (created or stage_b_confirmed) and kind_tag in ("incident.alert", "urgent.task"):
         status = "alert"
     else:
         status = "active" if reopen else state.status
@@ -295,6 +357,8 @@ def apply_versioned_op(
         ("location", loc, state.history_locations),
     ):
         old = getattr(state, field)
+        if field == "location" and value and (gate := _GATE_RE.fullmatch(old)) and gate[1] == value:
+            continue
         if not value or value == old:
             continue
         if old and old not in history:
@@ -308,10 +372,7 @@ def apply_versioned_op(
     prev_event_ms = state.last_event_time_ms
     state.last_event_time_ms = latest.event_time_ms
     has_structured = bool(state.scheduled_time or state.location)
-    min_conf = min((float(e.metadata.get("confidence", 1.0)) for e in sources), default=1.0)
-    min_tok_conf = min((float(e.metadata.get("asr_min_confidence", e.metadata.get("confidence", 1.0)))
-                        for e in sources), default=1.0)
-    if (not created and has_structured and op != "cancel" and not sched and not loc
+    if (not stage_b_confirmed and not created and has_structured and op != "cancel" and not sched and not loc
             and (min_conf < 0.82 or min_tok_conf < 0.35)):
         summary = ""
     if not changed and summary and summary != previous and (
@@ -421,6 +482,14 @@ class MatterReducer:
         matched = match_tracked_matter(text, known, env.scope)
         if matched:
             return matched
+
+        # An unnamed reassignment can refer to a single coded location in this channel.
+        code = _assigned_code(text)
+        if code and not _CODE_RE.search(text.split(code, 1)[0]) and not _SCHEDULE_RE.search(text):
+            scoped = [m for m in self.matters.values() if m.owner == env.owner and m.scope == env.scope
+                      and not m.matter_key.startswith("thread:") and _ALNUM_RE.search(m.location)]
+            if len(scoped) == 1:
+                return scoped[0].matter_key, scoped[0].title, False
 
         def new_schedule(title: str) -> tuple[str, str, bool]:
             # A generated key must not bypass a rejected identity match.
@@ -536,6 +605,8 @@ class MatterReducer:
         existing = self.matters.get(matter_key)
         sched = select_effective_time(text) or ""
         loc = extract_location(text) or ""
+        if not loc and existing and _ALNUM_RE.search(existing.location):
+            loc = _assigned_code(text)
         is_schedule = not matter_key.startswith("thread:") and (
             matter_key.startswith("meeting:") or bool(_SCHEDULE_RE.search(text))
             or existing is not None
