@@ -1,0 +1,32 @@
+{
+  "trace_id": "demo_interview_focus",
+  "scenario": "60-90秒可复现三模态回放演示：动态设置只提醒面试变化 -> 群聊/截图先改14:30 -> 语音再改15:30 -> 用户插话 -> 仅送达最新有效版本并输出汇总",
+  "counted_in_suite": false,
+  "requires_live_perception": true,
+  "split": "demo",
+  "modalities": [
+    "text",
+    "image",
+    "audio"
+  ],
+  "initial_matters": [
+    {
+      "matter_key": "meeting:agent实习一面",
+      "title": "Agent实习一面",
+      "scope": "career",
+      "status": "active",
+      "scheduled_time": "15:00",
+      "location": "线上会议",
+      "summary": "Agent实习一面 · 时间 15:00 · 地点 线上会议"
+    }
+  ],
+  "duration_ms": 2500,
+  "files_sha256": {
+    "events.jsonl": "c7222e22e46ede9acbb751dddaf3d330ec94cc9556b68f00d4c82adcd31c8c70",
+    "chat.jsonl": "dd95d23f3d3c05a2e8e20d6713e28626b8dfbe9efd7178572d85b601a94963b4",
+    "gold.json": "2e853aecca4f55936465d6a720d7c38998a4a40f515acf68eaa40e56061f8e10",
+    "media/iv_1430.png": "296c45564cad79fe01a1a849636767381521d59821a8d4883b0478357d566d8e",
+    "media/iv_1530.wav": "b615641edacc42a8a0588b471033813f39ea99794c3ea3fb0da7935076200887"
+  },
+  "sha256": "a588e915969209cbed426a14a2abb3594d1dc8842e87e70ff1b20df59ce09bab"
+}

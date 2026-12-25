@@ -1,0 +1,2 @@
+{"chat_id": "demo-policy", "at_ms": 50, "text": "只提醒我面试变化，其他消息晚点汇总"}
+{"chat_id": "demo-qa", "at_ms": 1550, "text": "下午那场Agent实习一面现在到底几点开始？", "deadline_ms": 2550}

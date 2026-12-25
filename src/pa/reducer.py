@@ -113,10 +113,15 @@ def match_tracked_matter(
     lower = text.lower()
     codes = set(_CODE_RE.findall(lower))
     grams = _bigrams(_normalized(text))
-    cue = _SCHEDULE_RE.search(text)
+    cues = list(_SCHEDULE_RE.finditer(text))
+    cue = cues[0] if cues else None
     noun = cue[0].lower() if cue else ""
-    nouns = ("一面", "面试") if noun in ("一面", "面试") else (noun,)
-    prefix = _normalized(_schedule_title(text, cue))[:-len(noun)] if cue else ""
+    nouns = {n for c in cues for n in (("一面", "面试") if c[0].lower() in ("一面", "面试") else (c[0].lower(),))}
+    prefixes = [
+        p for c in cues
+        if (p := _normalized(_schedule_title(text, c))[:-len(c[0])])
+    ]
+    prefix = prefixes[0] if prefixes else ""
     identifiers = []
     ranked = []
     schedules = []
@@ -133,11 +138,13 @@ def match_tracked_matter(
         name = _normalized(title)
         if cue and (match := next((n for n in nouns if n in name), None)):
             other_prefix = name.partition(match)[0]
-            if prefix and other_prefix and prefix not in other_prefix and other_prefix not in prefix:
-                qualifiers = _bigrams(other_prefix)
-                if not qualifiers or len(qualifiers & _bigrams(prefix)) / len(qualifiers) < 0.60:
-                    continue
-            if not prefix or prefix == other_prefix:
+            if prefixes and other_prefix and not any(
+                p in other_prefix or other_prefix in p
+                or (bool(_bigrams(other_prefix)) and len(_bigrams(other_prefix) & _bigrams(p)) / len(_bigrams(other_prefix)) >= 0.60)
+                for p in prefixes
+            ):
+                continue
+            if not prefixes or other_prefix in prefixes:
                 schedules.append((key, title, scoped))
         if len(name) < (2 if scoped else 3):
             continue

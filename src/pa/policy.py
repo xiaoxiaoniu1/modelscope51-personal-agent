@@ -104,6 +104,13 @@ def restores_notifications(text: str) -> bool:
     return "只提醒" not in text and _contains_status(text, _RESTORE_CUES)
 
 
+_TOPIC_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "面试": ("一面", "二面", "三面", "终面"),
+    "会议": ("组会", "例会", "评审会", "研讨会"),
+    "列车": ("高铁", "动车", "车次"),
+}
+
+
 def has_policy_cue(rule: PolicyRule, text: str) -> bool:
     """A partial topic or predicate match is enough to require normal processing."""
     text = text.lower()
@@ -117,7 +124,7 @@ def has_policy_cue(rule: PolicyRule, text: str) -> bool:
         )):
             return True
     for word in words:
-        if word.lower() in text:
+        if word.lower() in text or any(syn in text for syn in _TOPIC_SYNONYMS.get(word.lower(), ())):
             return True
         parts = re.findall(r"[a-z0-9]+", word.lower()) + re.findall(r"(?=([\u4e00-\u9fff]{2}))", word)
         if any(part in text for part in parts):
@@ -238,7 +245,8 @@ class PolicyEngine:
 
         def matches(words: list[str], exc: PolicyException | None = None) -> bool:
             for word in words:
-                if word.lower() in haystack:
+                wl = word.lower()
+                if wl in haystack or any(syn in haystack for syn in _TOPIC_SYNONYMS.get(wl, ())):
                     return True
                 if re.fullmatch(r"[\u4e00-\u9fff]{4,}", word):
                     pairs = {word[i:i+2] for i in range(len(word) - 1)}
