@@ -5,8 +5,14 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#14-参考项目论文与许可证)
 [![Tests: 195 Passed](https://img.shields.io/badge/pytest-195%20passed-brightgreen.svg)](tests/)
+[![Changelog: 历次修改与指标变化](https://img.shields.io/badge/CHANGELOG-%E5%8E%86%E6%AC%A1%E4%BF%AE%E6%94%B9%E4%B8%8E%E6%8C%87%E6%A0%87%E5%8F%98%E5%8C%96-orange.svg)](CHANGELOG.md)
 
 本项目面向个人工作站与端侧设备的低并发推理约束（`concurrency = 1..2`），实现一套**模型无关、无外部数据库服务依赖、可独立 `pip/uv` 安装**的 Python 事件驱动 Personal Agent 运行时（`pa`），以及包含 **120 条已构建轨迹**（其中 114 条含真实 `.png` 截图 + `.wav` 16kHz 语音媒体、6 条为结构化开环压测流，已完成 **40 余条在线大模型真机回放计分**）的公平评测套件。
+
+> **历次代码修改与实验指标变化追踪**：每次迭代“改了哪些代码、解决了什么问题、各项指标怎么变”已完整建档于 **[CHANGELOG.md（版本演进与指标变化总账）](CHANGELOG.md)** 与 **[GitHub Releases](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/releases)**：
+> - **`v1.0-prototype`（`1132ea8`，历史归档）**：跑通三模态与 `Qwen3-4B` `S1–S6` 初版链路；第一轮审计查出提示词泄漏、宽松评分器与 `S6` `5,740 ms` 全局问答阻塞并归档作废。
+> - **`v2.0-frozen`（`aaf6132` / 实验码 `3f160f0`）**：全面清除泄漏、重写极性评分器与对称六基线、升级单卡 RTX 3090 + `Qwen/Qwen3.5-9B` 完成 **940 轮真机实验**（单槽 `S1–S12` 逻辑 Token 省 `61.25%`、`S1+S8` 洪峰省 `90.59%`，最终关键召回 `97.22%`），但暴露了 `light` 压测 `113.9s` 排空活锁、关联提问 `5.1s` 假性等待与免打扰期 Stage-B 空耗。
+> - **`v2.1-preview`（当前 `main`，实验码 `2955fa8`）**：移除 `turn.related_matters` 离线标注读取、修复假性等待与反饥饿计时，并新增**策略预路由（`PolicyPreRouter`）**；**98 轮真机配对实验**显示：`light` 排空从 **`113.9s` 降至 `5.6s`**，三档五分钟压测后台饥饿从 **`24~38` 次全部清零**、相对 `B0` 降幅提至 **`66.9%~78.1%`**，`S1–S12` 合并问答首字中位数从 **`3,841.5 ms` 降至 `241~748 ms`**、总降幅升至 **`62.16%`**（`0` 次误预路由）。
 
 ---
 

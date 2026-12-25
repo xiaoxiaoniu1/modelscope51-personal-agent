@@ -24,6 +24,10 @@ This repository implements an installable, model-agnostic, low-concurrency (`con
    - Primary metric: `All Logical Tokens = sum(prompt_tokens + completion_tokens)` across ALL requests and attempts (signal judgement, state extraction, policy compile, user Chat, digest, preempted attempts, restarts, prefix resumes, and drain).
    - Explicitly track `usage_source` (`"server_reported"` vs `"tokenizer_estimated"` vs `"mock_simulated"`), `cached_tokens`, `uncached_prompt_tokens`, `completion_tokens`, and perception latency/calls separately. Never deduct `cached_tokens` asymmetrically from only `A`.
 
+5. **GitHub Iteration & Metric Changelog Discipline (`CHANGELOG.md` + GitHub Releases)**:
+   - Every time code changes or new experiment runs are pushed to GitHub, you MUST prepend a plain-spoken Chinese entry in `CHANGELOG.md` (and update the summary bullet in `README.md` if milestone metrics change) recording: (a) what code/config changed and why, (b) exact model/hardware/dataset scope, and (c) before-vs-after core metric deltas (`All Logical Tokens` saving, eventual/on-time critical recall, QA accuracy, TTFT P50, 5-min stress drain/starvation, test count).
+   - For every tagged milestone (`vX.Y-*`), publish or update a corresponding GitHub Release summarizing the modifications and metric deltas so history stays human-readable on GitHub.
+
 ## 2. Module Boundaries
 - `src/pa/schema.py`: Typed data contracts (`SignalEnvelope`, `ChatTurn`, `MatterState`, `MatterDelta`, `PolicyException`, `PolicyRule`, `OutboxEntry`, `UsageRecord`, `BackendCapabilities`, `RecoveryAction`, `RecoveryDecision`, `RunMetadata`).
 - `src/pa/store.py`: `run_id`-isolated SQLite (WAL) persistence and single-transaction `commit_matter_and_outbox` + idempotency keys.
