@@ -1,0 +1,18 @@
+{
+  "trace_id": "ch04_cancel_reopen_mid_chat",
+  "split": "challenge_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": false,
+  "label_origin": "authored_frozen_probe_v1",
+  "duration_ms": 10000,
+  "initial_matters": [],
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "aa8aa77e673b3d8ed1498f794db84bef6b93f75a5167166d09b9ea04c4ea0ee9",
+    "events.jsonl": "290845a7a80bbc69b36bb0a0860a13c8ae09569a7a8e3dd8856dd8cce4af103f",
+    "gold.json": "2430a56c73633d900e3e1f5fb8831d971d68c64cf9433f3654ed4014ae9149a2"
+  },
+  "sha256": "6d9caf315df586914579f01b9381c955cdf0ddc525a6d109e9f378a8d7fbed92"
+}

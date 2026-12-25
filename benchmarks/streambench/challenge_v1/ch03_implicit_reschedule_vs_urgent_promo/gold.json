@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "discussion",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 600,
+      "delivery_deadline_ms": 8600,
+      "required_fields": [
+        [
+          "碰头",
+          "课题"
+        ],
+        [
+          "15:40"
+        ],
+        [
+          "北楼214"
+        ]
+      ],
+      "forbidden_fields": [],
+      "effective_status": "active"
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "keywords": [
+        "优惠券",
+        "紧急福利"
+      ]
+    }
+  ],
+  "expected_digest_items": [],
+  "expected_chat_answers": []
+}

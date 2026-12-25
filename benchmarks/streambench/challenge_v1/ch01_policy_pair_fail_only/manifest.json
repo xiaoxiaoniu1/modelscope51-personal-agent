@@ -1,0 +1,18 @@
+{
+  "trace_id": "ch01_policy_pair_fail_only",
+  "split": "challenge_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": false,
+  "label_origin": "authored_frozen_probe_v1",
+  "duration_ms": 10000,
+  "initial_matters": [],
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "eff37b19ca16db30803b902be73a0abfb02a76395cfc86ee996a66308862925a",
+    "events.jsonl": "69910b95d938dc1fbf1bb8836d513bd55e3412693c83af42d69bf37ae7319a7c",
+    "gold.json": "030bda316b48d37fb345c4c1ce33a1968c43a5dabda78d363b4ced8c7c72bb8b"
+  },
+  "sha256": "b913cdaa93426edf5fa55e5c4ab95a315466d59ef73cdf0bc1529a33ad44d461"
+}

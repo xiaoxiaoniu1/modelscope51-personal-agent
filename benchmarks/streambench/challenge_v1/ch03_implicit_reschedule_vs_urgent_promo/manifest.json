@@ -1,0 +1,18 @@
+{
+  "trace_id": "ch03_implicit_reschedule_vs_urgent_promo",
+  "split": "challenge_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": false,
+  "label_origin": "authored_frozen_probe_v1",
+  "duration_ms": 10000,
+  "initial_matters": [],
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "events.jsonl": "9ea2eabafd809193dae1fe1c54ded65646e8a56ab8f675c106b699bd4754b927",
+    "gold.json": "c93a5fd68e67eb4a60bc2d9bbf3d22aa126122452bbc85c120ad1205bab87e22"
+  },
+  "sha256": "3a11ebfeaab235abd0afad69baee660540eec7361bc17501b1c14952f22004ec"
+}

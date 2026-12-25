@@ -1,0 +1,8 @@
+{"event_id": "e0001", "source": "im:club", "scope": "group-chat", "modality": "text", "observed_text": "上周郊游的相册已经整理好了", "evidence_ref": "obs://0001", "event_time_ms": 300, "ingest_time_ms": 300, "ready_time_ms": 300}
+{"event_id": "e0002", "source": "im:club", "scope": "group-chat", "modality": "text", "observed_text": "我把那盒风景拼图寄回社团了", "evidence_ref": "obs://0002", "event_time_ms": 700, "ingest_time_ms": 700, "ready_time_ms": 700}
+{"event_id": "e0003", "source": "system:archive", "scope": "group-chat", "modality": "text", "observed_text": "归档服务核验失败，备份文件无法读取", "evidence_ref": "obs://0003", "event_time_ms": 1200, "ingest_time_ms": 1200, "ready_time_ms": 1200}
+{"event_id": "e0004", "source": "im:club", "scope": "group-chat", "modality": "text", "observed_text": "窗台的绿植今天浇过水了", "evidence_ref": "obs://0004", "event_time_ms": 1500, "ingest_time_ms": 1500, "ready_time_ms": 1500}
+{"event_id": "e0005", "source": "system:search", "scope": "group-chat", "modality": "text", "observed_text": "检索服务核验成功，索引已同步", "evidence_ref": "obs://0005", "event_time_ms": 1800, "ingest_time_ms": 1800, "ready_time_ms": 1800}
+{"event_id": "e0006", "source": "im:club", "scope": "group-chat", "modality": "text", "observed_text": "手绘书签的样稿发到群里了", "evidence_ref": "obs://0006", "event_time_ms": 2100, "ingest_time_ms": 2100, "ready_time_ms": 2100}
+{"event_id": "e0007", "source": "im:club", "scope": "group-chat", "modality": "text", "observed_text": "茶水间新添了一袋咖啡豆", "evidence_ref": "obs://0007", "event_time_ms": 2500, "ingest_time_ms": 2500, "ready_time_ms": 2500}
+{"event_id": "e0008", "source": "im:club", "scope": "group-chat", "modality": "text", "observed_text": "桌游投票结果放在群公告了", "evidence_ref": "obs://0008", "event_time_ms": 2800, "ingest_time_ms": 2800, "ready_time_ms": 2800}

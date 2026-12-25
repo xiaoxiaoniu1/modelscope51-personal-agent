@@ -15,15 +15,15 @@ from pa.schema import ActionRoute, OutboxEntry
 
 @dataclass(slots=True)
 class EvaluationResult:
-    critical_recall: float
-    on_time_critical_recall: float
-    eventual_critical_recall: float
+    critical_recall: float | None
+    on_time_critical_recall: float | None
+    eventual_critical_recall: float | None
     late_critical_count: int
     missed_critical_count: int
     critical_notify_latency_ms: list[int]
     wrong_fact_notifications: int
     false_interruptions: int
-    false_interruption_rate: float
+    false_interruption_rate: float | None
     correction_count: int
     on_time_correction_count: int
     delivered_notify_count: int
@@ -145,6 +145,14 @@ def load_gold(path: str | Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def load_gold_optional(path: str | Path) -> dict:
+    """Missing labels are distinct from a labelled trace with zero obligations."""
+    try:
+        return load_gold(path)
+    except FileNotFoundError:
+        return {"unscored": True}
+
+
 def _groups(item: dict) -> list[list[str]]:
     groups = item.get("required_fields", [])
     if item.get("required_any"):
@@ -242,6 +250,8 @@ def _score_chat(expected: list[dict], replies: list[dict]) -> tuple[float | None
             ttft = reply["first_token_ms"] - reply["asked_ms"]
         if ttft is not None:
             ttfts.append(max(0, ttft))
+        if not answers:
+            continue
         cid = reply["chat_id"]
         if cid not in answers or cid in correct or not _verify(answers[cid], analyze_clauses(text))[0]:
             continue
@@ -253,20 +263,33 @@ def _score_chat(expected: list[dict], replies: list[dict]) -> tuple[float | None
 
 
 def evaluate_run(
-    gold: dict | str | Path, outbox: Iterable[dict | OutboxEntry], chat_replies: Iterable = ()
+    gold: dict | str | Path | None, outbox: Iterable[dict | OutboxEntry], chat_replies: Iterable = ()
 ) -> EvaluationResult:
     """Score each matter once at its first valid user-visible delivery, regardless of outbox order."""
-    if not isinstance(gold, dict):
+    if gold is not None and not isinstance(gold, dict):
         gold = load_gold(gold)
+    entries = [e if isinstance(e, dict) else asdict(e) for e in outbox]
+    delivered = [e for e in entries if e["status"] == "delivered"]
+    notifies = [e for e in delivered if e["route"] == ActionRoute.NOTIFY]
+    digest_entries = [e for e in delivered if e["route"] == ActionRoute.DIGEST]
+    replies = [r if isinstance(r, dict) else asdict(r) for r in chat_replies]
+    if gold is None or gold.get("unscored") is True:
+        _, ttft, _ = _score_chat([], replies)
+        return EvaluationResult(
+            critical_recall=None, on_time_critical_recall=None, eventual_critical_recall=None,
+            late_critical_count=0, missed_critical_count=0, critical_notify_latency_ms=[],
+            wrong_fact_notifications=0, false_interruptions=0, false_interruption_rate=None,
+            correction_count=0, on_time_correction_count=0,
+            delivered_notify_count=len(notifies), delivered_digest_count=len(digest_entries),
+            chat_accuracy=None, chat_ttft_p50_ms=ttft, chat_first_correct_fact_p50_ms=None,
+            digest_recall=None,
+        )
+
     expected = gold.get("expected_matters")
     if expected is None:
         expected = [_legacy_matter(m, i) for i, m in enumerate(gold.get("required_notifications", []))]
     matters = [m for m in expected if m.get("expected_action", "notify") == "notify"]
-    entries = [e if isinstance(e, dict) else asdict(e) for e in outbox]
-    delivered = [e for e in entries if e["status"] == "delivered"]
-    notifies = [e for e in delivered if e["route"] == ActionRoute.NOTIFY]
-    digests = [analyze_clauses(e["content"]) for e in delivered if e["route"] == ActionRoute.DIGEST]
-
+    digests = [analyze_clauses(e["content"]) for e in digest_entries]
     matched, needs_correction = set(), set()
     latencies = []
     wrong = false = corrections = on_time_corrections = 0
@@ -315,9 +338,7 @@ def evaluate_run(
 
     total = len({m["matter_id"] for m in matters})
     recall = len(latencies) / total if total else 1.0
-    chat_accuracy, ttft, fact = _score_chat(
-        gold.get("expected_chat_answers", []), [r if isinstance(r, dict) else asdict(r) for r in chat_replies]
-    )
+    chat_accuracy, ttft, fact = _score_chat(gold.get("expected_chat_answers", []), replies)
     items = gold.get("expected_digest_items", [])
     covered = sum(any(_verify(item, clauses)[0] for clauses in digests) for item in items)
     return EvaluationResult(
@@ -331,3 +352,48 @@ def evaluate_run(
         chat_accuracy=chat_accuracy, chat_ttft_p50_ms=ttft, chat_first_correct_fact_p50_ms=fact,
         digest_recall=covered / len(items) if items else None,
     )
+
+
+_CJK_ALNUM_SPACE = re.compile(
+    r"(?<=[\u4e00-\u9fff])\s+(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\s+(?=[\u4e00-\u9fff])"
+)
+
+
+def normalize_cjk_alnum_spacing(text: str) -> str:
+    return _CJK_ALNUM_SPACE.sub("", text)
+
+
+def _spacing_item(item: dict) -> dict:
+    """Copy only match strings. IDs, provenance and status codes stay exact."""
+    result = item.copy()
+    if "required_fields" in item:
+        result["required_fields"] = [
+            [normalize_cjk_alnum_spacing(s) for s in group] for group in item["required_fields"]
+        ]
+    for key in ("required_any", "forbidden_fields", "must_contain_any", "keywords"):
+        if key in item:
+            result[key] = [normalize_cjk_alnum_spacing(s) for s in item[key]]
+    return result
+
+
+def evaluate_run_spacing_diagnostic(
+    gold: dict | str | Path | None, outbox: Iterable[dict | OutboxEntry], chat_replies: Iterable = ()
+) -> EvaluationResult:
+    """Run the strict scorer on copies with CJK/ASCII boundary whitespace removed."""
+    if gold is not None and not isinstance(gold, dict):
+        gold = load_gold(gold)
+    if gold is None or gold.get("unscored") is True:
+        return evaluate_run(gold, outbox, chat_replies)
+    key = gold.copy()
+    for section in ("expected_matters", "required_notifications", "expected_chat_answers",
+                    "expected_digest_items", "forbidden_notifications"):
+        if gold.get(section):
+            key[section] = [_spacing_item(item) for item in gold[section]]
+    entries = [dict(e) if isinstance(e, dict) else asdict(e) for e in outbox]
+    for entry in entries:
+        if entry["status"] == "delivered":
+            entry["content"] = normalize_cjk_alnum_spacing(entry["content"])
+    replies = [dict(r) if isinstance(r, dict) else asdict(r) for r in chat_replies]
+    for reply in replies:
+        reply["reply"] = normalize_cjk_alnum_spacing(reply.get("reply", ""))
+    return evaluate_run(key, entries, replies)

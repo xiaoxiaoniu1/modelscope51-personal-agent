@@ -1,0 +1,3 @@
+{"event_id": "e0001", "source": "im:design", "scope": "group-chat", "modality": "text", "observed_text": "毕业设计答辩预演定在14:00，地点科研楼502", "evidence_ref": "obs://0001", "event_time_ms": 300, "ingest_time_ms": 300, "ready_time_ms": 300}
+{"event_id": "e0002", "source": "calendar:school", "scope": "group-chat", "modality": "system", "observed_text": "毕业设计答辩预演时间不变（14:00），请到图书馆报告厅3号", "evidence_ref": "obs://0002", "event_time_ms": 900, "ingest_time_ms": 900, "ready_time_ms": 900}
+{"event_id": "e0003", "source": "im:design", "scope": "group-chat", "modality": "text", "observed_text": "毕业设计答辩预演地点是科研楼502，14:00开始", "evidence_ref": "obs://0003", "event_time_ms": 250, "ingest_time_ms": 1300, "ready_time_ms": 1300}

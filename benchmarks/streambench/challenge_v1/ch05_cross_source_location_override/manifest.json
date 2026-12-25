@@ -1,0 +1,19 @@
+{
+  "trace_id": "ch05_cross_source_location_override",
+  "split": "challenge_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": false,
+  "label_origin": "authored_frozen_probe_v1",
+  "duration_ms": 10000,
+  "initial_matters": [],
+  "modalities": [
+    "system",
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "4f67bc0ff6c0bca29952faa557573173b8b35c014120dec3dddb54a5cf4b1f3f",
+    "events.jsonl": "841d517312ef99bcf823bfb5b5154300352af5a116814562dbcc2d6cd1753cbb",
+    "gold.json": "7937c0253b9e86e435a7a6e2a2f7e80f7dfb26563e7f97eae9d183d26fef414e"
+  },
+  "sha256": "ff19dd2e054f1909205b7d7a7abf8b6b98f1087c196bc42ada0d42c26c95b453"
+}
