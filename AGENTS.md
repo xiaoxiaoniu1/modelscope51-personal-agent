@@ -7,6 +7,7 @@ This repository implements an installable, model-agnostic, low-concurrency (`con
    - Production prompts (`src/pa/semantic.py`, `src/pa/scheduler.py`, `src/pa/perception.py`, `src/pa/policy.py`, `src/pa/reducer.py`, `src/pa/wake_gate.py`) MUST NOT contain benchmark-specific entities (`CA1502`, `B12`, `C05`, `PR #412`, `ci:pr-412`, `302会议室`, `顺丰冷链`, `OmniDesk`, `3090`, etc.).
    - Raw `event_id`s and `evidence_ref` filenames MUST NEVER be interpolated into LLM prompts; assign opaque per-run aliases (`ev#001`, `ref#001`) and map them back only for local storage/Outbox provenance.
    - `gold.json` MUST NEVER be read inside `PersonalAgentRuntime` or `load_trace_signals`; only `src/pa/evaluator.py` may load `gold.json` after runtime execution finishes.
+   - `ChatTurn.related_matters` and `ChatTurn.query_kind` are offline benchmark metadata ONLY; `PersonalAgentRuntime` MUST NEVER read `turn.related_matters` or branch on `turn.query_kind` (infer policy turns and matter dependencies solely from `turn.text` and live runtime state).
    - `MockLowConcurrencyBackend` lives in `src/pa/mock_backend.py` and is strictly isolated from `OpenAICompatibleBackend`.
    - No `if trace_id == ...` or scenario-detecting branches anywhere in production runtime modules.
 

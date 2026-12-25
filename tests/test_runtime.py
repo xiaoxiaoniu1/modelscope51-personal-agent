@@ -409,7 +409,13 @@ def test_s12_dependent_vs_independent_chat():
     report = asyncio.run(run_replay(trace, "matter", speedup=15))
     turns = {c["query_kind"]: c for c in report.chat_replies}
     assert turns["independent"]["waited_dependency_ms"] == 0
-    assert turns["dependent"]["waited_dependency_ms"] > 0
+    assert not turns["independent"]["inferred_dependent"]
+    dependent = turns["dependent"]
+    assert dependent["inferred_dependent"] and not dependent["dependency_timed_out"]
+    latest = next(d for d in reversed(report.event_decisions) if d["stage"] == "route")
+    assert dependent["snapshot_matter_revs"][latest["matter_key"]] == latest["matter_rev"]
+    if not report.stage_b_calls:
+        assert dependent["waited_dependency_ms"] == 0 and dependent["wait_started_ms"] is None
     ledger = {u["request_id"]: u for u in report.usage_ledger if u["purpose"] == "chat_qa"}
     for chat in turns.values():
         usage = ledger[chat["request_id"]]

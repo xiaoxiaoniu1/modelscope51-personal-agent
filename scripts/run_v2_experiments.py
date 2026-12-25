@@ -79,7 +79,7 @@ def paired_bootstrap(blocks, draws, seed):
         for name in pairs[0]:
             if name == "direct":
                 continue
-            reference = "matter" if name in FACTORS else "direct"
+            reference = "matter" if name in FACTORS or name == "matter_preroute" else "direct"
             baseline = sum(pair[reference]["total_tokens"] for pair in pairs)
             if baseline and name != "chat_only":
                 result[f"{name}/vs/{reference}/token_saving"] = (
@@ -145,8 +145,9 @@ async def run(args):
     inputs = [*sorted((ROOT / "src/pa").glob("*.py")), Path(__file__).resolve(), DEFAULT_CALIBRATION_ARTIFACT]
     hashes = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
     out.mkdir(parents=True, exist_ok=False)
+    variants = (*ORDER, "matter_preroute") if args.policy_prerouting else ORDER
     write_json(out / "metadata.json", dict(args=vars(args), git_commit=commit, source_sha256=hashes,
-                                          order=ORDER, started=datetime.now(timezone.utc).isoformat()))
+                                          order=variants, started=datetime.now(timezone.utc).isoformat()))
     backend = dict(backend_kind=args.backend, model_id=args.model, speedup=args.speedup,
                    base_url=args.base_url, backend_profile=args.backend_profile,
                    api_key=os.getenv("PA_API_KEY", "EMPTY"))
@@ -166,13 +167,15 @@ async def run(args):
                 unit = manifest.get("pair_id") or manifest["trace_id"]
                 stratum = split + ("/boundary" if manifest.get("is_boundary_counterexample") else "/regular")
                 paired = {}
-                for name in (*ORDER, *args.ablations):
+                for name in (*variants, *args.ablations):
                     factor = {name: True} if name in FACTORS else {}
-                    mode = "matter" if factor else name
+                    preroute = name == "matter_preroute"
+                    mode = "matter" if factor or preroute else name
                     prepared = bundle
                     if name in ("no_frame_diff", "no_roi_recheck", "with_source_priors"):
                         prepared = load_trace_bundle(path, ablation=factor)
                     result = await run_replay(path, mode, **config, dataset_hash=dataset, ablation=factor,
+                                              enable_policy_prerouting=preroute,
                                               preloaded_bundle=prepared)
                     record = {**trial, "variant": name, "stratum": stratum, "unit": unit,
                               "git_commit": commit, "dataset_sha256": dataset, **asdict(result),
@@ -189,8 +192,9 @@ async def run(args):
                     for row in matrix:
                         append(out / "preemption.jsonl", {**trial, **asdict(row)})
             for level in args.stress:
-                stress = await run_stress_test(level, **config)
-                append(out / "stress.jsonl", {**trial, "intensity": level, **asdict(stress)})
+                for name in (("matter", "matter_preroute") if args.policy_prerouting else ("matter",)):
+                    stress = await run_stress_test(level, **config, enable_policy_prerouting=name == "matter_preroute")
+                    append(out / "stress.jsonl", {**trial, "intensity": level, "variant": name, **asdict(stress)})
     write_json(out / "bootstrap.json", paired_bootstrap(blocks, args.bootstrap, args.seeds[0]))
     print(out)
 
@@ -212,6 +216,7 @@ def main():
     parser.add_argument("--concurrency", type=int, choices=[1, 2], default=1)
     parser.add_argument("--semantic-mode", choices=["hybrid", "llm", "rule"], default="hybrid")
     parser.add_argument("--llm-policy", action="store_true")
+    parser.add_argument("--policy-prerouting", action="store_true")
     parser.add_argument("--ablations", nargs="*", choices=FACTORS, default=FACTORS)
     parser.add_argument("--stages", nargs="*", choices=STAGES, default=STAGES)
     parser.add_argument("--cache-states", nargs="+", choices=["cold", "warm"], default=["cold", "warm"])

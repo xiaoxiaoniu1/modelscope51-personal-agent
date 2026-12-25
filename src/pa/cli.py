@@ -83,6 +83,7 @@ def build_parser():
         p.add_argument("--preempt-mode", default="version_aware_resume", choices=PREEMPT_MODES)
         p.add_argument("--semantic-mode", default="hybrid", choices=["hybrid", "llm", "rule"])
         p.add_argument("--llm-policy", action="store_true")
+        p.add_argument("--policy-prerouting", action="store_true")
         p.add_argument("--alpha", type=float, default=0.03)
         p.add_argument("--max-context-tokens", type=int, default=600)
         p.add_argument("--max-wait-s", type=float, default=5.0)
@@ -139,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     opts.update(**inputs, concurrency=args.concurrency, db_path=args.db_path, window_ms=args.window_ms,
                 preempt_mode=args.preempt_mode, semantic_mode=args.semantic_mode,
                 use_llm_policy_compiler=args.llm_policy, conformal_alpha=args.alpha,
+                enable_policy_prerouting=args.policy_prerouting,
                 max_context_tokens=args.max_context_tokens, max_wait_s=args.max_wait_s)
     if args.cmd == "stress":
         report = asyncio.run(run_stress_test(args.intensity, args.policy, args.stress_root,

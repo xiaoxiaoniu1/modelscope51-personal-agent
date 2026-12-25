@@ -13,9 +13,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
@@ -82,6 +82,7 @@ class GenerationRequest:
     deadline_ms: int | None = None
     allow_prefix_resume: bool = True
     recovery_validator: Callable[[GenerationRequest, str, int], RecoveryDecision] | None = None
+    hard_expires_at_ms: int | None = None
 
 
 @dataclass(slots=True)
@@ -417,6 +418,8 @@ class VersionAwareRecoveryController:
     def decide(
         req: GenerationRequest, partial_text: str, now_ms: int, mode: str, capabilities: BackendCapabilities
     ) -> RecoveryDecision:
+        if mode == "version_aware_resume" and req.hard_expires_at_ms is not None and now_ms > req.hard_expires_at_ms:
+            return RecoveryDecision(RecoveryAction.DISCARD, "hard_expired")
         if mode == "version_aware_resume" and req.recovery_validator is not None:
             decision = req.recovery_validator(req, partial_text, now_ms)
         elif mode == "version_aware_resume" and req.deadline_ms is not None and now_ms > req.deadline_ms:
@@ -441,6 +444,8 @@ class _Waiter:
     lane: str
     enqueued_ms: int
     ready: asyncio.Future[bool]
+    task: asyncio.Task
+    base_rank: int
 
 
 class PriorityModelGateway:
@@ -479,8 +484,38 @@ class PriorityModelGateway:
 
         self._active_total = 0
         self._active_bg = 0
-        self._active_bg_abort_events: dict[asyncio.Event, bool] = {}
+        self._active_bg_abort_events: dict[asyncio.Event, tuple[asyncio.Task, bool]] = {}
+        self._boosts: Counter[asyncio.Task] = Counter()
         self._waiters: list[_Waiter] = []
+
+    def _preempt_background(self, rank: int) -> None:
+        if self._active_total < self.concurrency:
+            return
+        for event, (task, aged) in self._active_bg_abort_events.items():
+            if task not in self._boosts and not event.is_set() and (not aged or rank == 0):
+                event.set()
+                self.stats.preemptions_triggered += 1
+                break
+
+    @contextmanager
+    def inherit_priority(self, tasks: list[asyncio.Task]):
+        # One extraction task owns all slices and retries, even before it first queues.
+        self._boosts.update(tasks)
+        for waiter in self._waiters:
+            if waiter.task in tasks:
+                waiter.rank = 0
+                self._preempt_background(0)
+        self._wake_next()
+        try:
+            yield
+        finally:
+            for task in tasks:
+                self._boosts[task] -= 1
+                if not self._boosts[task]:
+                    del self._boosts[task]
+            for waiter in self._waiters:
+                if waiter.task not in self._boosts:
+                    waiter.rank = waiter.base_rank
 
     def current_utilization(self) -> float:
         queued_bg = sum(w.lane == "background" and not w.ready.done() for w in self._waiters)
@@ -497,6 +532,7 @@ class PriorityModelGateway:
         deadline_ms: int | None = None,
         slack_ms: int = 0,
         respect_priority: bool = True,
+        on_usage: Callable[[UsageRecord], None] | None = None,
     ) -> GenerationResult:
         if deadline_ms is not None:
             req = replace(req, deadline_ms=deadline_ms)
@@ -510,18 +546,16 @@ class PriorityModelGateway:
         preempt_count = 0
         partial_text = ""
         last_partial: UsageRecord | None = None
+        task = asyncio.current_task()
 
         while True:
             submitted_ms = self._now_ms_fn() if preempt_count else now_0
-            if respect_priority and req.lane == "foreground" and self._active_total >= self.concurrency:
-                for event, aged in self._active_bg_abort_events.items():
-                    if not event.is_set() and (not aged or priority_rank == 0):
-                        event.set()
-                        self.stats.preemptions_triggered += 1
-                        break
+            if respect_priority and (req.lane == "foreground" or task in self._boosts):
+                self._preempt_background(0 if task in self._boosts else priority_rank)
 
             aged = await self._acquire(
-                req.lane, priority_rank if respect_priority else 1, computed_slack if respect_priority else 0
+                req.lane, priority_rank if respect_priority else 1, computed_slack if respect_priority else 0,
+                enqueued_ms=now_0,
             )
             started = self._now_ms_fn()
             abort_ev = None
@@ -561,7 +595,7 @@ class PriorityModelGateway:
                 if (req.lane == "background" and req.preemptible and respect_priority
                         and self.preempt_mode != "none" and self.capabilities.supports_stream_abort):
                     abort_ev = asyncio.Event()
-                    self._active_bg_abort_events[abort_ev] = aged
+                    self._active_bg_abort_events[abort_ev] = task, aged
 
                 generation = asyncio.create_task(self.backend.generate(
                     req, submitted_ms=submitted_ms, now_ms_fn=self._now_ms_fn,
@@ -613,10 +647,14 @@ class PriorityModelGateway:
                     if assistant_prefix:
                         self.stats.cached_tokens_on_resume += usage.cached_tokens
                     self.store.record_usage(usage)
+                    if on_usage:
+                        on_usage(usage)
 
-    async def _acquire(self, lane: str, priority_rank: int, slack_ms: int) -> bool:
+    async def _acquire(self, lane: str, priority_rank: int, slack_ms: int, *, enqueued_ms: int) -> bool:
         ready = asyncio.get_running_loop().create_future()
-        waiter = _Waiter(priority_rank, slack_ms, lane, self._now_ms_fn(), ready)
+        task = asyncio.current_task()
+        rank = 0 if task in self._boosts else priority_rank
+        waiter = _Waiter(rank, slack_ms, lane, enqueued_ms, ready, task, priority_rank)
         self._waiters.append(waiter)
         self._wake_next()
         try:
@@ -655,7 +693,7 @@ class PriorityModelGateway:
                 self._waiters.remove(waiter)
                 continue
             if waiter.lane == "background":
-                if self._active_bg >= self.max_background_slots:
+                if self._active_bg >= self.max_background_slots and waiter.task not in self._boosts:
                     continue
                 self._active_bg += 1
             self._waiters.remove(waiter)

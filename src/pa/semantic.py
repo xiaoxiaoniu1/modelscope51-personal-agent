@@ -38,13 +38,13 @@ MATTER_OPS_JSON_SCHEMA: dict[str, Any] = {
                     "type": "object",
                     "properties": {
                         "op": {"type": "string", "enum": _OP_KINDS},
-                        "source_event_ids": {"type": "array", "items": {"type": "string"}},
-                        "matter_key": {"type": "string"},
-                        "title": {"type": "string"},
-                        "scheduled_time": {"type": "string"},
-                        "location": {"type": "string"},
+                        "source_event_ids": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
+                        "matter_key": {"type": "string", "maxLength": 64},
+                        "title": {"type": "string", "maxLength": 64},
+                        "scheduled_time": {"type": "string", "maxLength": 32},
+                        "location": {"type": "string", "maxLength": 64},
                         "urgency": {"type": "string", "enum": ["critical", "normal", "low"]},
-                        "notify_text": {"type": "string"},
+                        "notify_text": {"type": "string", "maxLength": 96},
                     },
                     "required": [
                         "op",
@@ -238,7 +238,7 @@ async def extract_universal_matter_ops(
             f"【当前活跃事项表】:\n{graph_str}\n\n"
             f"【新到达信号({len(batch)}条)】:\n" + "\n".join(sig_lines)
         ),
-        max_tokens=1024,
+        max_tokens=min(420, 140 + 95 * len(batch)),
         temperature=0.0,
         json_schema=MATTER_OPS_JSON_SCHEMA,
         preemptible=not has_urgent,

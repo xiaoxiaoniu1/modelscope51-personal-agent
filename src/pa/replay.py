@@ -71,6 +71,15 @@ class ReplayReport(evaluator.EvaluationResult):
     event_decisions: list[dict]
     metadata: dict = field(default_factory=dict)
     stress: dict = field(default_factory=dict)
+    preroute_hits: int = 0
+    preroute_stage_b_skipped: int = 0
+    preroute_promoted_count: int = 0
+    preroute_backfill_tokens: int = 0
+    preroute_false_route_count: int = 0
+    stage_b_calls: int = 0
+    stage_b_tokens: int = 0
+    stage_b_wait_p50_ms: int | None = None
+    stage_b_wait_max_ms: int | None = None
 
 
 def _cpu_perception(pipeline, env, base):
@@ -196,6 +205,7 @@ async def run_replay(
     preloaded_bundle=None, ablation: dict[str, bool] | None = None, max_context_tokens: int = 600,
     use_source_priors: bool = False, max_wait_s: float = 5.0, backend_profile: str = "vllm",
     git_commit: str = "", dataset_hash: str = "", sample_interval_ms: int = 0,
+    enable_policy_prerouting: bool = False,
 ) -> ReplayReport:
     bundle = preloaded_bundle or load_trace_bundle(
         trace_dir, live_perception, ablation=ablation, use_source_priors=use_source_priors,
@@ -227,11 +237,13 @@ async def run_replay(
             policy_mode, gateway, store, clock, trace_id, _initial(manifest), _policy(manifest),
             window_ms, speed, semantic_mode, use_llm_policy_compiler, conformal_alpha,
             max_context_tokens, max_wait_s, ablation, use_source_priors, preempt_mode,
+            enable_policy_prerouting=enable_policy_prerouting,
         )
         config = dict(speedup=speed, window_ms=window_ms, semantic_mode=runtime.semantic_mode,
                       preempt_mode=gateway.preempt_mode, conformal_alpha=conformal_alpha,
                       calibration_source=runtime.wake_gate.calibration_source, tau_drop=runtime.wake_gate.tau_drop,
                       max_context_tokens=max_context_tokens, max_wait_s=max_wait_s, ablation=ablation or {},
+                      enable_policy_prerouting=runtime.enable_policy_prerouting,
                       use_source_priors=runtime.use_source_priors, use_llm_policy_compiler=use_llm_policy_compiler,
                       backend_profile=backend_profile if backend_kind == "openai" else "mock",
                       capabilities=asdict(gateway.capabilities))
@@ -299,11 +311,37 @@ async def run_replay(
 
 
 async def run_stress_test(intensity="smoke_60s", policy_mode="matter", stress_root="benchmarks/stress",
-                          sample_interval_ms=250, **kwargs):
+                          sample_interval_ms=250, enable_policy_prerouting: bool = False, **kwargs):
     if sample_interval_ms <= 0:
         raise ValueError("Sampling interval must be positive")
     path = Path(stress_root) / ("stress_" + intensity.removeprefix("stress_"))
-    return await run_replay(path, policy_mode, sample_interval_ms=sample_interval_ms, **kwargs)
+    return await run_replay(path, policy_mode, sample_interval_ms=sample_interval_ms,
+                            enable_policy_prerouting=enable_policy_prerouting, **kwargs)
+
+
+def _missed_preroutes(gold, outbox, evidence):
+    matters = [m for m in gold.get("expected_matters", []) if m.get("expected_action", "notify") == "notify"]
+    candidates = {m["matter_id"] for m in matters if evidence.intersection(
+        [*m.get("evidence_requirements", []), *m.get("expected_evidence_any", [])]
+    )}
+    if not candidates:
+        return 0
+    # Preserve the scorer's full merge, contradiction and forbidden-interruption
+    # checks before attributing any individual fact, including late deliveries.
+    for entry in outbox:
+        if entry["status"] != "delivered" or entry["route"] != ActionRoute.NOTIFY:
+            continue
+        if evaluator.evaluate_run(gold, [entry]).false_interruptions:
+            continue
+        clauses = evaluator.analyze_clauses(entry["content"])
+        contexts = evaluator._contexts(clauses, matters)
+        for matter in matters:
+            mid = matter["matter_id"]
+            if (mid in candidates and evaluator._actual_ms(entry) >= matter.get("earliest_valid_time_ms", 0)
+                    and set(matter.get("evidence_requirements", [])).issubset(entry.get("evidence_refs", []))
+                    and evaluator._verify(matter, clauses, contexts[mid] if len(matters) > 1 else None)[0]):
+                candidates.remove(mid)
+    return len(candidates)
 
 
 def _evaluate_run(trace_id, policy_mode, concurrency, model_id, runtime, gateway, usages, outbox,
@@ -313,6 +351,16 @@ def _evaluate_run(trace_id, policy_mode, concurrency, model_id, runtime, gateway
     signal = [u for u in usages if u.purpose not in ("chat_qa", "policy_compile", "policy_parse")]
     stats = gateway.stats
     store = getattr(runtime, "store", None)
+    decisions = store.list_decisions() if store else []
+    evidence = set()
+    for row in decisions:
+        if row["stage"] == "preroute":
+            row["skipped_stage_b"] = row["reason"] == "skipped_stage_b=1"
+            evidence.add(row["event_id"])
+    metrics = runtime.metrics
+    if evidence and score.missed_critical_count:
+        evidence.update(i.env.evidence_ref for i in runtime._prerouted_items if i.env.evidence_ref)
+        metrics.preroute_false_route_count = _missed_preroutes(gold, outbox, evidence)
     return ReplayReport(
         **asdict(score), trace_id=trace_id, run_id=store.run_id if store else "", policy_mode=policy_mode,
         concurrency=concurrency, model_id=model_id, total_signals=runtime.metrics.total_signals,
@@ -336,7 +384,12 @@ def _evaluate_run(trace_id, policy_mode, concurrency, model_id, runtime, gateway
         perception_calls=sum(not p.skipped_by_tier1 and p.engine != "vad-silence-gate" for p in perception_results),
         perception_total_ms=sum(p.latency_ms for p in perception_results),
         outbox_items=outbox, chat_replies=replies, perception_stats=perception_results,
-        usage_ledger=[asdict(u) for u in usages], event_decisions=store.list_decisions() if store else [],
+        usage_ledger=[asdict(u) for u in usages], event_decisions=decisions,
+        preroute_hits=metrics.preroute_hits, preroute_stage_b_skipped=metrics.preroute_stage_b_skipped,
+        preroute_promoted_count=metrics.preroute_promoted_count, preroute_backfill_tokens=metrics.preroute_backfill_tokens,
+        preroute_false_route_count=metrics.preroute_false_route_count,
+        stage_b_calls=metrics.stage_b_calls, stage_b_tokens=metrics.stage_b_tokens,
+        stage_b_wait_p50_ms=metrics.stage_b_wait_p50_ms, stage_b_wait_max_ms=metrics.stage_b_wait_max_ms,
     )
 
 

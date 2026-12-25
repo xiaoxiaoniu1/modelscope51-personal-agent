@@ -38,11 +38,12 @@ _CANCEL_CUES = ("取消", "不开了", "暂停本周", "cancel")
 _REVERT_CUES = ("作废", "还是", "恢复", "改回", "维持原", "revert")
 _REOPEN_CUES = ("重新", "恢复", "重开", "照常", "改在", "改到", "reopen", "resume")
 _SCHEDULE_RE = re.compile(
-    r"组会|例会|评审会|研讨会|会议(?!室)|面试|一面|二面|排练|课程|门诊|预约|车次|列车|高铁|航班|工作坊|沙龙|讲座|答疑"
+    r"组会|例会|评审会|研讨会|会议(?!室)|面试|一面|二面|排练|课程|门诊|预约|车次|列车|高铁|航班|班车|接驳车|工作坊|沙龙|讲座|答疑"
     r"|(?<![a-z0-9_.-])(?:meeting|interview|rehearsal|appointment|class|train|flight)(?![a-z0-9_.-])", re.I
 )
 _ALERT_RE = re.compile(r"error|failed|exited|(?<![a-z])oom|killed|崩溃|异常退出|告警|故障|漏水|超限|报错|失败", re.I)
 _URGENT_RE = re.compile(r"急用|加急|紧急|urgent|半小时内|尽快|立即|马上|限时|务必|急需", re.I)
+_CODE_MOVE_RE = re.compile(r"[a-z]+\d+\s*改\s*([a-z]+\d+|\d+[a-z]+)(?![a-z0-9])", re.I)
 _ASSIGN_RE = re.compile(
     r"改到|改至|改为|换到|移至|迁至|提前|推迟|延后|确认在|定在|定于|设在|最终改为|恢复为|重新开放|变更为|调整至|调整为|更新为"
 )
@@ -201,6 +202,8 @@ def select_effective_time(text: str) -> str | None:
 
 
 def extract_location(text: str) -> str | None:
+    if move := _CODE_MOVE_RE.search(text):
+        return move[1]
     for pattern in (_GATE_RE, _PLACE_RE, _ROOM_RE):
         matches = list(pattern.finditer(text))
         if matches:
@@ -373,9 +376,15 @@ class MatterReducer:
             return key, title, key in self.matters
 
         subject = clean_title(env.subject)
+        if move := _CODE_MOVE_RE.search(text):
+            return new_schedule(move[0].partition("改")[0].strip())
         cue = _SCHEDULE_RE.search(text)
         if cue:
             title = _schedule_title(text, cue)
+            if cue.group() in ("班车", "接驳车") and not _CODE_RE.search(title):
+                code = _CODE_RE.match(text[cue.end():].lstrip(" ：:"))
+                if code:
+                    title = f"{code[0]} {title}"
             if title == cue.group() and subject:
                 title = subject if title in subject else f"{subject} {title}"
             return new_schedule(title)

@@ -6,7 +6,12 @@ import re
 
 from pa.schema import ActionRoute, ChangeKind, MatterDelta, PolicyException, PolicyRule
 
+_RESTORE_CUES = (
+    "取消免打扰", "关闭免打扰", "结束免打扰", "解除免打扰",
+    "恢复正常提醒", "恢复默认提醒", "恢复全部提醒", "所有消息立即提醒", "全部立即提醒",
+)
 _POLICY_TRIGGER_CUES = (
+    *_RESTORE_CUES,
     "只提醒",
     "晚点汇总",
     "到时汇总",
@@ -95,6 +100,31 @@ def looks_like_policy_instruction(text: str) -> bool:
     return any(cue in text for cue in _POLICY_TRIGGER_CUES)
 
 
+def restores_notifications(text: str) -> bool:
+    return "只提醒" not in text and _contains_status(text, _RESTORE_CUES)
+
+
+def has_policy_cue(rule: PolicyRule, text: str) -> bool:
+    """A partial topic or predicate match is enough to require normal processing."""
+    text = text.lower()
+    words = [*rule.focus_keywords, *rule.excluded_keywords]
+    for exc in rule.exceptions:
+        words.extend(exc.keywords)
+        words.extend(exc.exclude_keywords)
+        required, excluded = _CONDITIONS.get(exc.required_polarity or "", ((), ()))
+        if any(cue.lower() in text for cue in (
+            *required, *excluded, *exc.required_status_cues, *exc.excluded_status_cues,
+        )):
+            return True
+    for word in words:
+        if word.lower() in text:
+            return True
+        parts = re.findall(r"[a-z0-9]+", word.lower()) + re.findall(r"(?=([\u4e00-\u9fff]{2}))", word)
+        if any(part in text for part in parts):
+            return True
+    return False
+
+
 def parse_policy_instruction(
     text: str,
     next_rev: int,
@@ -102,6 +132,9 @@ def parse_policy_instruction(
     owner: str = "demo-user",
 ) -> PolicyRule:
     """Compile natural-language user preference into a verifiable, TTL-bounded PolicyRule."""
+    if restores_notifications(text):
+        return PolicyRule(next_rev, owner=owner, default_action=ActionRoute.NOTIFY,
+                          created_at_ms=now_ms, raw_instruction=text.strip())
     ttl_ms: int | None = None
     for pat, mult in _TTL_PATTERNS:
         m = pat.search(text)
@@ -160,8 +193,9 @@ class PolicyEngine:
     """Manages active policy revisions, TTL fallback, and four-way action routing."""
 
     def __init__(self, initial_rule: PolicyRule | None = None) -> None:
-        base = initial_rule or PolicyRule(
-            policy_rev=1,
+        base = PolicyRule(
+            policy_rev=initial_rule.policy_rev - 1 if initial_rule else 1,
+            owner=initial_rule.owner if initial_rule else "demo-user",
             default_action=ActionRoute.DIGEST,
             exceptions=[
                 PolicyException(kind_prefix="meeting.", action=ActionRoute.NOTIFY),
@@ -170,8 +204,10 @@ class PolicyEngine:
             ],
             raw_instruction="默认策略：重要日程变更与紧急告警即时提醒，普通资讯稍后汇总，附和与重复自动折叠",
         )
-        self._stack: list[PolicyRule] = [base]
-        self._next_rev = base.policy_rev + 1
+        self._stack: list[PolicyRule] = [initial_rule or base]
+        if initial_rule and initial_rule.expires_at_ms is not None:
+            self._stack.insert(0, base)
+        self._next_rev = self._stack[-1].policy_rev + 1
 
     def active_rule(self, now_ms: int) -> PolicyRule:
         while len(self._stack) > 1 and not self._stack[-1].is_active_at(now_ms):
