@@ -1,7 +1,7 @@
 # 课题 5.1 原型（Commit `1132ea8`）独立代码审计报告（Pre-Fix Audit）
 
 - **审计基线版本**：`1132ea8`（分支 `main` 原始快照，已归档实验台账至 [experiment-log-1132ea8.md](../experiments/archive/experiment-log-1132ea8.md)）
-- **独立诊断复现命令**：`uv run python /Users/xx/Downloads/check_pa_51.py .`（实测触发全部 **10 / 10** 项构造反例）
+- **独立诊断复现命令**：`uv run python scripts/check_pa_51.py .`（实测触发全部 **10 / 10** 项构造反例）
 - **审计人**：AGY（技术负责人 / 架构师独立核查）
 
 ---

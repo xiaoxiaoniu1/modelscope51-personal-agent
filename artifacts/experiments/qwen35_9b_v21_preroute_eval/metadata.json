@@ -1,0 +1,40 @@
+{
+  "experiment_id": "qwen35_9b_v21_preroute_eval",
+  "git_commit": "2955fa8fdaf0682e7ea07b0d10780f388b54816f",
+  "source_sha256": {
+    "src/pa/__init__.py": "a4ce3b3a728233f0f94cc15392aa89eaa6660b57b2e63c29ba3b900d9bbdcdd7",
+    "src/pa/cli.py": "c624790c62469b801eca8bc50702d26cfd123590e6708ba9c176cad365cb2bbe",
+    "src/pa/evaluator.py": "b326c4c5d5b72ada7bba87b74d78e51c91b1d52f1e3d39e6e125352bf38d80e4",
+    "src/pa/mock_backend.py": "165b4b9354ca2a84341af03c4894a64217dbd3b47c13a73449562d7418c30479",
+    "src/pa/model.py": "c4b87800a108cc94cf517cdb7180200d03ed6c9321a0723bd7e6aa3b3eea31f6",
+    "src/pa/perception.py": "878ff1f1d50fde29fb8b1f1d401bc57d984d5f4042a427332b6ca5e80216b2f8",
+    "src/pa/policy.py": "6811a7fc7eb2581f6623c06dc1ade6fc43fc14499f8eb0194c77f94460d12cb7",
+    "src/pa/reducer.py": "d3ff720266956bba94a2f1456727f7ac3eebe4baed002da1d19dd1021aba53d2",
+    "src/pa/replay.py": "be13391ff92ee0a285ccad8c3da117c5ba0ebaf9afda216b6709d08dc7de3a98",
+    "src/pa/scheduler.py": "bea5ec8018c3d0cf6e4f6630b5eaebc8a610fcfae9818b31e3b6155c747ab2ae",
+    "src/pa/schema.py": "e2ae294b087c631263dbce7e2ac6575d28f70a0b76a850e1c9f4e5de711d0958",
+    "src/pa/semantic.py": "2d9eea027f0a24341fb86c675875bd2182271a3dd9b431327492786af23c08ef",
+    "src/pa/store.py": "fde14a856e6299c1f30cfbe767704c55fecb16ee7ee9a45899ccda7fdd2b678e",
+    "src/pa/wake_gate.py": "520844923d4d6d3086e944241b4655c7a5fad84172552c9b7371fca5d1e0895a",
+    "scripts/run_v2_experiments.py": "2994360e5f66c5d4da45f1df04dada0bcf3ec063979917f5d18e1408ae68bd57",
+    "benchmarks/calibration/wake_gate_calibration.json": "8f73f0bdac48ae67a2aa028849396fa44b6f1c005ee1cdc1b22a0e50e5b5548a"
+  },
+  "base_url": "http://127.0.0.1:18147/v1",
+  "model": "qwen3.5-9b",
+  "backend": "openai",
+  "backend_profile": "vllm",
+  "concurrency": 1,
+  "speedup": 1.0,
+  "alpha": 0.03,
+  "max_context_tokens": 600,
+  "seeds": [
+    51,
+    52,
+    53
+  ],
+  "variants": [
+    "matter",
+    "matter_preroute"
+  ],
+  "started": "2026-12-25T02:31:02.520575+00:00"
+}

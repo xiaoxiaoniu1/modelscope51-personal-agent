@@ -29,6 +29,9 @@ __pycache__/
 *.sqlite3-shm
 *.db
 
-# Local agent task cards & OS
+# Local agent task cards, external review bundles & OS
 .agent/
 .DS_Store
+._*
+*_供GPT评审.md
+ModelScope_5.1_最终报名表正文.txt

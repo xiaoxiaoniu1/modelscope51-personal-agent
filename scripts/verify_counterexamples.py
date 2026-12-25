@@ -8,7 +8,7 @@ import sys
 from pa.wake_gate import ConformalWakeGate, DEFAULT_CALIBRATION_ARTIFACT, load_calibration_artifact
 
 ROOT = Path(__file__).resolve().parents[1]
-PROBE = Path("/Users/xx/Downloads/check_pa_51.py")
+PROBE = ROOT / "scripts" / "check_pa_51.py"
 
 
 def main():

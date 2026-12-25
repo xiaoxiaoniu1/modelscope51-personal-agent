@@ -58,3 +58,18 @@
   1. `PriorityModelGateway` 在请求被抢占后重入队时保留首次提交时刻 `now_0` 作为 `enqueued_ms`，确保反饥饿老化计时单调累加；
   2. 为 `MATTER_OPS_JSON_SCHEMA` 各字符串/数组字段补充合理长度上界，并将单次微批（1~4 条信号）的 `max_tokens` 从 `1024` 收紧为 `min(420, 140 + 95 * len(batch))`；
   3. 在此基础上叠加第三阶段的 **策略预路由（`PolicyPreRouter`）**，从源头避免免打扰期间明确无关的普通资讯进入 Stage-B。
+
+---
+
+## 三、修复后自动化验证与 98 轮真机配对复验结果汇总（`v2.1-preview` · `2955fa8`）
+
+1. **自动化单元与反例回归门禁（100% 通过）**：
+   - 全量 `pytest`：**`195 passed`**（新增 37 项覆盖策略预路由 10 类边界反例、在线无泄漏依赖推断、超时不确定性提示注入、网关优先级继承、`hard_expires_at_ms` 恢复分支及反饥饿老化时间戳保留）；
+   - 外部诊断脚本 `uv run python scripts/check_pa_51.py .` 与 `uv run python scripts/verify_counterexamples.py`：**触发 `0` 项**。
+2. **单卡 RTX 3090 + `Qwen/Qwen3.5-9B`（`vLLM 0.26.0` 单槽）98 轮真机复验结果**（原始日志：`artifacts/experiments/qwen35_9b_v21_preroute_eval/`，详见 [../experiments/policy-prerouting-ablation.md](../experiments/policy-prerouting-ablation.md)）：
+   - **2.2.A 在线无泄漏依赖推断（`S12` 3 种子复验）**：彻底移除 `turn.related_matters / query_kind` 读取后，`inferred_dependent` 对无关提问（`[False, False, False]`，等待 `0.0 ms`，首字均值 `125.3 ms`）与关联提问（`[True, True, True]`，读取 `rev=4` 最新 `14A` 检票口，首字均值 `889.0 ms`）分类准确率 **100%**；
+   - **2.2.B 消除假性 5 秒依赖等待**：不再将通知润色任务放入 `_in_flight_batches` 后，`S1–S12` 合并 66 轮问答总体 TTFT P50 从 `3,841.5 ms` 降至 **`241.0 ms` (`A-fix`) / `747.5 ms` (`A-preroute`)**，三档五分钟压测共 35 轮问答全部在 **`160~289 ms`** 内响应（`0` 次 5 秒超时）；同时如实披露单槽立即抢占长回答导致 `S5/S6/S9` 紧迫通知越过 `4~6s` 截止线的物理权衡（最终召回仍为 `95.37%~96.76%`，按时召回为 `60.65%~62.04%`）；
+   - **2.2.D & 第三阶段策略预路由（五分钟压测 + 正负双极性参数化集 + `S1–S12`）**：
+     - `light` 压测排空时间从 **`113,887 ms` 降至 `5,847 ms` (`A-fix`) / `5,634 ms` (`A-preroute`)**；
+     - `A-preroute` 在 `light / near_saturated / overloaded` 三档五分钟压测中将 Stage-B 调用从 **`32 / 43 / 54` 次降至 `1 / 3 / 3` 次**（错误预路由 **`0` 次**），逻辑 Token 较 `A-fix` 再降 **`74.4% / 69.3% / 69.4%`**（相对 `B0` 降幅达 **`66.9% / 71.9% / 78.1%`**），**后台任务饥饿全部清零（`2~27 → 0` 次）**；
+     - 在 8 条正负双极性均衡参数化轨迹上将 Stage-B 从 `20` 次降至 `0` 次，逻辑 Token 较 `A-fix` 再降 **`30.32%`**（正负极性子集均为 `7,070` Tokens）；在 `S1–S12` 三种子 36 轮配对上较 `A-fix` 净省 **`5.22%`**（95% CI `[+0.68%, +11.45%]`，相对 `B0` 总降幅升至 **`62.16%`**，`S2` 单场景按时召回从 `0%` 升至 **`100%`**、Token 较 `A-fix` 降 **`37.2%`**）。

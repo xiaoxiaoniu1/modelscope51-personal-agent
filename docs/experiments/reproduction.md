@@ -23,33 +23,33 @@
   - *注：节点配备双卡 RTX 3090 时，每张卡独立绑定单个 `vLLM` 实例（`--gres=gpu:1`）以严格复现消费级单卡 24 GB 显存下的低并发物理瓶颈，不使用 `TP=2` 双卡张量并行。*
 - **基座模型**：`Qwen/Qwen3.5-9B`（`Qwen3_5ForConditionalGeneration`，混合 Gated-Delta-Net 线性注意力 + 全注意力架构，`bfloat16` 纯语言主干 `--language-model-only` 权重占用 **`16.80 GiB`** 显存）
 - **推理引擎**：`vLLM 0.26.0`（CUDA 12.x）
-- **关键架构特性**：由于 `Qwen3.5-9B` 含有 Gated-Delta-Net（Mamba 线性状态页），`vLLM 0.26.0` 自动将 Prefix Cache 物理页块对齐为 **`528 tokens`**（`attention block size = 528 tokens >= mamba page size`）。因此短于 `528 tokens` 的请求 `cached_tokens = 0`，跨过 `528 tokens` 页边界的长上下文请求才会触发服务端页级缓存命中。
+- **关键架构特性**：由于 `Qwen3.5-9B` 含有 Gated-Delta-Net（Mamba 线性状态页），`vLLM 0.26.0` 自动开启实验性 `Mamba cache mode = 'align'` 并将 Prefix Cache 物理页块对齐为 **`528 tokens`**（`attention block size = 528 tokens >= mamba page size`）。短于 `528 tokens` 的请求天然无法凑满单个缓存页；而在跨过 `528 tokens` 页边界的长提示词请求上，服务端引擎日志报告聚合 `Prefix cache hit rate = 20.2%`，但 SSE 流末尾未回填逐请求 `prompt_tokens_details.cached_tokens`（报告中统一标注为 `N/A（SSE 未回填）`）。
 
 ---
 
 ## 2. 快速安装与离线冒烟验证（macOS & Linux 通用，零 GPU 依赖）
 
 ```bash
-# 1. 克隆仓库并切换到 v2 修订分支
+# 1. 克隆仓库（默认 main 分支对应最新 v2.1-preview；如需切换到冻结的 v2 原始 940 轮基准可 checkout 标签 v2.0-frozen）
 git clone https://github.com/xiaoxiaoniu1/modelscope51-personal-agent.git
 cd modelscope51-personal-agent
-git checkout fix/audit-v2-hardening
 
 # 2. 创建虚拟环境并安装核心包与测试依赖
 uv venv
 uv pip install -e ".[dev]"
 
-# 3. 运行全量 158 项自动化单元与回归测试（防泄漏扫描、评分器极性消歧、run_id 隔离、恢复状态机等）
+# 3. 运行全量 195 项自动化单元与回归测试（防泄漏扫描、策略预路由、评分器极性消歧、run_id 隔离、恢复状态机等）
 uv run pytest -v
 
-# 4. 运行第一轮审查 10 项离线反例回归门禁
+# 4. 运行 10 项离线反例回归门禁
 uv run python scripts/verify_counterexamples.py
 
 # 5. 运行独立校准集 (C1-C6, N=216) 保形风险门控阈值校准与各分片抑制率核验
 uv run pa calibrate --calibration-root benchmarks/calibration
 
-# 6. 运行离线 Mock 功能冒烟（仅验证调度与状态机逻辑，不作为性能结论）
+# 6. 运行离线 Mock 功能冒烟（支持 --policy-prerouting 开启策略预路由对照，仅验证逻辑，不作为性能结论）
 uv run pa suite --concurrency 1 --backend mock
+uv run pa replay --trace benchmarks/traces/s2_server_3090_urgent_preempt --policy matter --policy-prerouting
 ```
 
 ---

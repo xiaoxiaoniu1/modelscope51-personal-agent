@@ -3,262 +3,205 @@
 **面向低并发模型的事件驱动 Personal Agent 运行时与高频多模态信号处理评测基准（ModelScope AI 公开赛 2027 · 方向五课题 5.1）**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#15-license-与第三方依赖说明)
-[![Tests: 158 Passed](https://img.shields.io/badge/pytest-158%20passed-brightgreen.svg)](tests/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#14-参考项目论文与许可证)
+[![Tests: 195 Passed](https://img.shields.io/badge/pytest-195%20passed-brightgreen.svg)](tests/)
 
-本项目面向个人工作站与端侧设备的低并发推理约束（`concurrency = 1..2`），实现一套**模型无关、无外部数据库服务依赖、可独立 `pip/uv` 安装**的 Python 事件驱动 Personal Agent 运行时（`pa`）及 120 轨迹三模态（`.jsonl` 消息流 + `.png` 屏幕截图 + `.wav` 16kHz 语音）开环评测套件。
-
----
-
-## 1. 项目解决的核心问题
-
-在单张消费级显卡或个人本地推理环境中（例如单张 24 GB RTX 3090 部署 `Qwen/Qwen3.5-9B`，仅模型 `bfloat16` 权重即占用 `16.80 GiB`，在线解码实占 `21,960 MiB / 24,576 MiB`），推理服务通常只能开放 `1~2` 个并发槽位。当外部语音、屏幕状态变化与群聊通知高频涌入，同时用户通过前台 Chat 提问或实时修改提醒规则时，传统“逐条直推”（`B0`）或“静态固定时间窗合批”（`B2`）面临三项系统性矛盾：
-
-1. **单槽队头阻塞**：后台通知或摘要生成占用唯一槽位时，突发用户提问被迫排队数秒乃至十余秒；若引入全局屏障等待后台更新，连与在途更新毫无关系的普通对话也会被阻塞。
-2. **高频冗余与跨模态状态反转**：群聊附和刷屏、静止截图与“先改期/改登机口、后取消或恢复原值”（`A → B → A`）以及跨设备乱序迟到信号，既推高逻辑 Token 消耗，又容易产生过期误报或漏撤。
-3. **中断后的业务状态失配**：当后台推理被前台对话打断后，在等待重获槽位期间，原事项可能已被新证据覆盖、取消，或因用户刚修改了免打扰规则而不再允许打扰——盲目续写半截旧草稿会既浪费算力又投递过时信息。
+本项目面向个人工作站与端侧设备的低并发推理约束（`concurrency = 1..2`），实现一套**模型无关、无外部数据库服务依赖、可独立 `pip/uv` 安装**的 Python 事件驱动 Personal Agent 运行时（`pa`），以及包含 **120 条已构建轨迹**（其中 114 条含真实 `.png` 截图 + `.wav` 16kHz 语音媒体、6 条为结构化开环压测流，已完成 **40 余条在线大模型真机回放计分**）的公平评测套件。
 
 ---
 
-## 2. 赛题背景与典型使用场景
+## 1. 项目介绍与真实问题背景
 
-围绕魔搭 AI 公开赛 2027 课题 5.1《低并发模型下的事件驱动 Personal Agent 框架与高频信号处理》，本仓库构建并实测了覆盖学习科研、开发运维与日常生活的多模态场景：
+在个人电脑或单张消费级显卡部署本地大模型作为常驻助理时（例如单张 24 GB RTX 3090 运行 `Qwen/Qwen3.5-9B` `bfloat16`，仅权重即占 `16.80 GiB`，单槽在线解码实占 `21,960 MiB / 24,576 MiB`），通常只能开放 `1~2` 个并发槽位。用一条真实时间线即可看清低并发常驻助理的核心困境：
 
-- **高频群聊改期与附和风暴（`S1 / S8`）**：数十条“收到 / +1”刷屏中夹杂会议时间或地点的多次变更与回退；
-- **研发与服务器告警抢占（`S2 / S6`）**：免打扰专注期间，从终端截图（`.png`）与语音留言（`.wav`）中捕捉 OOM/磁盘告警、CI 构建失败与航班登机口反转（区分“仅 CI 失败提醒，CI 成功静默”）；
-- **自然语言实时规则热更新（`S4 / S10`）**：用户通过对话动态下发带语义极性与有效期的免打扰指令，正在排队或被中断的后台任务即时重判路由；
-- **跨领域未见场景与五分钟持续开环压测（`S7–S12 / Parametric / Stress`）**：涵盖医院门诊、高铁检票、生鲜取货码更新、家庭传感器渗水告警，以及 `light / near_saturated / overloaded` 三档持续 300 秒的开环压力流。
+> **10:00** 群聊发消息“上午组会改到 10:30” → **10:01** 用户正在专注写代码，对助手说“**接下来只提醒服务器报错和组会变动，其他群消息晚点汇总**” → **10:02** 群里涌入学术海报与十余条“收到 / +1”，同时语音留言说“刚才 10:30 作废，组会还是按原定 10:00 开” → **10:03** 终端截图弹出服务器 `OOM` 故障（需穿透免打扰立即告警），与此同时用户插话追问“**组会到底几点开？**”
+
+在此过程中，传统逐条直推（`B0`）或静态固定时间窗合批（`B2`）面临三项矛盾：
+1. **单槽排队阻塞**：后台通知或摘要占着唯一槽位时，用户提问被迫排队数秒至十余秒；若用全局锁等待后台更新，连无关提问也会被误堵。
+2. **跨模态反转与无效模型唤醒**：免打扰期间明确无关的海报和附和若仍逐条进入语义提取，既浪费逻辑 Token 又挤占紧迫告警槽位；而跨设备乱序迟到的旧截图若无事件时间水位线保护，还会把新状态回滚成旧值。
+3. **中断后的业务状态失配**：后台任务被用户插话打断后，在等待重获槽位期间，原事项可能已被语音撤销或被新免打扰规则改判为晚点汇总——盲目续写旧草稿既浪费算力又会产生误打扰。
 
 ---
 
-## 3. 与上游参考项目 `Linger`、`PolyStrata` 的能力边界
+## 2. 官方赛题对应关系与上游能力边界
 
-本项目在设计前系统调研了出题方开源项目 [simplexai-labs/linger](https://github.com/simplexai-labs/linger)（`docs/model-scheduling.md`）与 [simplexai-labs/PolyStrata](https://github.com/simplexai-labs/PolyStrata)，明确区分上游已有能力与本项目的增量探索，不将上游机制包装为首创：
+围绕魔搭 AI 公开赛 2027 课题 5.1《低并发模型下的事件驱动 Personal Agent 框架与高频信号处理》，本项目在系统研读出题方开源仓库 [simplexai-labs/linger](https://github.com/simplexai-labs/linger)（`docs/model-scheduling.md`）与 [simplexai-labs/PolyStrata](https://github.com/simplexai-labs/PolyStrata) 后明确能力边界，不将上游已有机制包装为首创：
 
-| 维度 | 上游 `Linger` / `PolyStrata` 已有能力 | 本项目（`modelscope51-personal-agent`）的能力边界与新增机制 |
+| 赛题核心要求 / 维度 | 上游 `Linger` / `PolyStrata` 已有基础 | 本项目（`modelscope51-personal-agent`）的实现与增量探索 |
 |---|---|---|
-| **后台让位与并发控制** | `Linger` 已具备后台任务停止信号、确认释放、重新入队、`max(1, hard-1)` 槽位预留与固定 `EventSettle` 合并；`PolyStrata` 具备引擎侧条件式解码时间片调度。 | 作为模型无关的客户端/运行时层，对接任意标准 OpenAI 兼容端点（`vLLM` / `llama.cpp` / `PolyStrata`）；在客户端实现包含 `Prefill` 首字前阶段在内的异步套接字中断（`socket.SHUT_RDWR`）与四阶段抢占时间戳记账，并针对不支持流式取消的通用后端提供短预算降级。 |
-| **中断恢复语义** | 传统调度主要关注“释放槽位并重新排队”或底层透明续跑。 | **核心增量——业务状态有效性感知的五动作恢复控制器（`VersionAwareRecoveryController`）**：重获槽位前联合核验 `(matter_rev, policy_rev, deadline)`，动态分流 `RESUME`（有效续写）、`RESTART`（状态已变重算）、`DISCARD`（已取消/过期直接作废）、`REROUTE`（规则变更转入汇总）、`CORRECT`（已发旧版生成更正）。 |
-| **唤醒过滤与状态归约** | 规则/时间窗去重合并。 | 引入**独立校准集驱动的保形风险探索唤醒门控**（固定丢弃阈值 $\hat{\tau}_{\alpha}$ 与动态负载延后阈值 $\tau_{\text{defer}}(\hat{\rho}_t)$ 解耦）+ **按事项独立 `event_time_ms` 水位线的版本化状态管理** + **Outbox 投递前二次校验**。 |
-| **基线标识约定** | `Linger` 为完整 Go 多通道助理系统。 | 本评测中的 `B2 (custom_window)` 明确定义为**自建固定窗口合批 + 精确去重 + 前台优先基线**，绝不冒充 `Linger` 原生实测。 |
+| **低并发让位与后台调度** | `Linger` 已具备后台停止信号、确认释放、重新入队、`max(1, hard-1)` 槽位保留与固定 `EventSettle`；`PolyStrata` 具备引擎侧解码时间片调度。 | 作为模型无关的 Python 客户端/运行时层，通过显式 `BackendCapabilities` 对接任意 OpenAI 兼容服务端；实现覆盖 `Prefill` 与解码阶段的异步套接字中断（`socket.SHUT_RDWR`）、四阶段抢占记账及反饥饿老化保护。 |
+| **高频多模态信号降噪** | 规则或固定时间窗去重合并。 | 三模态输入（`.jsonl` + `.png` 粗细粒度 OCR + `.wav` 本地 `whisper.cpp`）+ **独立人工标注集校准的风险唤醒门控** + **`v2.1` 策略预路由（`PolicyPreRouter`）**，在免打扰期安全跳过无关消息的 Stage-B 模型调用。 |
+| **状态一致性与动态策略** | 通道级消息汇聚。 | **按事项独立 `event_time_ms` 水位线的版本化状态管理**（支持同批修改/取消/重开、同名消歧）+ **带成功/失败极性谓词与 TTL 的对话策略引擎** + **Outbox 投递前二次核验**。 |
+| **中断恢复与非阻塞问答** | 释放槽位后重新排队或底层透明续跑。 | **业务状态有效性感知的五动作恢复（`RESUME / RESTART / DISCARD / REROUTE / CORRECT`）** + **纯在线文本推断的按事项依赖前台等待**（无关提问 `0 ms` 直通，不读取任何离线测试标注）。 |
+
+*(注：本评测中的 `B2 (custom_window)` 明确定义为**自建固定窗口合批 + 精确去重 + 前台优先基线**，非 `Linger` 原生代码实测。)*
 
 ---
 
-## 4. 系统架构图
+## 3. 最新系统架构图（`v2.1-preview`）
 
 ```mermaid
 flowchart TB
-    subgraph P["多模态输入与粗细粒度本地感知 (pa.perception)"]
-        M1["办公与传感事件流 (.jsonl)"]
-        M2["窗口与屏显截图 (.png)\nTier-1 SHA-256 帧哈希 → Tier-2 本地 OCR\n→ Tier-3 低置信度 (<0.82) 2.2x Lanczos ROI 重验"]
-        M3["16kHz 语音消息 (.wav)\nRMS VAD 静音门控 → 本地 whisper.cpp"]
-        ALIAS["防泄漏不透明别名映射\nev#001 / ref#001 (隔离原始 ID 与文件名)"]
+    subgraph P["1. 多模态输入与本地粗细粒度感知 (pa.perception)"]
+        M1["事件与通知流 (.jsonl)"]
+        M2["屏幕截图 (.png)\nTier-1 SHA-256 帧哈希 → Tier-2 本地 OCR\n→ Tier-3 低置信度 (<0.82) 2.2x Lanczos ROI 重验"]
+        M3["16kHz 语音 (.wav)\nRMS VAD 静音门控 → 本地 whisper.cpp"]
+        ALIAS["防泄漏不透明别名隔离\nev#001 / ref#001 (屏除原始 ID 与文件名)"]
         M1 & M2 & M3 --> ALIAS
     end
 
-    subgraph G["第一层：风险校准轻量唤醒门控 (pa.wake_gate)"]
-        WG["8 维领域无关结构与时序图特征 (<1 ms)\n独立校准集 (C1-C6, N=216) 确定固定丢弃线 τ_drop\n实时槽位利用率 ρ_t 驱动延后线 τ_defer(ρ_t)"]
+    subgraph G["2. 风险校准唤醒门控与策略预路由 (pa.wake_gate / pa.scheduler)"]
+        WG["8 维通用结构与图特征 (<1 ms)\n独立校准集 (C1-C6, N=216) 固定丢弃线 τ_drop\n解耦实时负载延后线 τ_defer(ρ_t)"]
+        PR["PolicyPreRouter (enable_policy_prerouting)\n免打扰期无告警/无极性反转/无跨模态冲突的普通消息\n跳过即时 Stage-B 提取 → 保留完整证据链入汇总与问答快照"]
     end
 
-    subgraph S["第二层：版本化事项状态与语义策略管理 (pa.reducer / pa.semantic / pa.policy)"]
-        RED["按事项独立 event_time_ms 水位线归约\n支持同批修改/取消/重开、同名实体消歧与超容量自动拆批"]
-        POL["自然语言对话策略引擎 (PolicyRule)\n主题 + 语义极性条件 (如仅 CI 失败提醒) + 作用域 + TTL 过期"]
-        DEP["按事项依赖关系的前台等待判定\n无关提问 0 ms 直通 · 关联在途提问有界等待最新快照"]
+    subgraph S["3. 版本化事项状态与动态语义策略 (pa.reducer / pa.semantic / pa.policy)"]
+        STGB["Stage-B 受约束语义提取 (Guided-JSON)\n容量超限自动切片 · 有界生成防活锁"]
+        RED["版本化事项状态归约\n按事项独立 event_time_ms 水位线 · 取消后重开 · 同名消歧"]
+        POL["对话策略引擎 (PolicyRule)\n主题 + 极性条件 (如仅 CI 失败提醒) + TTL 到期回退 + 预路由动态补验"]
+        DEP["纯在线文本依赖推断 (_wait_dependencies)\n无关提问 0 ms 直通 · 关联在途 Stage-B 优先级继承有界等待"]
     end
 
-    subgraph R["第三层：低并发抢占网关与业务感知恢复 (pa.model / pa.scheduler)"]
-        GW["PriorityModelGateway (concurrency = 1..2)\n显式 BackendCapabilities · 在线耗时估计 · 反饥饿老化保护\n异步 socket.SHUT_RDWR 中断 (覆盖 Prefill 与解码阶段)"]
-        REC["VersionAwareRecoveryController\nRESUME | RESTART | DISCARD | REROUTE | CORRECT"]
+    subgraph R["4. 低并发抢占网关、五动作恢复与 Outbox (pa.model / pa.store)"]
+        GW["PriorityModelGateway (concurrency = 1..2)\nPrefill/Decode 异步 socket 中断 · 保留原始排队时间戳防饥饿"]
+        REC["VersionAwareRecoveryController\nhard_expires_at_ms 硬过期核验\nRESUME | RESTART | DISCARD | REROUTE | CORRECT"]
+        DB["SQLite (WAL, run_id 严格分区)\n单事务提交事项版本与 Outbox · 投递前二次核验 (matter_rev, policy_rev)"]
         GW <--> REC
     end
 
-    subgraph O["第四层：run_id 隔离存储与 Outbox 二次复核 (pa.store)"]
-        DB["SQLite (WAL) 单事务提交事项版本与待发 Outbox\n可见投递前复核 (matter_rev, policy_rev) · 幂等键保护"]
-    end
-
     ALIAS --> WG
-    WG -- "s < τ_drop (低价值附和/噪声)" --> FOLD["零模型调用折叠或静默归档"]
-    WG -- "τ_drop ≤ s < τ_defer(ρ_t)" --> DIG["延后汇总缓冲 (_digest_buffer)"]
-    WG -- "s ≥ τ_defer(ρ_t)" --> RED
+    WG -- "s < τ_drop" --> FOLD["零模型调用折叠"]
+    WG -- "s ≥ τ_drop" --> PR
+    PR -- "安全命中免打扰默认路由" --> RED
+    PR -- "含关注词/告警/反转/歧义" --> STGB --> RED
     CHAT["用户实时 Chat"] --> POL & DEP
-    POL --> RED & REC & DB
-    RED --> GW
-    DEP --> GW
-    GW --> LLM["低并发 OpenAI 兼容推理服务\n(Qwen/Qwen3.5-9B · vLLM --max-num-seqs 1..2)"]
-    LLM --> DB --> OUT["即时通知 / [更正] 通知 / 到期汇总 / 实时对话回答"]
+    POL --> PR & RED & REC & DB
+    RED & DEP --> GW --> LLM["OpenAI 兼容低并发推理服务\n(Qwen/Qwen3.5-9B · vLLM --max-num-seqs 1..2)"]
+    LLM --> DB --> OUT["即时通知 / [更正] 通知 / 到期汇总 / 实时问答回复"]
 ```
 
 ---
 
-## 5. 三项核心技术机制
+## 4. 多模态感知与防泄漏事件处理（`src/pa/perception.py`）
 
-1. **基于保形方法探索的风险校准唤醒门控（`src/pa/wake_gate.py`）**：
-   - 仅使用词法新颖度、时间/数值密度、否定撤回极性、活跃事项重合度等 8 维通用特征，毫秒级计算唤醒分；
-   - 基于独立人工标注校准集（`C1–C6`，`216` 条事件，`72` 正例 / `144` 负例）按有限样本阶数 $k_{\max} = \lfloor \alpha(m+1)-1 \rfloor$ 持久化校准产物 `wake_gate_calibration.json`；正例不足（$k_{\max} < 0$，如 $\alpha=0.01$）时自动回退至 $\hat{\tau}=0.0$ 保守全放行；
-   - 严格解耦固定丢弃阈值 $\hat{\tau}_{0.03} = 0.73502$ 与负载调制延后阈值 $\tau_{\text{defer}}(\hat{\rho}_t)$，过载期仅将边际信号滑入汇总而不增加永久漏报。
-2. **跨模态版本化事项状态与动态语义策略管理（`src/pa/reducer.py`、`src/pa/semantic.py`、`src/pa/policy.py`、`src/pa/store.py`）**：
-   - 每条提取操作绑定精确 `source_event_ids`，按事项独立维护 `last_event_time_ms` 防乱序旧事件回滚（例如 `A@150` 不会被同批迟到的 `B@100` 借无关事件 `C@200` 覆盖）；
-   - 按批内时间因果序处理 `取消 → 明确重新发布（reopened）` 及同名实体消歧；当微批超过 Guided-JSON 单次容量上限时自动按 3 条切片循环提取；
-   - 对话策略解析支持语义极性谓词（如“仅 GitHub CI 失败时通知，CI 成功静默”）与 TTL 到期自动回退，并在 SQLite Outbox 可见投递前二次核验 `(matter_rev, policy_rev)`。
-3. **业务状态有效性感知的低并发调度、缓存恢复与按依赖问答（`src/pa/model.py`、`src/pa/scheduler.py`）**：
-   - 通过自定义 `_InterruptibleHandler` 捕获底层 TCP 套接字，即使后台请求尚处于长 `Prefill` 首字前阶段也能异步中断并记录四阶段时间戳；
-   - 重获槽位前由 `VersionAwareRecoveryController` 校验事项与策略版本，避免对已作废事项执行无谓的 `continue_final_message` 续写；对 Guided-JSON 请求自动回退 `RESTART` 以防破坏 Schema 约束，对多次被抢占未完成请求标记 `incomplete_aborted` 严禁伪装完整输出；
-   - 前台 Chat 按实体与作用域依赖图决定是否等待在途批次：无关提问 `0 ms` 零等待直通抢占，关联提问有界等待最新事实落盘。
+- **粗细粒度三级视觉感知**：Tier-1 像素 SHA-256 哈希跳过静止截图；Tier-2 调用本地 OCR 并做归一化文本差分；Tier-3 仅在含数字/代码的局部行置信度 `< 0.82` 时执行 **2.2× Lanczos 裁剪重验**（单变量消融证实关闭 ROI 重验会使关键召回下降 `8.33` 个百分点）。
+- **零提示词语音转写**：16kHz 单声道 RMS 静音门控配合本地 `whisper.cpp`，默认 `WHISPER_INITIAL_PROMPT = ""` 且关闭来源 `urgent_hint` 先验，杜绝测试集实体词预埋。
+- **严格真值与在线字段隔离**：所有原始 `event_id` 与文件名均替换为单轮不透明别名（`ev#001`、`ref#001`）；运行时物理隔离 `gold.json`，且**不读取评测集 `chat.jsonl` 中的 `related_matters` 或 `query_kind` 标注**。
 
 ---
 
-## 6. 当前已实现功能与尚未完成功能
+## 5. 基于保形方法探索的风险校准唤醒门控（`src/pa/wake_gate.py`）
 
-| 类别 | 当前状态 | 说明 |
-|---|---|---|
-| Python 异步事件运行时、CLI（`pa`）与 `run_id` 隔离 SQLite 存储 | **已实现** | 8 张表全量按 `run_id` 分区，支持 `fresh / resume / persistent` 模式隔离。 |
-| 三模态粗细粒度感知（macOS Vision / 跨平台 OCR + ROI 重验 + `whisper.cpp`） | **已实现** | 默认零测试集提示词，记录逐文件感知耗时与调用次数。 |
-| 独立校准集保形门控、版本化事项归约、五动作恢复控制器、按依赖问答 | **已实现** | 通过 158 项单测与 10 项审查反例门禁（`scripts/verify_counterexamples.py`）。 |
-| Gold Schema v2 分句极性独立评分器与 120 轨迹评测集 | **已实现** | 运行时物理隔离 `gold.json`，支持多事项合并认领、禁用旧值与截止时间核验。 |
-| Stage-B `semantic_extract` 入口前的免打扰策略预筛 | **尚未实现（下阶段优化）** | 当前非关注主题若含强时间结构词仍可能先触发一次 Stage-B 提取再进入汇总（详见失败分析）。 |
-| 真实操作系统桌面通知守护进程（飞书/邮件 Webhook 实时接入） | **尚未实现（开题后计划）** | 当前通过多模态开环回放集评测，尚未打包常驻系统托盘连接器。 |
-| `llama.cpp` / `PolyStrata` 本地端侧引擎实测对比 | **兼容层已实现，真机待补测** | `BackendCapabilities` 已支持 `vllm / polystrata / llama_cpp / generic_openai` 四套能力配置，本次正式真机实验聚焦单卡 RTX 3090 `vLLM`。 |
+- 基于与开发/盲测集零模板重叠的独立人工标注校准集 `C1–C6`（`216` 条事件：`72` 正例 / `144` 负例），按有限样本阶数 $k_{\max} = \lfloor \alpha(m+1)-1 \rfloor$ 校准固定丢弃阈值 $\hat{\tau}_{0.03} = 0.73502$（持久化于 `benchmarks/calibration/wake_gate_calibration.json`）；当正例数不足以支撑目标风险（$k_{\max} < 0$，如 $\alpha = 0.01$）时自动回退至 $\hat{\tau} = 0.0$ 保守全放行。
+- 固定永久丢弃线 $\hat{\tau}_{\alpha}$ 与实时槽位负载驱动的延后汇总线 $\tau_{\text{defer}}(\hat{\rho}_t)$ 严格解耦；鉴于在线分布可能存在漂移，本模块定位为经验风险校准门控，不宣称任意分布下的理论硬保证。
 
 ---
 
-## 7. 快速安装与零密钥离线测试（macOS & Linux 通用）
+## 6. 版本化事项管理与动态语义策略（`src/pa/reducer.py`、`src/pa/policy.py`、`src/pa/store.py`）
 
-离线测试使用严格隔离在 `src/pa/mock_backend.py` 中的 `MockLowConcurrencyBackend`（所有记录显式标注 `usage_source="mock_simulated"`，仅用于验证代码逻辑与 CI 回归，**不作为任何性能结论**）：
+- **逐事项事件时间水位线与因果演进**：每条提取操作绑定精确 `source_event_ids`，独立维护 `last_event_time_ms` 阻止乱序迟到旧事件覆盖新状态；按事件时间序处理“取消后明确重开（`CANCELLED → REOPENED`）”与同名不同实体消歧。
+- **极性条件规则与 Outbox 二次复核**：自然语言策略支持成功/失败极性谓词（如“仅 GitHub CI 失败时提醒，CI 成功归入汇总”）、显式撤销免打扰与 TTL 到期回退；SQLite（WAL）全部 8 张表按 `run_id` 分区隔离，在可见投递前原子复核 `(matter_rev, policy_rev)`。
+
+---
+
+## 7. 业务有效性感知的抢占恢复与按依赖问答（`src/pa/model.py`、`src/pa/scheduler.py`）
+
+- **五动作恢复控制器（`VersionAwareRecoveryController`）**：区分硬过期时间 `hard_expires_at_ms`（优先 `DISCARD`）与软排队目标时限 `deadline_ms`；后台任务被前台打断后重获槽位前核验最新事项与规则版本，动态执行 `RESUME`、`RESTART`、`DISCARD`、`REROUTE` 或 `CORRECT`（Guided-JSON 自动回退 `RESTART` 保证语法合法，多次被抢占未完成请求标记 `incomplete_aborted` 禁止伪装完整结果）。
+- **纯在线依赖等待与优先级继承**：仅跟踪真正修改状态的异步 Stage-B 提取批次（不误等状态已落盘的通知文案润色任务）；关联提问命中在途 Stage-B 时向网关传递优先级继承，超时则显式注入不确定性声明绝不把旧快照冒充最新终态。
+
+---
+
+## 8. `v2.1-preview` 新增机制：策略预路由（`PolicyPreRouter`）
+
+通过独立配置开关 `enable_policy_prerouting`（CLI `--policy-prerouting`）控制：在免打扰或选择性关注规则生效期，对确认无告警词、无否定/取消/更正反转、无关注主题词根、不涉及已有活跃事项、无跨模态冲突且感知置信度 `>= 0.82` 的普通消息，**跳过即时 Stage-B Guided-JSON 模型调用**，保留完整来源证据写入 `PreRoutedItem`、延后汇总缓冲与前台问答可见快照；一旦用户修改/撤销免打扰规则，立即自动重判补发并完整记入逻辑 Token 账本。
+
+---
+
+## 9. 模型、硬件配置与公平记账口径
+
+- **主实验硬件与模型**：单张 **NVIDIA GeForce RTX 3090（24 GB）** + **`Qwen/Qwen3.5-9B`** + **`vLLM 0.26.0`**（`bfloat16`，`TP=1`，`--language-model-only --max-model-len 8192 --enable-prefix-caching --enforce-eager`，`temperature=0.0`，`enable_thinking=false`），聚焦 `concurrency = 1`（`--max-num-seqs 1`）与 `concurrency = 2`（`--max-num-seqs 2`）。
+- **对称条件与完整逻辑 Token 主指标**：所有基线共享同一感知输入、`initial_matters`、`max_context_tokens = 600` 问答预算（`max_tokens = 220`）与到期汇总义务（`max_tokens = 128`）；主指标 **`All Logical Tokens`** 累加全部请求与尝试（含被中断半截请求的本地估算 Token、重算、续写、补发与排空），绝不单方面扣除缓存（`vLLM 0.26.0` 在 `Qwen3.5-9B` `528-token` Mamba `align` 页模式下未在 SSE 流回填逐请求 `cached_tokens`，报告统一记为 `N/A`）。
+
+---
+
+## 10. 完整主实验与 `v2.1-preview` 针对性实验结果
+
+详细原始账本与置信区间分别见 [docs/experiments/v2-final-report.md](docs/experiments/v2-final-report.md)（冻结 `v2` 共 **940 次**真机运行：`c=1` 主实验 216 + `c=2` 216 + 16 变体消融 192 + 参数化 72 + 抢占微基准 232 + 压测 12）与 [docs/experiments/policy-prerouting-ablation.md](docs/experiments/policy-prerouting-ablation.md)（`v2.1-preview` 新增 **98 次**真机配对运行，**两组版本严格分列，不混合汇总**）：
+
+### 10.1 `S1–S12` 开发与盲测全集对照（每方案 36 轮 = 12 轨迹 × 3 随机种子）
+
+| 版本与方案 (`concurrency`) | 全集逻辑 Token | 相对 `B0` 降幅 (`S1–S12`) | `S1+S8` 洪峰降幅 | Stage-B 调用 (`Token`) | 最终关键召回 (`n=36`) | 按时关键召回 (`n=36`) | 误打扰总计 (`36` 轮) | 问答准确率 (`n=33`) | 汇总召回 (`n=21`) | 轨迹 TTFT P50 均值 / 合并逐轮 P50 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `v2` · `c=1` `B0 (direct)` | `151,467` | `0.00%` | `0.00%` | `0` (`0`) | `83.33%` | `73.61%` | `63` (`1.75`) | `83.33%` | `88.10%` | `8,724.6 / 8,078.5 ms` |
+| `v2` · `c=1` `B2 (custom_window)` | `82,872` | `45.29%` | `60.46%` | `0` (`0`) | `60.97%` | `43.06%` | `24` (`0.67`) | `83.33%` | `88.10%` | `1,654.2 / 1,589.0 ms` |
+| `v2` · `c=1` `B3 (deterministic_no_crc)` | `44,599` | `70.56%` | `89.92%` | `0` (`0`) | `93.52%` | `85.56%` | `6` (`0.17`) | `86.36%` | `88.10%` | `3,421.3 / 3,385.0 ms` |
+| `v2` · `c=1` `A-v2` (`3f160f0`) | `58,699` | `61.25%` | `90.59%` | `27` (`14,260`) | **`97.22%`** | `77.64%` | **`3` (`0.08`)** | **`90.91%`** | `80.95%` | `3,505.6 / 3,841.5 ms` |
+| `v2` · `c=2` `A-v2` (`3f160f0`) | `52,784` | `65.16%` | `91.34%` | `21` (`10,279`) | **`98.61%`** | **`89.31%`** | `6` (`0.17`) | **`90.91%`** | `80.95%` | `3,212.5 / 2,704.0 ms` |
+| `v2.1` · `c=1` `A-fix` (`pre=False`) | `60,478` | `60.07%` | `89.66%` | `25` (`13,265`) | `96.76%` | `62.04%` | `6` (`0.17`) | `83.33%` | `76.19%` | **`1,653.0 / 241.0 ms`** |
+| **`v2.1` · `c=1` `A-preroute` (`pre=True`)** | **`57,320`** | **`62.16%`** | **`89.66%`** | **`18` (`10,578`)** | **`95.37%`** | `60.65%` | `6` (`0.17`) | **`86.36%`** | **`80.95%`** | **`1,700.8 / 747.5 ms`** |
+
+- 在 `S1–S12` 上，`A-preroute` 较同代码基线 `A-fix` 净节省 **`5.22%`** 逻辑 Token（95% Bootstrap CI `[+0.68%, +11.45%]`）、减少 `41.0%` 抢占重算 Token（`S2` 单场景节省 `37.2%` 且按时召回从 `A-v2` 的 `0%` 升至 `100%`）；同时消除假性等待后暴露出单槽长对话抢占（合并 TTFT P50 `3,841.5 → 241~748 ms`）与紧迫提醒 `4~6s` 截止时间的真实权衡（见第 11 节）。
+
+### 10.2 `v2.1-preview` 五分钟持续开环压测与双极性参数化消融（单槽 `concurrency = 1`）
+
+| 持续压测 / 参数化集 | `B0` 逻辑 Token | `A-fix` (`pre=False`) Token / Stage-B / 饥饿 | **`A-preroute` (`pre=True`) Token / Stage-B / 饥饿** | `A-preroute` 相对 `A-fix` / 相对 `B0` 降幅 | 误预路由 / 排空耗时 (`A-v2 → A-preroute`) |
+|---|---:|---|---|---|---:|
+| **`light`（300s, 75 事件 + 10 对话）** | `23,748` | `30,774` / `32` 次 / `2` 次 | **`7,863` / `1` 次 / `0` 次** | **省 `74.4%` / 较 `B0` 省 `66.9%`** | `0` 次 / **`113,887 → 5,634 ms`** |
+| **`near_saturated`（300s, 210 事件 + 15 对话）** | `58,012` | `53,147` / `43` 次 / `11` 次 | **`16,293` / `3` 次 / `0` 次** | **省 `69.3%` / 较 `B0` 省 `71.9%`** | `0` 次 / `5,542 → 5,452 ms` |
+| **`overloaded`（300s, 420 事件 + 19 对话）** | `106,846` | `76,441` / `54` 次 / `27` 次 | **`23,403` / `3` 次 / `0` 次** | **省 `69.4%` / 较 `B0` 省 `78.1%`** | `0` 次 / `6,056 → 7,264 ms` |
+| **正负双极性均衡参数化 8 轨迹（0%/35% 低冗余）** | `~82,440` | `20,294` / `20` 次 / `N/A` | **`14,140`（正负各 `7,070`）/ `0` 次** | **省 `30.3%` / 较 `B0` 省 `~82.8%`** | `0` 次（跳过 `144` 事件） |
+
+*(另在 `v2` 的 24 条正向极性参数化分层子集上，`A-v2` 较 `B0` 节省 `78.50%`，按 `0% → 35% → 70% → 90%` 冗余度依次为 `65.96% → 75.69% → 79.21% → 92.63%`，详见 [docs/experiments/v2-final-report.md](docs/experiments/v2-final-report.md)。)*
+
+---
+
+## 11. 消融实验与典型失败案例
+
+完整 16 变体消融（192 轮）、232 次抢占微基准与七类失败案例详见 [docs/experiments/ablation-results.md](docs/experiments/ablation-results.md) 与 [docs/experiments/failure-analysis.md](docs/experiments/failure-analysis.md)：
+- **核心单变量消融（12 轨迹配对差值，比率均用百分点 `pp`）**：关闭事项版本管理（`no_matter_versioning`）令误打扰从 `1` 增至 `9` 次、Token 增加 `+14.93%`、按时召回下降 `-16.25 pp`；关闭唤醒门控（`no_wake_gate`）令 Token 增加 `+13.27%`、按时召回下降 `-18.33 pp`；关闭事件时间水位线令按时召回下降 `-11.39 pp`；关闭 Outbox 重判令误打扰增至 `5` 次；在途事项失效时 `version_aware_resume` 较盲目 `prefix_resume` 节省 `52.5%~71.4%` 逻辑 Token。
+- **典型失败与尚存局限**：
+  1. **混合全集 `S1–S12` 降幅为 `61.25%~62.16%`（尚未在含零冗余五急事反例 `S5` 与短流多实体盲测的混合集上达到 `80%`）**；
+  2. **单槽前台立即抢占与紧迫提醒时限冲突**：`v2.1` 消除假性等待后，长对话回答占用单槽 `4.5~8.2s`，使同刻排队的 `S5/S6/S9` 紧迫提醒越过 `4~6s` 截止线（最终召回 `95.37%`，按时召回 `60.65%`）；
+  3. **`Qwen3.5-9B` `528-token` 混合注意力缓存页限制短提示词前缀缓存命中**，以及 `S7` 12 条延后通知在固定 `max_tokens = 128` 汇总上限下的尾部截断与中文数字半角空格匹配问题。
+
+---
+
+## 12. 安装、部署与一键复现方法
+
+完整 macOS / Linux 双平台环境配置详见 [docs/experiments/reproduction.md](docs/experiments/reproduction.md)（注：`scripts/mac_vision_ocr.swift` 仅适用于 macOS 原生 `Vision.framework`，干净 Linux 环境请使用 `rapidocr-onnxruntime` / `tesseract` 或自带标准感知缓存回放；离线 `mock` 模式仅用于代码逻辑自检，不代表真实模型性能）：
 
 ```bash
-# 1. 创建虚拟环境并安装核心包与开发测试依赖
-uv venv
-uv pip install -e ".[dev]"
-
-# 2. 运行全量 158 项单元测试与防泄漏/反例回归测试
+# 1. 安装依赖并运行全量 195 项单测与 10 项离线反例门禁（零 GPU 依赖）
+uv venv && uv pip install -e ".[dev]"
 uv run pytest -v
 uv run python scripts/verify_counterexamples.py
 
-# 3. 运行独立校准集 (C1-C6, N=216) 唤醒门控阈值校准
+# 2. 独立校准集门控校准与离线策略预路由功能演示
 uv run pa calibrate --calibration-root benchmarks/calibration
+uv run pa replay --trace benchmarks/traces/s2_server_3090_urgent_preempt --policy matter --policy-prerouting
 
-# 4. 运行离线 Mock 模式快速功能冒烟
-uv run pa suite --concurrency 1 --backend mock
-```
-
----
-
-## 8. 真实三模态感知演示（区分 macOS 与 Linux 平台边界）
-
-> **重要平台说明**：`scripts/mac_vision_ocr.swift` 调用 macOS 原生 `Vision.framework`，**仅在 macOS 上可用**；干净的 Linux 环境执行 `pip install` 不会包含也无法运行 Apple Vision。Linux 环境请安装跨平台开源 OCR（`rapidocr-onnxruntime` 或 `tesseract`）配合本地编译的 `whisper.cpp`，或直接使用轨迹自带的标准化感知缓存回放运行时调度。
-
-```bash
-# [macOS] 编译原生 Vision OCR 辅助工具并配置本地 whisper.cpp
-swiftc -O scripts/mac_vision_ocr.swift -o /tmp/mac_vision_ocr
-export PA_WHISPER_BIN="$(which whisper-cli)"
-export PA_WHISPER_MODEL="/path/to/ggml-small.bin"
-uv run pa perceive --trace benchmarks/blind_test/s9_blind_unseen_domains
-
-# [Linux] 安装跨平台 RapidOCR 并配置本地 whisper.cpp（无需 Apple Vision）
-uv pip install rapidocr-onnxruntime
-export PA_WHISPER_BIN="/path/to/whisper.cpp/build/bin/whisper-cli"
-export PA_WHISPER_MODEL="/path/to/ggml-small.bin"
-uv run pa perceive --trace benchmarks/blind_test/s9_blind_unseen_domains
-```
-
----
-
-## 9. 真实模型（`Qwen/Qwen3.5-9B` · RTX 3090）复现命令
-
-完整服务端启动参数、SSH 端口映射与 NFS 本地临时盘注意事项详见 [docs/experiments/reproduction.md](docs/experiments/reproduction.md)：
-
-```bash
-# 1. 在单张 RTX 3090 (24 GB) GPU 节点启动物理单槽 vLLM 0.26.0 (--max-num-seqs 1)
-vllm serve /path/to/Qwen/Qwen3.5-9B \
-  --served-model-name qwen3.5-9b --host 0.0.0.0 --port 18029 \
-  --dtype bfloat16 --max-model-len 8192 --max-num-seqs 1 \
-  --gpu-memory-utilization 0.90 --language-model-only \
-  --enable-prefix-caching --enforce-eager
-
-# 2. 运行 S1-S12 (开发集 + 独立盲测集) 六基线 × 三随机种子交错主实验 (216 轮)
+# 3. 连接单槽 vLLM (Qwen/Qwen3.5-9B, --max-num-seqs 1) 运行真机对照实验
 uv run python scripts/run_v2_experiments.py \
-  --experiment-id qwen35_9b_c1_main_3rep \
+  --experiment-id reproduce_v21_c1 \
   --traces-root benchmarks/traces benchmarks/blind_test \
   --seeds 51 52 53 --repeats 1 --bootstrap 2000 \
   --backend openai --backend-profile vllm \
   --base-url http://127.0.0.1:18029/v1 --model qwen3.5-9b \
-  --speedup 1.0 --concurrency 1 --alpha 0.03 \
-  --ablations --stages --stress
-
-# 3. 运行单槽四模式抢占与业务有效性恢复微基准
-uv run pa benchmark-preempt \
-  --backend openai --backend-profile vllm \
-  --base-url http://127.0.0.1:18029/v1 --model qwen3.5-9b
+  --speedup 1.0 --concurrency 1 --alpha 0.03 --policy-prerouting
 ```
 
 ---
 
-## 10. 数据集体系与公平评测协议
+## 13. 已知不足与开题后未来工作
 
-全仓包含 **120 条独立计分轨迹**（`5,609` 条事件、`303` 轮对话、`153` 张 `.png` 截图、`115` 段 `.wav` 语音），按模板族严格隔离为五部分（详见 [docs/experiments/evaluation-protocol.md](docs/experiments/evaluation-protocol.md)）：
-- **`benchmarks/traces`（`S1–S6` 开发回归集，6 条）**：保留原始六场景（含 `S5` 五急事零冗余边界反例，`S6` 归入开发回归集不再宣称为盲测）；
-- **`benchmarks/calibration`（`C1–C6` 独立校准集，6 条，`216` 事件）**：独立人工布尔标注，专用于校准 $\hat{\tau}_{\alpha}$；
-- **`benchmarks/blind_test`（`S7–S12` 独立盲测集，6 条）**：覆盖低频长时序、持续洪峰多轮插问、未见领域（门诊/高铁/生鲜/家庭传感）、在途并发失效、乱序取消重开与同名消歧、关联/无关提问延迟对照；
-- **`benchmarks/parametric`（`p001..p096` 参数化配对集，96 条）**：12 个全新服务模板族 × 正反极性 × `ABA/ABC` 配对 × `0%/35%/70%/90%` 四档冗余度；
-- **`benchmarks/stress`（持续开环压测集，6 条）**：含 60 秒冒烟及 `light / near_saturated / overloaded` 五分钟（300s）开环流。
-
-**公平性原则**：`B0 (direct)`、`B1 (direct_priority)`、`B2 (custom_window，自建固定窗口)`、`B3 (deterministic_no_crc)`、`C0 (chat_only)` 与 `A (matter)` 共享完全一致的感知文本、初始事项、`900-token` 问答上下文预算（`max_tokens=220`）与到期汇总义务；主指标采用包含全部被中断/重算/续写请求的 **`All Logical Tokens`**，绝不单方面扣除 `A` 的缓存。
+1. **基于截止时间剩余裕度（Deadline Slack）的有界让位调度与自适应长汇总**：当后台紧急提醒仅需 `< 40 tokens` 且距截止线不足 `1.5s` 时允许快速发完再切入长对话生成，同时按待汇总条目数动态缩放 `digest` 输出预算，在守住按时召回与汇总完整性的前提下推动混合场景向 `80%` 降幅迈进；
+2. **多端侧引擎（`llama.cpp` / `PolyStrata`）横向评测与纯 Transformer 细粒度 Prefix Cache 对照**；
+3. **真实系统托盘/Webhook 守护进程与外接麦克风常驻实测**。
 
 ---
 
-## 11. 最新真实实验结果（单卡 RTX 3090 · `Qwen/Qwen3.5-9B` · 共 940 轮真机运行）
+## 14. 参考项目、论文与许可证
 
-完整逐场景数据、分账明细与 2,000 次分层配对 Bootstrap 置信区间详见 [docs/experiments/experiment-log.md](docs/experiments/experiment-log.md)（全部数字可由 `artifacts/experiments/qwen35_9b_*` 原始 JSONL 直接重算）：
-
-### 11.1 `S1–S12` 主实验汇总（每配置 216 轮 = 12 轨迹 × 6 基线 × 3 交错随机种子）
-
-| 并发槽位与方法 | 全集逻辑 Token (`S1–S12`) | 全集降幅 (`vs B0`) | 高频洪峰降幅 (`S1+S8`) | `S1–S6` / `S7–S12` 降幅 | 最终关键召回 (`Critical Recall`) | 按时关键召回 (`On-Time`) | 每轨迹误打扰 (`36` 轮总计) | 问答准确率 (`Chat QA`) | 轨迹 Chat TTFT P50 均值 |
-|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
-| `c=1` · `B0 (direct)` | `151,467` | `0.00%` | `0.00%` | `0.00% / 0.00%` | `83.33%` | `73.61%` | `1.75` (`63`) | `83.33%` | `8,724.6 ms` |
-| `c=1` · `B2 (custom_window)` | `82,872` | `45.29%` | `60.46%` | `57.43% / 36.61%` | `60.97%` | `43.06%` | `0.67` (`24`) | `83.33%` | `1,654.2 ms` |
-| **`c=1` · `A (matter)`** | **`58,699`** | **`61.25%`** | **`90.59%`** | **`64.92% / 58.62%`** | **`97.22%`** (`S1–S6` `100%`) | **`77.64%`** | **`0.08` (`3`)** | **`90.91%`** | **`3,505.6 ms` (`-5,219 ms`*)** |
-| `c=2` · `B0 (direct)` | `151,505` | `0.00%` | `0.00%` | `0.00% / 0.00%` | `83.33%` | `83.33%` | `1.75` (`63`) | `78.79%` | `3,426.2 ms` |
-| `c=2` · `B2 (custom_window)` | `83,154` | `45.11%` | `60.43%` | `57.05% / 36.58%` | `60.97%` | `47.08%` | `0.75` (`27`) | `78.79%` | `401.7 ms` |
-| **`c=2` · `A (matter)`** | **`52,784`** | **`65.16%`** | **`91.34%`** | **`69.09% / 62.35%`** | **`98.61%`** (`S1–S6` `100%`) | **`89.31%`** | **`0.17` (`6`)** | **`90.91%` (`+12.1%`*)** | **`3,212.5 ms`** |
-
-### 11.2 参数化冗余度—降幅曲线与五分钟过载压测亮点
-- **24 条未见领域配对参数化实验（`72` 轮）**：`A` 整体节省 **`78.50%`** 逻辑 Token（`251,026 → 53,970`，95% CI `[77.21%, 79.64%]`），按输入冗余度 `0% → 35% → 70% → 90%` 分层降幅依次为 **`65.96% → 75.69% → 79.21% → 92.63%`**，清晰标定了跨越 `80%` 降幅门槛的高频冗余区间。
-- **五分钟开环过载压测（`overloaded`，300 秒注入 420 事件 + 19 对话，`c=1`）**：`A` 将模型调用从 `436` 次降至 `82` 次（`-81.2%`），误打扰从 `85` 次降至 `15` 次（`-82.4%`），**前台 Chat 首字延迟 P50 从 `B0` 的 `7,725 ms` 降至 `272 ms`（提速 `28.4×`，其中所有无关提问均在 `141~272 ms` 内响应）**。
-
----
-
-## 12. 消融实验摘要
-
-详见 [docs/experiments/ablation-results.md](docs/experiments/ablation-results.md)：
-- **抢占与恢复（232 次真机试验）**：在 `Prefill` 至 `Multi` 全阶段将 `none` 基线 `9,548~13,562 ms` 的前台排队延迟压缩至 `121~299 ms`（最高提速 `100×`）；当在途事项失效时，`version_aware_resume` 较盲目 `prefix_resume` 节省 **`52.5%~71.4%`** 逻辑 Token、缩短单槽后台占用 **`3.6×~24.6×`**。
-- **16 变体单变量消融（192 轮真机运行）**：单独关闭事项版本管理（`no_matter_versioning`）令误打扰增加 **`9×`（`1 → 9`）**、Token 上升 `+14.93%`、按时召回下降 `-16.25%`；关闭唤醒门控（`no_wake_gate`）令 Token 上升 `+13.27%`、按时召回下降 `-18.33%`；关闭 Event-Time 水位线（`no_event_time_watermark`）令按时召回下降 `-11.39%`；关闭 Outbox 重判（`no_outbox_recheck`）令误打扰增加 **`5×`（`1 → 5`）**；关闭 2.2× ROI 重验（`no_roi_recheck`）令关键召回从 `97.22%` 跌至 `88.89%`。
-- **按依赖等待（`S12`）**：后台紧急更新在途时，无关提问 `0.0 ms` 等待（`c=1` 首字 `210.7 ms`，`c=2` 首字 `153.0 ms`），关联提问精确等待 `1,950~2,404 ms` 获取最新事实。
-
----
-
-## 13. 失败案例与当前局限性
-
-我们完整保留并分析了所有失分与边界退化案例（详见 [docs/experiments/failure-analysis.md](docs/experiments/failure-analysis.md)）：
-1. **混合全集降幅为 `61.25%~65.16%`（未在低冗余混合全集达到 `80%`）**：一方面评测集包含零冗余五急事反例 `S5` 及短流多实体盲测 `S9–S11`；另一方面当前非关注主题若含强日期词仍会先触发一次 Stage-B Guided-JSON 提取再被免打扰策略归入汇总。
-2. **单槽前台优先与紧迫通知时限的物理权衡（`S5`）**：`c=1` 下 `A` 的最终关键召回达 `100%`，但因在 `5,883 ms` 主动让位给 `207-token` 的长对话回答，后三条通知迟到（`on_time = 40%`，`c=2` 下恢复至 `80%`）。
-3. **混合注意力 `528-token` 缓存页边界**：`Qwen3.5-9B` 在 `vLLM 0.26.0` 中因 Mamba 状态页对齐将 Prefix Cache 块设为 `528 tokens`，短提示词无法命中页级缓存，且实验性 `align` 模式未在流式 `usage` 中回填 `cached_tokens`。
-4. **持续五分钟洪峰下的后台饥饿与长汇总截断**：持续高频压测中低优 Stage-B 微批存在 `>10s` 排队饥饿现象；`S7` 累积 12 条延后资讯时受固定 `max_tokens=128` 限制出现尾部条目截断。
-
----
-
-## 14. 后续 Roadmap
-
-1. **策略前置下沉至 Stage-B 入口**：在进入 `_semantic_buffer` 前先执行当前 `PolicyRule` 路由预判，将免打扰期间的非关注话题零模型调用直入汇总缓冲，消除 `S2/S6/S10` 与持续压测中的冗余 Stage-B 排队；
-2. **自适应汇总预算与跨模态无 ID 指代合并**：按待汇总条目数动态缩放 `digest` 生成上限，增强截图 OCR 与语音 ASR 对同一突发故障的跨源实体合并；
-3. **端侧 `llama.cpp` / `PolyStrata` 真机横向评测与系统守护进程封装**：补齐 Apple Silicon 本地推理后端对比，并提供可选的本地 Webhook / 桌面通知连接器。
-
----
-
-## 15. License 与第三方依赖说明
-
-- **许可证**：本仓库源码与合成多模态评测集采用 **MIT License** 开源。
-- **核心依赖与可选外部工具**：
-  - Python 运行时核心仅依赖标准库（`asyncio`、`sqlite3`、`urllib`）与 `Pillow`（用于局部 ROI Lanczos 裁剪重验），开发测试使用 `pytest`；
-  - 可选本地多模态感知工具：macOS 系统原生 `Vision.framework`（通过 `scripts/mac_vision_ocr.swift` 调用）、跨平台 `rapidocr-onnxruntime` / `tesseract`、开源 [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp)；
-  - 可选推理服务端：[`vLLM`](https://github.com/vllm-project/vllm)、[`PolyStrata`](https://github.com/simplexai-labs/PolyStrata) 或 [`llama.cpp`](https://github.com/ggml-org/llama.cpp) 等任意标准 OpenAI 兼容服务端；
-  - 模型权重、个人隐私数据、凭据与本地运行数据库均不纳入版本库。
+- 出题方参考项目：[simplexai-labs/linger](https://github.com/simplexai-labs/linger) · [simplexai-labs/PolyStrata](https://github.com/simplexai-labs/PolyStrata)
+- 风险校准参考论文：Angelopoulos et al., *Conformal Risk Control*, [arXiv:2208.02814](https://arxiv.org/abs/2208.02814) (ICLR 2024)
+- 许可证：本仓库源码与合成多模态评测集采用 [MIT License](LICENSE) 开源（核心 Python 运行时仅依赖标准库与 `Pillow`）。
