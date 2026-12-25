@@ -410,6 +410,10 @@ def test_s12_dependent_vs_independent_chat():
     turns = {c["query_kind"]: c for c in report.chat_replies}
     assert turns["independent"]["waited_dependency_ms"] == 0
     assert turns["dependent"]["waited_dependency_ms"] > 0
+    ledger = {u["request_id"]: u for u in report.usage_ledger if u["purpose"] == "chat_qa"}
+    for chat in turns.values():
+        usage = ledger[chat["request_id"]]
+        assert (chat["submitted_ms"], chat["first_token_ms"]) == (usage["submitted_ms"], usage["first_token_ms"])
     assert report.chat_accuracy == 1 and report.chat_first_correct_fact_p50_ms is not None
     assert all(c["first_visible_token_ms"] <= c["first_meaningful_token_ms"] <= c["done_ms"]
                for c in turns.values())
@@ -594,20 +598,25 @@ def test_calibration_labels_held_out_and_required(tmp_path):
     assert held_out["true_negative_filter_rate"] == held_out["overall_wake_suppression_rate"] == 0
 
 
-def test_unrelated_chat_preempts_without_waiting_for_guided_extraction():
+@pytest.mark.parametrize("max_wait_s, has_location", [(1.0, False), (5.0, True)])
+def test_unrelated_chat_preempts_without_waiting_for_guided_extraction(max_wait_s, has_location):
     async def scenario():
         store = SQLiteStore()
         ready, release = asyncio.Event(), asyncio.Event()
-        now = 0
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+
+        def now_ms():
+            return int((loop.time() - start) * 1000)
 
         async def execute(req, **kwargs):
-            nonlocal now
-            usage = UsageRecord("t", req.request_id, 1, req.purpose, req.lane, "test", 2, 1, 0, 1, 2, 3)
+            submitted = now_ms()
+            usage = UsageRecord("t", req.request_id, 1, req.purpose, req.lane, "test", 2, 1, 0,
+                                submitted, submitted + 20, submitted + 30, usage_source="mock_simulated")
             if req.purpose == "semantic_extract":
                 assert req.lane == "background" and req.preemptible
                 ready.set()
                 await release.wait()
-                now = 10
                 return GenerationResult(json.dumps({"operations": [{
                     "op": "upsert", "source_event_ids": ["ev#001"], "title": "排练",
                     "matter_key": "topic:one", "location": "Q98", "notify_text": "排练在 Q98",
@@ -616,8 +625,8 @@ def test_unrelated_chat_preempts_without_waiting_for_guided_extraction():
             return GenerationResult(req.user_prompt, usage)
 
         gateway = SimpleNamespace(concurrency=1, current_utilization=lambda: 0, execute=execute)
-        runtime = PersonalAgentRuntime("matter", gateway, store, lambda: now, semantic_mode="llm",
-                                       ablation={"no_wake_gate": True}, speedup=0.1)
+        runtime = PersonalAgentRuntime("matter", gateway, store, now_ms, semantic_mode="llm",
+                                       ablation={"no_wake_gate": True}, speedup=1.0, max_wait_s=max_wait_s)
         try:
             await runtime.ingest_signal(_event(1, "排练地点改为 Q98"))
             dependent = asyncio.create_task(runtime.handle_chat(ChatTurn("q", 0, "排练地点在哪里？")))
@@ -625,9 +634,15 @@ def test_unrelated_chat_preempts_without_waiting_for_guided_extraction():
             assert not dependent.done()
             independent = await asyncio.wait_for(runtime.handle_chat(ChatTurn("i", 0, "请问天气怎么样？")), 0.5)
             assert independent.waited_dependency_ms == 0 and "Q98" not in independent.reply
-            release.set()
+            # The user's question arrives before a two-second extraction completes.
+            loop.call_later(2.0, release.set)
             response = await dependent
-            assert response.waited_dependency_ms == 10 and "Q98" in response.reply
+            assert ("Q98" in response.reply) == has_location
+            assert response.waited_dependency_ms > 0
+            assert response.request_id and response.request_id != independent.request_id
+            assert response.submitted_ms >= response.asked_ms + response.waited_dependency_ms
+            assert response.first_token_ms - response.submitted_ms == 20
+            assert response.ttft_ms == response.submitted_ms - response.asked_ms + 20
             await runtime.flush_and_drain()
         finally:
             store.close()

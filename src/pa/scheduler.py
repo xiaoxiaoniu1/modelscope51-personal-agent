@@ -58,6 +58,9 @@ class ChatResponseRecord:
     first_correct_fact_ms: int | None = None
     query_kind: str = "general"
     waited_dependency_ms: int = 0
+    # Join a Q&A turn to its usage ledger. Policy updates need not generate a chat request.
+    request_id: str | None = None
+    submitted_ms: int | None = None
 
     @property
     def ttft_ms(self) -> int:
@@ -515,6 +518,7 @@ class PersonalAgentRuntime:
                 turn.chat_id, asked, u.first_token_ms, u.done_ms, res.text,
                 first_visible_token_ms=u.first_token_ms, first_meaningful_token_ms=u.first_meaningful_token_ms,
                 first_correct_fact_ms=u.done_ms, query_kind=turn.query_kind, waited_dependency_ms=waited,
+                request_id=u.request_id, submitted_ms=u.submitted_ms,
             )
         self.metrics.chat_responses.append(rec)
         return rec
