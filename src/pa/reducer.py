@@ -26,7 +26,7 @@ _ROOM_RE = re.compile(
 )
 _GATE_RE = re.compile(
     r"(?:检票口|登机口|站台)\s*(?:已)?(?:最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|变为|为|是)?"
-    r"\s*([A-Za-z0-9]{1,5})(?![A-Za-z0-9:：])"
+    r"\s*([A-Za-z0-9]{1,5}(?:\s*号(?:站台|检票口|登机口))?)(?![A-Za-z0-9:：])"
 )
 _PLACE_RE = re.compile(
     r"(?:(?:集合地点|取件地点|取件门店|地点|位置|门店)\s*(?:已)?"
@@ -502,7 +502,7 @@ class MatterReducer:
                 summary = snippet if title in snippet else f"{title}: {snippet}"
             elif (role_m := re.search(r"检票口|登机口|站台", text)) and loc:
                 role = role_m[0]
-                loc_display = loc if loc.startswith(role) else f"{role} {loc}"
+                loc_display = loc if role in loc else f"{role} {loc}"
                 parts = [title, *( [f"时间 {sched}"] if sched else [] ), loc_display]
                 summary = " · ".join(parts)
             if not ambiguous:
