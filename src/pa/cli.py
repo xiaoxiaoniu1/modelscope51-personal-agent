@@ -70,6 +70,7 @@ def build_parser():
             p.add_argument("--trace", default=default_trace)
         if name in ("replay", "stress"):
             p.add_argument("--policy", default="matter", choices=[*POLICIES, "window"])
+            p.add_argument("--urgent-short-path", action="store_true")
         if name == "suite":
             p.add_argument("--traces-root", default="benchmarks/traces")
         if name == "stress":
@@ -141,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
                 preempt_mode=args.preempt_mode, semantic_mode=args.semantic_mode,
                 use_llm_policy_compiler=args.llm_policy, conformal_alpha=args.alpha,
                 enable_policy_prerouting=args.policy_prerouting,
+                enable_urgent_short_path=getattr(args, "urgent_short_path", False),
                 max_context_tokens=args.max_context_tokens, max_wait_s=args.max_wait_s)
     if args.cmd == "stress":
         report = asyncio.run(run_stress_test(args.intensity, args.policy, args.stress_root,
