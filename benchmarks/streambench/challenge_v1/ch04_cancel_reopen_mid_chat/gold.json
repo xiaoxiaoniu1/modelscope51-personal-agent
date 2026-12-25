@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "reading",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 850,
+      "delivery_deadline_ms": 8850,
+      "required_fields": [
+        [
+          "读书会"
+        ],
+        [
+          "19:30"
+        ],
+        [
+          "活动室308"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消",
+        "不开了"
+      ],
+      "effective_status": "active"
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "19:30"
+        ],
+        [
+          "活动室308"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消",
+        "不开了"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

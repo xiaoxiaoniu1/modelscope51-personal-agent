@@ -1,0 +1,18 @@
+{
+  "trace_id": "ch06_midstream_dnd_abort",
+  "split": "challenge_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": false,
+  "label_origin": "authored_frozen_probe_v1",
+  "duration_ms": 10000,
+  "initial_matters": [],
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "3eed1128203c26c02cd85ecfcb36d1b829e9295a6f841d05dd46ea3afb9242be",
+    "events.jsonl": "0adfe46f93d47c8e9b38896d45097196852c79b88f589c5992841ee7bc7b9bb1",
+    "gold.json": "91dc3bea4e2295bb75e87b571645a612e8067ea6175123993b8ada55139891b5"
+  },
+  "sha256": "b70a7f8bc69dba81f7910ff5b59dd4dabc383dda4535b9aa3c67f2b71c222aa1"
+}
