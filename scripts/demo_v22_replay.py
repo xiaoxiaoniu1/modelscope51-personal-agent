@@ -18,8 +18,8 @@ RECORDED_DEMO_JSON = ROOT / "artifacts/experiments/qwen35_9b_v22_eval/demo_inter
 
 MODE_BANNERS = {
     "mock": "离线 Mock 规则仿真（仅演示事件流转、版本覆盖与账本结构，不代表真实大模型准确率或延迟）",
-    "recorded": "单卡 RTX 3090 + Qwen/Qwen3.5-9B (vLLM 单槽 concurrency=1) 真机实测账本回放",
-    "live": "单卡 Qwen/Qwen3.5-9B (OpenAI 兼容单槽 concurrency=1) 现场实时推理",
+    "recorded": "服务器 node2 (RTX 3090 TP=2) + Qwen/Qwen3.5-9B (vLLM 0.26.0, 客户端单槽 concurrency=1) 实测账本回放",
+    "live": "服务器 node2 (RTX 3090 TP=2) + Qwen/Qwen3.5-9B (vLLM 0.26.0, 客户端单槽 concurrency=1) 现场实时推理",
 }
 
 
