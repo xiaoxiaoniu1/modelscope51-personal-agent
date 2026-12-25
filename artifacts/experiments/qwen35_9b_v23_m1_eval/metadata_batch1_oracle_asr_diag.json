@@ -1,0 +1,118 @@
+{
+  "experiment_version": "v2.3",
+  "git_commit": "218c8ab3ce62f51d8288b010b56071b53479de62",
+  "git_clean": true,
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "args": {
+    "batch": "batch1_oracle_asr_diag",
+    "variants": [
+      "A-v23-m1"
+    ],
+    "backend": "openai",
+    "base_url": "http://127.0.0.1:18029/v1",
+    "model": "Qwen/Qwen3.5-9B",
+    "speedup": 1.0,
+    "out_dir": "qwen35_9b_v23_m1_eval",
+    "public_streams_dir": null,
+    "perception_mode": "live",
+    "share_audio_sha_cache": true,
+    "require_clean_git": true,
+    "dry_run": false
+  },
+  "plan": {
+    "selected_batches": {
+      "batch1_oracle_asr_diag": {
+        "traces": [
+          "p001",
+          "p003",
+          "p025",
+          "p027",
+          "p049",
+          "p051",
+          "p057",
+          "p059"
+        ],
+        "seeds": [
+          51
+        ],
+        "variants": [
+          "A-v23-m1"
+        ],
+        "runs": 8,
+        "est_minutes": 1.4,
+        "perception_mode": "oracle",
+        "output": "parametric8_oracle_asr_diag"
+      }
+    },
+    "total_planned_runs": 8,
+    "total_estimated_minutes": 1.4
+  },
+  "endpoint_models": {
+    "object": "list",
+    "data": [
+      {
+        "id": "Qwen/Qwen3.5-9B",
+        "object": "model",
+        "created": 1798212979,
+        "owned_by": "vllm",
+        "root": "<SERVER_MODEL_CACHE>/Qwen3___5-9B",
+        "parent": null,
+        "max_model_len": 262144,
+        "permission": [
+          {
+            "id": "modelperm-a7085d024dce724c",
+            "object": "model_permission",
+            "created": 1798212979,
+            "allow_create_engine": false,
+            "allow_sampling": true,
+            "allow_logprobs": true,
+            "allow_search_indices": false,
+            "allow_view": true,
+            "allow_fine_tuning": false,
+            "organization": "*",
+            "group": null,
+            "is_blocking": false
+          }
+        ]
+      }
+    ]
+  },
+  "warmup": [
+    {
+      "warmup_step": 1,
+      "guided_json": false,
+      "elapsed_ms": 768,
+      "prompt_tokens": 23,
+      "completion_tokens": 3
+    },
+    {
+      "warmup_step": 2,
+      "guided_json": true,
+      "elapsed_ms": 218,
+      "prompt_tokens": 28,
+      "completion_tokens": 6
+    }
+  ],
+  "source_sha256": {
+    "src/pa/__init__.py": "a4ce3b3a728233f0f94cc15392aa89eaa6660b57b2e63c29ba3b900d9bbdcdd7",
+    "src/pa/cli.py": "b956939b69bd38d241fb6b6ec740a12bc58454a30a50f7d3f55ca90f95c5e103",
+    "src/pa/evaluator.py": "9a64fb6c2145b3d365a1f3d33a91888bd1998cce3d0a85fc722e3854226b7418",
+    "src/pa/memory.py": "db6239599bbfc3b760b1bab61fb5fee549546779fd1cd9f75f1cef1742e5f8dd",
+    "src/pa/mock_backend.py": "165b4b9354ca2a84341af03c4894a64217dbd3b47c13a73449562d7418c30479",
+    "src/pa/model.py": "c4b87800a108cc94cf517cdb7180200d03ed6c9321a0723bd7e6aa3b3eea31f6",
+    "src/pa/perception.py": "5983677ab1861d3fa9eaac5efdf2eac32a5146793ae0164a656915f35a74e3a5",
+    "src/pa/policy.py": "724a0aff6ba31e30c0b5a38b89d33af8065987eef68f73698b5db3f5c5c4ee9f",
+    "src/pa/reducer.py": "bb4db6ed81b05d58b8a4c13f16aa6eabd30a2ae885c324002252c567b9ce61bd",
+    "src/pa/replay.py": "c7d76c133916b3d39ee34fd4313d8bc04706ef4e2bf20e5191cc5e9a7d724902",
+    "src/pa/scheduler.py": "0eb3d21b67b1d18dd8f18488efbb06867f0c5affc72a6ebadca0de937ce84d50",
+    "src/pa/schema.py": "e5e54d8fab659e06a566c37fe33859ef85dc144476438e77b831c364ca025a17",
+    "src/pa/semantic.py": "f0761462f6019fb5c1c2f0e470450ce8e7e5c4fae98a6e9a57bca107a22d3024",
+    "src/pa/store.py": "fde14a856e6299c1f30cfbe767704c55fecb16ee7ee9a45899ccda7fdd2b678e",
+    "src/pa/streambench.py": "d75dbc56d2d2afb846696e44b1a0d3e946bb65e7d2bf40716f22c2e55ed4771d",
+    "src/pa/wake_gate.py": "520844923d4d6d3086e944241b4655c7a5fad84172552c9b7371fca5d1e0895a",
+    "scripts/run_v23_experiments.py": "9d04a6b5ec38457b54a6f0113714bb397ec3b199011a4aeefd2da96c67441796",
+    "scripts/run_v22_experiments.py": "3eb32895303dafe163f3634510ffb89dee910ea14c03f18f4efa89841227b72b",
+    "benchmarks/calibration/wake_gate_calibration.json": "8f73f0bdac48ae67a2aa028849396fa44b6f1c005ee1cdc1b22a0e50e5b5548a"
+  },
+  "updated_at_utc": "2026-12-25T15:36:20.353346+00:00"
+}

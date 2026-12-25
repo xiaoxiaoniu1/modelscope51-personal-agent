@@ -1,0 +1,42 @@
+{
+  "A-v23-m1": {
+    "runs": 8,
+    "total_tokens": 15961,
+    "token_saving_vs_same_batch_b0": null,
+    "llm_calls_total": 39,
+    "server_reported_tokens": 14431,
+    "estimated_tokens": 1530,
+    "mock_simulated_tokens": 0,
+    "preroute_hits": 204,
+    "short_urgent_triggered_count": 9,
+    "fallback_template_count": 0,
+    "critical_opportunities": 12,
+    "on_time_count": 8,
+    "late_count": 0,
+    "missed_count": 4,
+    "macro_eventual_recall": 0.625,
+    "macro_on_time_recall": 0.625,
+    "micro_eventual_recall": 0.6666666666666666,
+    "micro_on_time_recall": 0.6666666666666666,
+    "spacing_diag_micro_eventual": 1.0,
+    "spacing_diag_micro_on_time": 1.0,
+    "false_interruptions_total": 8,
+    "chat_accuracy_macro": 0.0,
+    "chat_qa_traces_n": 8,
+    "digest_recall_macro": 0.0,
+    "digest_traces_n": 4,
+    "pooled_chat_ttft_n": 8,
+    "pooled_chat_ttft_p50_ms": 2593.5,
+    "pooled_chat_ttft_p95_ms": null,
+    "pooled_chat_ttft_values_ms": [
+      173,
+      300,
+      2410,
+      2126,
+      2777,
+      5082,
+      3362,
+      3431
+    ]
+  }
+}

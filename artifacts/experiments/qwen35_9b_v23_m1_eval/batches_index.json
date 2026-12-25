@@ -1,0 +1,17 @@
+{
+  "batch1_s1_s12_seed51": {
+    "metadata": "metadata_batch1_s1_s12_seed51.json",
+    "updated_at_utc": "2026-12-25T15:19:13.173054+00:00",
+    "git_commit": "218c8ab3ce62f51d8288b010b56071b53479de62"
+  },
+  "batch1_parametric8": {
+    "metadata": "metadata_batch1_parametric8.json",
+    "updated_at_utc": "2026-12-25T15:29:15.944701+00:00",
+    "git_commit": "218c8ab3ce62f51d8288b010b56071b53479de62"
+  },
+  "batch1_oracle_asr_diag": {
+    "metadata": "metadata_batch1_oracle_asr_diag.json",
+    "updated_at_utc": "2026-12-25T15:36:20.353346+00:00",
+    "git_commit": "218c8ab3ce62f51d8288b010b56071b53479de62"
+  }
+}
