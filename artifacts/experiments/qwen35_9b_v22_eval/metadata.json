@@ -1,0 +1,115 @@
+{
+  "experiment_version": "v2.2",
+  "git_commit": "3d22096b9fc5b48c8c9d92b46aa3408468258c31",
+  "git_clean": false,
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "args": {
+    "batch": "batch3_stress_300s",
+    "variants": [
+      "B0",
+      "B3",
+      "A-fix",
+      "A-preroute",
+      "A-short"
+    ],
+    "backend": "openai",
+    "base_url": "http://127.0.0.1:18029/v1",
+    "model": "Qwen/Qwen3.5-9B",
+    "speedup": 1.0,
+    "out_dir": "artifacts/experiments/qwen35_9b_v22_eval",
+    "public_streams_dir": null,
+    "dry_run": false
+  },
+  "plan": {
+    "selected_batches": {
+      "batch3_stress_300s": {
+        "traces": [
+          "stress_light",
+          "stress_near_saturated",
+          "stress_overloaded"
+        ],
+        "seeds": [
+          51
+        ],
+        "variants": [
+          "B0",
+          "B3",
+          "A-fix",
+          "A-preroute",
+          "A-short"
+        ],
+        "runs": 15,
+        "est_minutes": 78.0
+      }
+    },
+    "total_planned_runs": 15,
+    "total_estimated_minutes": 78.0
+  },
+  "endpoint_models": {
+    "object": "list",
+    "data": [
+      {
+        "id": "Qwen/Qwen3.5-9B",
+        "object": "model",
+        "created": 1798191204,
+        "owned_by": "vllm",
+        "root": "<SERVER_MODEL_CACHE>/Qwen/Qwen3___5-9B",
+        "parent": null,
+        "max_model_len": 262144,
+        "permission": [
+          {
+            "id": "modelperm-9657f2269987770c",
+            "object": "model_permission",
+            "created": 1798191204,
+            "allow_create_engine": false,
+            "allow_sampling": true,
+            "allow_logprobs": true,
+            "allow_search_indices": false,
+            "allow_view": true,
+            "allow_fine_tuning": false,
+            "organization": "*",
+            "group": null,
+            "is_blocking": false
+          }
+        ]
+      }
+    ]
+  },
+  "warmup": [
+    {
+      "warmup_step": 1,
+      "guided_json": false,
+      "elapsed_ms": 156,
+      "prompt_tokens": 23,
+      "completion_tokens": 3
+    },
+    {
+      "warmup_step": 2,
+      "guided_json": true,
+      "elapsed_ms": 203,
+      "prompt_tokens": 28,
+      "completion_tokens": 6
+    }
+  ],
+  "source_sha256": {
+    "src/pa/__init__.py": "a4ce3b3a728233f0f94cc15392aa89eaa6660b57b2e63c29ba3b900d9bbdcdd7",
+    "src/pa/cli.py": "85513d42fda31173320a1515f099554bfeccf9395d55c7dee041e218ebaf782a",
+    "src/pa/evaluator.py": "1e852b471c15c2411843bfed2dc8e39a7c0a0002a85a8cfd15c64c3bc57c327e",
+    "src/pa/memory.py": "8602c5de2c40b35c5fd1f827edd571f6cbb4f4fb47826e792c292431590d7f77",
+    "src/pa/mock_backend.py": "165b4b9354ca2a84341af03c4894a64217dbd3b47c13a73449562d7418c30479",
+    "src/pa/model.py": "c4b87800a108cc94cf517cdb7180200d03ed6c9321a0723bd7e6aa3b3eea31f6",
+    "src/pa/perception.py": "8e1d726b9ea4059757f9f94c6493579b3f44d441584a6d808b723cb6a3faa377",
+    "src/pa/policy.py": "724a0aff6ba31e30c0b5a38b89d33af8065987eef68f73698b5db3f5c5c4ee9f",
+    "src/pa/reducer.py": "bd34453daf5d59b11db521ebead8747d2a92b5f473a0606a70074007dfa56f84",
+    "src/pa/replay.py": "36ae752631285dfa00048e847f1e5295ab70dc23fb4f5e8bbc27c1e10b4a7a00",
+    "src/pa/scheduler.py": "851a52889fa1f29ee4c8ae24acc2a04263a6cb1567e04593882f297cc257321c",
+    "src/pa/schema.py": "e2ae294b087c631263dbce7e2ac6575d28f70a0b76a850e1c9f4e5de711d0958",
+    "src/pa/semantic.py": "2d9eea027f0a24341fb86c675875bd2182271a3dd9b431327492786af23c08ef",
+    "src/pa/store.py": "fde14a856e6299c1f30cfbe767704c55fecb16ee7ee9a45899ccda7fdd2b678e",
+    "src/pa/streambench.py": "d75dbc56d2d2afb846696e44b1a0d3e946bb65e7d2bf40716f22c2e55ed4771d",
+    "src/pa/wake_gate.py": "520844923d4d6d3086e944241b4655c7a5fad84172552c9b7371fca5d1e0895a",
+    "scripts/run_v22_experiments.py": "3eb32895303dafe163f3634510ffb89dee910ea14c03f18f4efa89841227b72b",
+    "benchmarks/calibration/wake_gate_calibration.json": "8f73f0bdac48ae67a2aa028849396fa44b6f1c005ee1cdc1b22a0e50e5b5548a"
+  },
+  "updated_at_utc": "2026-12-25T09:33:24.645031+00:00"
+}

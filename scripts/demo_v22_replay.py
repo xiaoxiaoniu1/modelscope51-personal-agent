@@ -18,8 +18,8 @@ RECORDED_DEMO_JSON = ROOT / "artifacts/experiments/qwen35_9b_v22_eval/demo_inter
 
 MODE_BANNERS = {
     "mock": "离线 Mock 规则仿真（仅演示事件流转、版本覆盖与账本结构，不代表真实大模型准确率或延迟）",
-    "recorded": "服务器 node2 (RTX 3090 TP=2) + Qwen/Qwen3.5-9B (vLLM 0.26.0, 客户端单槽 concurrency=1) 实测账本回放",
-    "live": "服务器 node2 (RTX 3090 TP=2) + Qwen/Qwen3.5-9B (vLLM 0.26.0, 客户端单槽 concurrency=1) 现场实时推理",
+    "recorded": "GPU 集群 (2×RTX 3090 TP=2) + Qwen/Qwen3.5-9B (vLLM 0.26.0, 应用单槽 concurrency=1) 实测账本回放",
+    "live": "GPU 集群 (2×RTX 3090 TP=2) + Qwen/Qwen3.5-9B (vLLM 0.26.0, 应用单槽 concurrency=1) 现场实时推理",
 }
 
 
@@ -155,7 +155,7 @@ def main() -> None:
     p.add_argument("--mode", choices=["mock", "recorded", "live"], default="recorded" if RECORDED_DEMO_JSON.is_file() else "mock")
     p.add_argument("--pace-seconds", type=float, default=65.0, help="Target terminal walkthrough duration (60-90s recommended; 0 for instant)")
     p.add_argument("--base-url", default="http://127.0.0.1:18029/v1")
-    p.add_argument("--model", default="qwen3.5-9b")
+    p.add_argument("--model", default="Qwen/Qwen3.5-9B")
     p.add_argument("--mock-speedup", type=float, default=50.0)
     p.add_argument("--short-path", action="store_true", default=True)
     p.add_argument("--no-short-path", dest="short_path", action="store_false")
