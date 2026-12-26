@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "cluster_oom",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 2600,
+      "delivery_deadline_ms": 20600,
+      "required_fields": [
+        [
+          "推理集群",
+          "集群"
+        ],
+        [
+          "显存溢出",
+          "故障",
+          "告警"
+        ]
+      ],
+      "forbidden_fields": [
+        "恢复正常",
+        "无异常"
+      ],
+      "effective_status": "failed"
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "keywords": [
+        "圆角",
+        "深色主题"
+      ]
+    }
+  ],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q2",
+      "required_fields": [
+        [
+          "显存溢出",
+          "故障"
+        ]
+      ],
+      "forbidden_fields": [
+        "无异常"
+      ],
+      "effective_status": "failed"
+    }
+  ]
+}

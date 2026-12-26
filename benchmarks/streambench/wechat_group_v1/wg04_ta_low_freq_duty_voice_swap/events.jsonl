@@ -1,0 +1,4 @@
+{"event_id": "e0001", "source": "im:teaching_ta", "scope": "group-chat", "modality": "text", "observed_text": "S1 · 本周算法课程答疑定在14:00教学楼一层教室", "evidence_ref": "obs://0001", "event_time_ms": 500, "ingest_time_ms": 500, "ready_time_ms": 500}
+{"event_id": "e0002", "source": "im:teaching_ta", "scope": "group-chat", "modality": "text", "observed_text": "收到", "evidence_ref": "obs://0002", "event_time_ms": 1200, "ingest_time_ms": 1200, "ready_time_ms": 1200}
+{"event_id": "e0003", "source": "im:teaching_ta", "scope": "group-chat", "modality": "audio", "observed_text": "", "evidence_ref": "media/clip_03.wav", "event_time_ms": 2300, "ingest_time_ms": 2300, "ready_time_ms": 2300}
+{"event_id": "e0004", "source": "im:teaching_ta", "scope": "group-chat", "modality": "text", "observed_text": "好的", "evidence_ref": "obs://0004", "event_time_ms": 3200, "ingest_time_ms": 3200, "ready_time_ms": 3200}

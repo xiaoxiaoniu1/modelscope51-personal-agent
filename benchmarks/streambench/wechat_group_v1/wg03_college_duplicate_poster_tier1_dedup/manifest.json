@@ -1,0 +1,23 @@
+{
+  "trace_id": "wg03_college_duplicate_poster_tier1_dedup",
+  "split": "wechat_group_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": true,
+  "label_origin": "wechat_multichannel_group_deidentified_v1:college_notice",
+  "duration_ms": 9000,
+  "initial_matters": [],
+  "modalities": [
+    "image",
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "e7a5db46f9a82df3339dac0236dbf0c23c09e29bda30f029632b3b26110fc51a",
+    "events.jsonl": "a6fae231dfe88f2e3b3043cf738f9c17c89bda6c283595f8f1476d5595de2c03",
+    "gold.json": "0786883b8d660c39a152ebca91cc6e43dd376418be75d8d35b76487c8fb7d151",
+    "media/clip_02.png": "4da351885de9f6b9dc8f3c1245d3d2495bcbc48b85d7838354401b11157c5678",
+    "media/clip_03.png": "4da351885de9f6b9dc8f3c1245d3d2495bcbc48b85d7838354401b11157c5678",
+    "media/clip_04.png": "4da351885de9f6b9dc8f3c1245d3d2495bcbc48b85d7838354401b11157c5678",
+    "media/clip_07.png": "715d7ec5c5ab80ed4ede29253ff1fb05f4597311e46d002a3e0fe3919d609a8b"
+  },
+  "sha256": "f2c8f8e6b9025d4b90783d0c41ea2624acc659566f16872c8e930760ea1c84be"
+}

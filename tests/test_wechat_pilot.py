@@ -163,3 +163,58 @@ def test_colloquial_im_time_glued_location_and_clause_final_policy():
     assert "取件" in rule.focus_keywords and "日程" in rule.focus_keywords
 
 
+def test_multichannel_group_zip_zero_cjk_and_public_wg01_wg06(tmp_path: Path):
+    import io
+    import subprocess
+    import sys
+    import zipfile
+    from PIL import Image
+    from pa.wechat_group_pilot import (
+        extract_multichannel_wechat_stats,
+        prepare_private_group_multimodal_streams,
+    )
+
+    p1v1 = tmp_path / "p1v1.json"
+    p1v1.write_text(json.dumps(_synthetic_wechat_export(), ensure_ascii=False), encoding="utf-8")
+
+    # Build a synthetic WeChat batch export zip with JS chunk + real PNG image + fake private group name
+    gzip = tmp_path / "batch.zip"
+    img_buf = io.BytesIO()
+    Image.new("RGB", (120, 80), color=(255, 255, 255)).save(img_buf, format="PNG")
+    group_msgs = [
+        {"local_id": 1, "type": 1, "type_name": "文本", "create_time": 1_700_010_000,
+         "sender_wxid": "wxid_prof_secret", "is_sender": 0, "text": "@所有人 秘密实验室通知"},
+        {"local_id": 2, "type": 3, "type_name": "图片", "create_time": 1_700_010_003,
+         "sender_wxid": "wxid_prof_secret", "is_sender": 0, "text": "[图片]",
+         "resources": [{"kind": "image", "path": "media/img1.png", "role": "main"}]},
+        {"local_id": 3, "type": 1, "type_name": "文本", "create_time": 1_700_010_005,
+         "sender_wxid": "wxid_stu_a", "is_sender": 0, "text": "收到"},
+        {"local_id": 4, "type": 1, "type_name": "文本", "create_time": 1_700_010_007,
+         "sender_wxid": "wxid_stu_b", "is_sender": 0, "text": "收到，谢谢老师"},
+        {"local_id": 5, "type": 1, "type_name": "文本", "create_time": 1_700_010_009,
+         "sender_wxid": "wxid_stu_c", "is_sender": 0, "text": "+1"},
+    ]
+    with zipfile.ZipFile(gzip, "w") as zf:
+        sdir = "export_root/SECRET_LAB_GROUP_999"
+        zf.writestr(f"{sdir}/data/c000001.js", "window.msgs=" + json.dumps(group_msgs, ensure_ascii=False))
+        zf.writestr(f"{sdir}/media/img1.png", img_buf.getvalue())
+
+    stats = extract_multichannel_wechat_stats(p1v1, gzip)
+    raw = json.dumps(stats, ensure_ascii=False)
+    assert "SECRET_LAB_GROUP_999" not in raw
+    assert "wxid_prof_secret" not in raw
+    assert "秘密实验室" not in raw
+    assert stats["channels"]["research_lab"]["short_ack_count"] == 3
+    assert stats["channels"]["research_lab"]["at_mention_count"] == 1
+
+    priv_dir = tmp_path / "priv_group"
+    staged = prepare_private_group_multimodal_streams(gzip, priv_dir, windows_per_archetype=1)
+    assert staged["window_count"] == 1 and staged["total_live_images"] == 1
+
+    # Verify public WG01..WG06 SHA-256 seals & zero forbidden tokens.
+    subprocess.run([sys.executable, str(REPO_ROOT / "scripts/build_wechat_group_v1.py"), "--verify"], check=True)
+    wg_manifests = sorted((REPO_ROOT / "benchmarks/streambench/wechat_group_v1").glob("*/manifest.json"))
+    assert len(wg_manifests) == 6
+
+
+

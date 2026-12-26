@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "ta_recitation",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 2300,
+      "delivery_deadline_ms": 20300,
+      "required_fields": [
+        [
+          "算法课程答疑",
+          "课程答疑",
+          "答疑"
+        ],
+        [
+          "14:30"
+        ],
+        [
+          "教学楼二层报告厅",
+          "二层报告厅"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "14:30"
+        ],
+        [
+          "教学楼二层报告厅",
+          "二层报告厅"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

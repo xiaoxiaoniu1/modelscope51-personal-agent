@@ -1,0 +1,32 @@
+{
+  "trace_id": "wg06_project_group_debate_mentor_override",
+  "split": "wechat_group_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": true,
+  "label_origin": "wechat_multichannel_group_deidentified_v1:research_lab",
+  "duration_ms": 8600,
+  "initial_matters": [
+    {
+      "matter_key": "meeting:开题答辩彩排",
+      "rev": 1,
+      "owner": "demo-user",
+      "scope": "group-chat",
+      "title": "开题答辩彩排",
+      "status": "active",
+      "scheduled_time": "09:30",
+      "location": "会议室C301",
+      "summary": "开题答辩彩排 · 时间 09:30 · 地点 会议室C301"
+    }
+  ],
+  "modalities": [
+    "image",
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "941c4b7cb0e381428c8e7f00280980fd10f1d981457d435ca6223104d394190c",
+    "events.jsonl": "0a6bff8198e9e3ba651a4053c2cc94fe1decbf23d0da88870226c36e2bec4565",
+    "gold.json": "179064da4618472f6c0ac571bf2e8077c3a88ea451982681480f6568c7135790",
+    "media/clip_03.png": "e325f008f230efe1c80345a61b87952116790627a2eb2592f381f7f7c001e332"
+  },
+  "sha256": "4f8bb29e599efbf3da18358deb3b43698445394c380b2e2aa320ef0591c2a8a7"
+}

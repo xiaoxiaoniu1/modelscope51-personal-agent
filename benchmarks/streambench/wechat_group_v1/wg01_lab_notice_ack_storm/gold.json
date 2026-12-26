@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "lab_seminar",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 950,
+      "delivery_deadline_ms": 18950,
+      "required_fields": [
+        [
+          "算法研讨组会",
+          "研讨组会",
+          "组会"
+        ],
+        [
+          "15:30"
+        ],
+        [
+          "科研楼412",
+          "412"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "15:30"
+        ],
+        [
+          "科研楼412",
+          "412"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

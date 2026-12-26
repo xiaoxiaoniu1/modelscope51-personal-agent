@@ -1,0 +1,7 @@
+{"event_id": "e0001", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "S2 · 前端深色主题的圆角改成八像素看着顺眼多了", "evidence_ref": "obs://0001", "event_time_ms": 500, "ingest_time_ms": 500, "ready_time_ms": 500}
+{"event_id": "e0002", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "S3 · 确实配色挺柔和", "evidence_ref": "obs://0002", "event_time_ms": 1200, "ingest_time_ms": 1200, "ready_time_ms": 1200}
+{"event_id": "e0003", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "[动画表情]", "evidence_ref": "obs://0003", "event_time_ms": 1750, "ingest_time_ms": 1750, "ready_time_ms": 1750}
+{"event_id": "e0004", "source": "im:research_lab", "scope": "group-chat", "modality": "image", "observed_text": "", "evidence_ref": "media/clip_04.png", "event_time_ms": 2600, "ingest_time_ms": 2600, "ready_time_ms": 2600}
+{"event_id": "e0005", "source": "im:research_lab", "scope": "group-chat", "modality": "audio", "observed_text": "", "evidence_ref": "media/clip_05.wav", "event_time_ms": 3400, "ingest_time_ms": 3400, "ready_time_ms": 3400}
+{"event_id": "e0006", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "收到", "evidence_ref": "obs://0006", "event_time_ms": 4200, "ingest_time_ms": 4200, "ready_time_ms": 4200}
+{"event_id": "e0007", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "好的", "evidence_ref": "obs://0007", "event_time_ms": 4650, "ingest_time_ms": 4650, "ready_time_ms": 4650}

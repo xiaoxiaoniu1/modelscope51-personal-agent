@@ -1,0 +1,21 @@
+{
+  "trace_id": "wg05_casual_group_meme_flood_negative",
+  "split": "wechat_group_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": true,
+  "label_origin": "wechat_multichannel_group_deidentified_v1:casual_peer",
+  "duration_ms": 7600,
+  "initial_matters": [],
+  "modalities": [
+    "image",
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "0addd0b2e0643ba7a0b8f8d18e869684c2f0a986dc58a92800a5dd7c97804469",
+    "events.jsonl": "70d91280640507249f304cde81eaecc1cea35e3bbff3cd2c6976d20a01077547",
+    "gold.json": "c4306c60e5228b63c8d8cd5e53289632aab3aee4722ea13a352c0be1f6757c3f",
+    "media/clip_05.png": "3439a7c248bbea72d5fcffcd81fe8f71e66d1386e18a286052e62f4d14c6af05",
+    "media/clip_06.png": "3439a7c248bbea72d5fcffcd81fe8f71e66d1386e18a286052e62f4d14c6af05"
+  },
+  "sha256": "c5a0789066f33dd49e8ada9b512b4cbe9db8bdb001969913683c7070405af7c0"
+}

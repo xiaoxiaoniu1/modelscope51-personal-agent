@@ -1,0 +1,20 @@
+{
+  "trace_id": "wg01_lab_notice_ack_storm",
+  "split": "wechat_group_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": true,
+  "label_origin": "wechat_multichannel_group_deidentified_v1:research_lab",
+  "duration_ms": 8400,
+  "initial_matters": [],
+  "modalities": [
+    "image",
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "106276b3f4aeba549c25a495624e8e6398086ef8e15f0a9da6254490c59b909a",
+    "events.jsonl": "0fd0a97ad9d0f287ab919e0063cac22df6ad9d0f1bafc142cc9de3644d2cab55",
+    "gold.json": "7dcdf3d5f0327f7084fe906af148637345a298917e24947ef866c42de37532dc",
+    "media/clip_02.png": "fafd27fc3b8682053b79e9f27211a13f31d19a98de159914e7ccadd1cfa482fc"
+  },
+  "sha256": "8e4a410115fc34089831b8c0deb9be6d522ae5711c3c4c66f895c33124266d2f"
+}

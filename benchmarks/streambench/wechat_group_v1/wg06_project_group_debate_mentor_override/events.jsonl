@@ -1,0 +1,6 @@
+{"event_id": "e0001", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "S2 · 下午数据标注评审先暂定在13:30北楼202吧", "evidence_ref": "obs://0001", "event_time_ms": 500, "ingest_time_ms": 500, "ready_time_ms": 500}
+{"event_id": "e0002", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "S3 · 202房间有冲突，数据标注评审改到14:00北楼206", "evidence_ref": "obs://0002", "event_time_ms": 1300, "ingest_time_ms": 1300, "ready_time_ms": 1300}
+{"event_id": "e0003", "source": "im:research_lab", "scope": "group-chat", "modality": "image", "observed_text": "", "evidence_ref": "media/clip_03.png", "event_time_ms": 2600, "ingest_time_ms": 2600, "ready_time_ms": 2600}
+{"event_id": "e0004", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "收到", "evidence_ref": "obs://0004", "event_time_ms": 3300, "ingest_time_ms": 3300, "ready_time_ms": 3300}
+{"event_id": "e0005", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "好的", "evidence_ref": "obs://0005", "event_time_ms": 3700, "ingest_time_ms": 3700, "ready_time_ms": 3700}
+{"event_id": "e0006", "source": "im:research_lab", "scope": "group-chat", "modality": "text", "observed_text": "+1", "evidence_ref": "obs://0006", "event_time_ms": 4100, "ingest_time_ms": 4100, "ready_time_ms": 4100}

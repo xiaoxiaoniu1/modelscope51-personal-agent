@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "college_lecture",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 3800,
+      "delivery_deadline_ms": 21800,
+      "required_fields": [
+        [
+          "学术前沿讲座",
+          "讲座"
+        ],
+        [
+          "17:00"
+        ],
+        [
+          "报告厅B205",
+          "B205"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "17:00"
+        ],
+        [
+          "报告厅B205",
+          "B205"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

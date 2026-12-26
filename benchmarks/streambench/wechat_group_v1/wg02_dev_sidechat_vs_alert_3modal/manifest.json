@@ -1,0 +1,23 @@
+{
+  "trace_id": "wg02_dev_sidechat_vs_alert_3modal",
+  "split": "wechat_group_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": true,
+  "label_origin": "wechat_multichannel_group_deidentified_v1:research_lab",
+  "duration_ms": 9400,
+  "initial_matters": [],
+  "modalities": [
+    "audio",
+    "image",
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "3daadd565b18994d861483540cc570690db8ebdf47542550396fe69e9830c6de",
+    "events.jsonl": "9d4eed03fd5fc62eee33d49718dabebcb4778f841481ea8188e2d19d524b8fe9",
+    "gold.json": "c9ee053a25b7ddd49bd021931cfe4c23771b3457dd45622dd4da401bcd8bfbb8",
+    "media/clip_04.png": "9af9bfd90bfc00f2ba0f09006d7577c3d6be42c09fd1e2581d64a2cc727a9cf5",
+    "media/clip_05.wav": "fd0983c11a948498f3ebc8001936b47729a0b6340ed86eef8c9e02ebc349a4e3"
+  },
+  "speech_engine": "say",
+  "sha256": "56e32d710a7e99910eaa2a7215704e61fb8cfd0496df7d837a37d59d8a03f00a"
+}

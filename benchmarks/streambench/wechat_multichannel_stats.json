@@ -1,0 +1,2024 @@
+{
+  "schema_version": "wechat_multichannel_stats.v1",
+  "privacy_guarantee": "zero_cjk_zero_names_zero_school_or_lab_ids_zero_calendar_dates",
+  "grand_total_messages": 65625,
+  "personal_1v1_messages": 56956,
+  "group_sessions_count": 9,
+  "group_total_messages": 8669,
+  "group_bundled_images_total": 1769,
+  "group_bundled_audio_total": 3,
+  "channels": {
+    "personal_1v1": {
+      "sessions": 1,
+      "max_unique_speakers_in_session": 2,
+      "total_messages": 56956,
+      "incoming_messages": 33267,
+      "short_ack_count": 0,
+      "short_ack_ratio": 0.0,
+      "at_mention_count": 0,
+      "at_mention_ratio": 0.0,
+      "bundled_image_files": 0,
+      "bundled_audio_files": 0,
+      "category_counts": {
+        "text": 46365,
+        "app_card": 3411,
+        "sticker": 3153,
+        "image": 2407,
+        "audio": 1029,
+        "system": 277,
+        "call": 161,
+        "video": 149,
+        "location": 4
+      },
+      "incoming_within_3s_ratio": 0.1689,
+      "incoming_within_10s_ratio": 0.4494,
+      "window_5min_quantiles": {
+        "50": 4,
+        "75": 7,
+        "90": 11,
+        "95": 13,
+        "99": 18,
+        "100": 31
+      }
+    },
+    "research_lab": {
+      "sessions": 4,
+      "max_unique_speakers_in_session": 97,
+      "total_messages": 3335,
+      "incoming_messages": 3290,
+      "short_ack_count": 127,
+      "short_ack_ratio": 0.0381,
+      "at_mention_count": 463,
+      "at_mention_ratio": 0.1388,
+      "bundled_image_files": 771,
+      "bundled_audio_files": 1,
+      "category_counts": {
+        "text": 1751,
+        "app_card": 820,
+        "image": 485,
+        "system": 243,
+        "sticker": 33,
+        "video": 1,
+        "location": 1,
+        "audio": 1
+      },
+      "incoming_within_3s_ratio": 0.0822,
+      "incoming_within_10s_ratio": 0.1312,
+      "window_5min_quantiles": {
+        "50": 1,
+        "75": 2,
+        "90": 2,
+        "95": 3,
+        "99": 5,
+        "100": 15
+      }
+    },
+    "college_notice": {
+      "sessions": 2,
+      "max_unique_speakers_in_session": 157,
+      "total_messages": 3915,
+      "incoming_messages": 3909,
+      "short_ack_count": 14,
+      "short_ack_ratio": 0.0036,
+      "at_mention_count": 227,
+      "at_mention_ratio": 0.058,
+      "bundled_image_files": 778,
+      "bundled_audio_files": 0,
+      "category_counts": {
+        "text": 2132,
+        "app_card": 1034,
+        "image": 439,
+        "system": 269,
+        "sticker": 38,
+        "video": 2,
+        "other": 1
+      },
+      "incoming_within_3s_ratio": 0.1421,
+      "incoming_within_10s_ratio": 0.2659,
+      "window_5min_quantiles": {
+        "50": 2,
+        "75": 3,
+        "90": 4,
+        "95": 6,
+        "99": 13,
+        "100": 37
+      }
+    },
+    "teaching_ta": {
+      "sessions": 1,
+      "max_unique_speakers_in_session": 5,
+      "total_messages": 105,
+      "incoming_messages": 89,
+      "short_ack_count": 8,
+      "short_ack_ratio": 0.0762,
+      "at_mention_count": 0,
+      "at_mention_ratio": 0.0,
+      "bundled_image_files": 12,
+      "bundled_audio_files": 0,
+      "category_counts": {
+        "text": 75,
+        "app_card": 22,
+        "image": 5,
+        "system": 2,
+        "sticker": 1
+      },
+      "incoming_within_3s_ratio": 0.0341,
+      "incoming_within_10s_ratio": 0.0909,
+      "window_5min_quantiles": {
+        "50": 1,
+        "75": 2,
+        "90": 3,
+        "95": 4,
+        "99": 6,
+        "100": 6
+      }
+    },
+    "casual_peer": {
+      "sessions": 1,
+      "max_unique_speakers_in_session": 14,
+      "total_messages": 1307,
+      "incoming_messages": 1292,
+      "short_ack_count": 6,
+      "short_ack_ratio": 0.0046,
+      "at_mention_count": 29,
+      "at_mention_ratio": 0.0222,
+      "bundled_image_files": 206,
+      "bundled_audio_files": 2,
+      "category_counts": {
+        "text": 891,
+        "sticker": 188,
+        "app_card": 122,
+        "image": 86,
+        "system": 13,
+        "location": 4,
+        "audio": 2,
+        "video": 1
+      },
+      "incoming_within_3s_ratio": 0.2029,
+      "incoming_within_10s_ratio": 0.4911,
+      "window_5min_quantiles": {
+        "50": 3,
+        "75": 7,
+        "90": 14,
+        "95": 20,
+        "99": 29,
+        "100": 37
+      }
+    },
+    "career_info": {
+      "sessions": 1,
+      "max_unique_speakers_in_session": 2,
+      "total_messages": 7,
+      "incoming_messages": 7,
+      "short_ack_count": 0,
+      "short_ack_ratio": 0.0,
+      "at_mention_count": 0,
+      "at_mention_ratio": 0.0,
+      "bundled_image_files": 2,
+      "bundled_audio_files": 0,
+      "category_counts": {
+        "text": 4,
+        "system": 3
+      },
+      "incoming_within_3s_ratio": 0.0,
+      "incoming_within_10s_ratio": 0.0,
+      "window_5min_quantiles": {
+        "50": 1,
+        "75": 1,
+        "90": 1,
+        "95": 1,
+        "99": 1,
+        "100": 1
+      }
+    }
+  },
+  "group_skeleton_windows": [
+    {
+      "skeleton_id": "wxg_research_lab_01",
+      "archetype": "research_lab",
+      "distinct_speakers": 13,
+      "incoming_events": 13,
+      "active_span_ms": 136000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "app_card",
+          "char_len": 38,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 120,
+          "speaker_slot": "S2",
+          "category": "app_card",
+          "char_len": 41,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 240,
+          "speaker_slot": "S3",
+          "category": "system",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 2000,
+          "speaker_slot": "S4",
+          "category": "app_card",
+          "char_len": 38,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 7000,
+          "speaker_slot": "S5",
+          "category": "app_card",
+          "char_len": 72,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 8000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 39,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 8120,
+          "speaker_slot": "S7",
+          "category": "app_card",
+          "char_len": 73,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 9000,
+          "speaker_slot": "S8",
+          "category": "app_card",
+          "char_len": 80,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 11000,
+          "speaker_slot": "S9",
+          "category": "app_card",
+          "char_len": 104,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 15000,
+          "speaker_slot": "S10",
+          "category": "app_card",
+          "char_len": 112,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 30000,
+          "speaker_slot": "S11",
+          "category": "app_card",
+          "char_len": 119,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 55000,
+          "speaker_slot": "S12",
+          "category": "app_card",
+          "char_len": 127,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 136000,
+          "speaker_slot": "S13",
+          "category": "app_card",
+          "char_len": 13,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_research_lab_02",
+      "archetype": "research_lab",
+      "distinct_speakers": 11,
+      "incoming_events": 11,
+      "active_span_ms": 138000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 58,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 53000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 59000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 63000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 63120,
+          "speaker_slot": "S5",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 72000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 81000,
+          "speaker_slot": "S7",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 88000,
+          "speaker_slot": "S8",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 98000,
+          "speaker_slot": "S9",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 107000,
+          "speaker_slot": "S10",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 138000,
+          "speaker_slot": "S11",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_research_lab_03",
+      "archetype": "research_lab",
+      "distinct_speakers": 11,
+      "incoming_events": 11,
+      "active_span_ms": 207000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 45,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 77000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 89000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 113000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 122000,
+          "speaker_slot": "S5",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 156000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 166000,
+          "speaker_slot": "S7",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 168000,
+          "speaker_slot": "S8",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 170000,
+          "speaker_slot": "S9",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 181000,
+          "speaker_slot": "S10",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 207000,
+          "speaker_slot": "S11",
+          "category": "text",
+          "char_len": 18,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_college_notice_04",
+      "archetype": "college_notice",
+      "distinct_speakers": 9,
+      "incoming_events": 19,
+      "active_span_ms": 219000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 24,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 26000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 100000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 2,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 112000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 17,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 112120,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 136000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 29,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 140000,
+          "speaker_slot": "S5",
+          "category": "text",
+          "char_len": 14,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 153000,
+          "speaker_slot": "S3",
+          "category": "app_card",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 159000,
+          "speaker_slot": "S3",
+          "category": "app_card",
+          "char_len": 10,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 166000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 12,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 177000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 178000,
+          "speaker_slot": "S7",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 182000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 186000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 191000,
+          "speaker_slot": "S8",
+          "category": "system",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 198000,
+          "speaker_slot": "S9",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 204000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 10,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 212000,
+          "speaker_slot": "S9",
+          "category": "text",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 219000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 2,
+          "is_short_ack": true,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_college_notice_05",
+      "archetype": "college_notice",
+      "distinct_speakers": 8,
+      "incoming_events": 20,
+      "active_span_ms": 277000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 11,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 9000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 2,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 15000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 24000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 12,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 26000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 30000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 33000,
+          "speaker_slot": "S1",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 49000,
+          "speaker_slot": "S2",
+          "category": "app_card",
+          "char_len": 7,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 51000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 65000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 10,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 66000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 25,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 74000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 80000,
+          "speaker_slot": "S5",
+          "category": "app_card",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 90000,
+          "speaker_slot": "S5",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 98000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 175000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 10,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 258000,
+          "speaker_slot": "S7",
+          "category": "text",
+          "char_len": 12,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 268000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 269000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 1,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 277000,
+          "speaker_slot": "S8",
+          "category": "app_card",
+          "char_len": 22,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_college_notice_06",
+      "archetype": "college_notice",
+      "distinct_speakers": 6,
+      "incoming_events": 16,
+      "active_span_ms": 238000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "app_card",
+          "char_len": 17,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 4000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 1,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 17000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 10,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 22000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 35000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 40000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 56000,
+          "speaker_slot": "S3",
+          "category": "system",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 64000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 79000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 11,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 81000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 105000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 109000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 111000,
+          "speaker_slot": "S5",
+          "category": "app_card",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 133000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 214000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 238000,
+          "speaker_slot": "S6",
+          "category": "text",
+          "char_len": 11,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_teaching_ta_07",
+      "archetype": "teaching_ta",
+      "distinct_speakers": 1,
+      "incoming_events": 6,
+      "active_span_ms": 244000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 43,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 176000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 12,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 195000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 19,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 218000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 1,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 232000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 15,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 244000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 15,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_teaching_ta_08",
+      "archetype": "teaching_ta",
+      "distinct_speakers": 2,
+      "incoming_events": 6,
+      "active_span_ms": 83000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "app_card",
+          "char_len": 21,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 17000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 10,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 48000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 56000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 16,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 64000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 1,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 83000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 19,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_teaching_ta_09",
+      "archetype": "teaching_ta",
+      "distinct_speakers": 3,
+      "incoming_events": 4,
+      "active_span_ms": 62000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "system",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 120,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 62,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 26000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 20,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 62000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_casual_peer_10",
+      "archetype": "casual_peer",
+      "distinct_speakers": 5,
+      "incoming_events": 37,
+      "active_span_ms": 257000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 7000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 7,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 19000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 25000,
+          "speaker_slot": "S2",
+          "category": "image",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": true
+        },
+        {
+          "offset_ms": 30000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 7,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 35000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 41000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 13,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 87000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 104000,
+          "speaker_slot": "S1",
+          "category": "app_card",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 109000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 112000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 2,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 114000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 122000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": true,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 126000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 1,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 130000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 140000,
+          "speaker_slot": "S1",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 141000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 146000,
+          "speaker_slot": "S4",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 151000,
+          "speaker_slot": "S5",
+          "category": "location",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 158000,
+          "speaker_slot": "S5",
+          "category": "image",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": true
+        },
+        {
+          "offset_ms": 162000,
+          "speaker_slot": "S5",
+          "category": "text",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 165000,
+          "speaker_slot": "S2",
+          "category": "app_card",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 167000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 176000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 182000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 185000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 14,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 191000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 193000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 199000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 200000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 204000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 207000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 207120,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 213000,
+          "speaker_slot": "S1",
+          "category": "app_card",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 219000,
+          "speaker_slot": "S1",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 241000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 257000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 1,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_casual_peer_11",
+      "archetype": "casual_peer",
+      "distinct_speakers": 3,
+      "incoming_events": 29,
+      "active_span_ms": 251000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 19000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 13,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 26000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 7,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 33000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 42000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 66000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 89000,
+          "speaker_slot": "S2",
+          "category": "app_card",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 96000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 110000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 115000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 121000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 128000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 129000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 2,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 134000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 138000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 140000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 157000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 163000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 167000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 7,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 170000,
+          "speaker_slot": "S2",
+          "category": "app_card",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 173000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 12,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 176000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 177000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 185000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 5,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 193000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 216000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 7,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 224000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 16,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 227000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 251000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 11,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wxg_casual_peer_12",
+      "archetype": "casual_peer",
+      "distinct_speakers": 6,
+      "incoming_events": 19,
+      "active_span_ms": 224000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 8,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 3000,
+          "speaker_slot": "S1",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 21000,
+          "speaker_slot": "S2",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 72000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 80000,
+          "speaker_slot": "S4",
+          "category": "text",
+          "char_len": 6,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 82000,
+          "speaker_slot": "S5",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 108000,
+          "speaker_slot": "S1",
+          "category": "image",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": true
+        },
+        {
+          "offset_ms": 121000,
+          "speaker_slot": "S2",
+          "category": "app_card",
+          "char_len": 3,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 126000,
+          "speaker_slot": "S6",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 130000,
+          "speaker_slot": "S1",
+          "category": "text",
+          "char_len": 4,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 135000,
+          "speaker_slot": "S3",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 138000,
+          "speaker_slot": "S2",
+          "category": "text",
+          "char_len": 11,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 143000,
+          "speaker_slot": "S2",
+          "category": "image",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": true
+        },
+        {
+          "offset_ms": 150000,
+          "speaker_slot": "S4",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 164000,
+          "speaker_slot": "S1",
+          "category": "image",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": true
+        },
+        {
+          "offset_ms": 165000,
+          "speaker_slot": "S3",
+          "category": "text",
+          "char_len": 9,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 174000,
+          "speaker_slot": "S6",
+          "category": "app_card",
+          "char_len": 7,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 185000,
+          "speaker_slot": "S2",
+          "category": "sticker",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": false
+        },
+        {
+          "offset_ms": 224000,
+          "speaker_slot": "S2",
+          "category": "image",
+          "char_len": 0,
+          "is_short_ack": false,
+          "has_at_mention": false,
+          "has_bundled_media": true
+        }
+      ]
+    }
+  ]
+}

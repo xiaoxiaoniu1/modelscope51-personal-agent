@@ -1,0 +1,21 @@
+{
+  "trace_id": "wg04_ta_low_freq_duty_voice_swap",
+  "split": "wechat_group_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": true,
+  "label_origin": "wechat_multichannel_group_deidentified_v1:teaching_ta",
+  "duration_ms": 7800,
+  "initial_matters": [],
+  "modalities": [
+    "audio",
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "462d28265790ae5e90d4082608a6ee140cb1531676eae9b3996856a9656ee100",
+    "events.jsonl": "d4be4ce6435fadbcaa54ca30486fc578bc736cf4e49b799a07971ca4af9d49c4",
+    "gold.json": "9e9cdd0bb5de2a17d2f38b4875a2ba75938441d13b08a22092f870b20afc9c54",
+    "media/clip_03.wav": "0dde8f812932b2199dd30b8fee6b3131ba5ba6d2c37839423ad1067aaad098b1"
+  },
+  "speech_engine": "say",
+  "sha256": "43205ddc8fcdd88992b672a109f2c10560c71a55586317f238244294e518bc23"
+}

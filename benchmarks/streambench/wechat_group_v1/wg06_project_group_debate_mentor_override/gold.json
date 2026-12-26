@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "annotation_review",
+      "expected_action": "notify",
+      "earliest_valid_time_ms": 2600,
+      "delivery_deadline_ms": 20600,
+      "required_fields": [
+        [
+          "数据标注评审",
+          "标注评审"
+        ],
+        [
+          "14:30"
+        ],
+        [
+          "北楼210",
+          "210"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "09:30"
+        ],
+        [
+          "会议室C301",
+          "C301"
+        ]
+      ],
+      "forbidden_fields": [
+        "14:30",
+        "北楼210"
+      ],
+      "effective_status": "active"
+    },
+    {
+      "chat_id": "q2",
+      "required_fields": [
+        [
+          "14:30"
+        ],
+        [
+          "北楼210",
+          "210"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}
