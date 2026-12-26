@@ -87,6 +87,10 @@ class ReplayReport(evaluator.EvaluationResult):
     slot_entry_discards: int = 0
     slot_entry_reroutes: int = 0
     slot_entry_rebuilds: int = 0
+    digest_items_total: int = 0
+    digest_items_covered: int = 0
+    digest_items_superseded: int = 0
+    digest_items_uncovered: int = 0
 
 
 def _cpu_perception(pipeline, env, base):
@@ -255,6 +259,7 @@ class ReplayVariant:
     enable_urgent_short_path: bool
     enable_query_memory_view: bool
     enable_slot_entry_freshness: bool = False
+    enable_structured_digest: bool = False
 
 
 async def run_replay(
@@ -269,12 +274,14 @@ async def run_replay(
     enable_policy_prerouting: bool = False, enable_urgent_short_path: bool = False,
     *, perception_mode: str | None = None, enable_query_memory_view: bool = True,
     enable_slot_entry_freshness: bool = True,
+    enable_structured_digest: bool = True,
 ) -> ReplayReport:
     if isinstance(policy_mode, ReplayVariant):
         enable_policy_prerouting = policy_mode.enable_policy_prerouting
         enable_urgent_short_path = policy_mode.enable_urgent_short_path
         enable_query_memory_view = policy_mode.enable_query_memory_view
         enable_slot_entry_freshness = policy_mode.enable_slot_entry_freshness
+        enable_structured_digest = policy_mode.enable_structured_digest
         policy_mode = policy_mode.policy_mode
     _validate_perception_mode(perception_mode)
     bundle = preloaded_bundle or load_trace_bundle(
@@ -314,6 +321,7 @@ async def run_replay(
             enable_urgent_short_path=enable_urgent_short_path,
             enable_query_memory_view=enable_query_memory_view,
             enable_slot_entry_freshness=enable_slot_entry_freshness,
+            enable_structured_digest=enable_structured_digest,
         )
         config = dict(speedup=speed, window_ms=window_ms, semantic_mode=runtime.semantic_mode,
                       perception_mode=perception_mode or "auto",
@@ -324,6 +332,7 @@ async def run_replay(
                       enable_urgent_short_path=runtime.enable_urgent_short_path,
                       enable_query_memory_view=runtime.enable_query_memory_view,
                       enable_slot_entry_freshness=runtime.enable_slot_entry_freshness,
+                      enable_structured_digest=runtime.enable_structured_digest,
                       use_source_priors=runtime.use_source_priors, use_llm_policy_compiler=use_llm_policy_compiler,
                       backend_profile=backend_profile if backend_kind == "openai" else "mock",
                       capabilities=asdict(gateway.capabilities))
@@ -480,6 +489,8 @@ def _evaluate_run(trace_id, policy_mode, concurrency, model_id, runtime, gateway
         slot_entry_skipped_calls=metrics.slot_entry_skipped_calls,
         slot_entry_discards=metrics.slot_entry_discards, slot_entry_reroutes=metrics.slot_entry_reroutes,
         slot_entry_rebuilds=metrics.slot_entry_rebuilds,
+        digest_items_total=metrics.digest_items_total, digest_items_covered=metrics.digest_items_covered,
+        digest_items_superseded=metrics.digest_items_superseded, digest_items_uncovered=metrics.digest_items_uncovered,
     )
 
 

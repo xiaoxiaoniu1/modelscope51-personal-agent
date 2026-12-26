@@ -87,6 +87,7 @@ def build_parser():
         p.add_argument("--policy-prerouting", action="store_true")
         p.add_argument("--no-query-memory-view", action="store_true")
         p.add_argument("--no-slot-entry-freshness", action="store_true")
+        p.add_argument("--no-structured-digest", action="store_true")
         p.add_argument("--alpha", type=float, default=0.03)
         p.add_argument("--max-context-tokens", type=int, default=600)
         p.add_argument("--max-wait-s", type=float, default=5.0)
@@ -146,6 +147,7 @@ def main(argv: list[str] | None = None) -> int:
                 enable_policy_prerouting=args.policy_prerouting,
                 enable_query_memory_view=not args.no_query_memory_view,
                 enable_slot_entry_freshness=not args.no_slot_entry_freshness,
+                enable_structured_digest=not args.no_structured_digest,
                 enable_urgent_short_path=getattr(args, "urgent_short_path", False),
                 max_context_tokens=args.max_context_tokens, max_wait_s=args.max_wait_s)
     if args.cmd == "stress":

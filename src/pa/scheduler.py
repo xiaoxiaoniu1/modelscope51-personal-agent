@@ -9,6 +9,7 @@ from collections import Counter
 from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
+from itertools import zip_longest
 
 from pa.memory import MemoryQuery, infer_matter_category, memory_tokens as _entities, pack_working_memory
 from pa.model import GenerationRequest, GenerationResult, PriorityModelGateway, TokenizerAdapter
@@ -114,6 +115,10 @@ class RuntimeMetrics:
     slot_entry_discards: int = 0
     slot_entry_reroutes: int = 0
     slot_entry_rebuilds: int = 0
+    digest_items_total: int = 0
+    digest_items_covered: int = 0
+    digest_items_superseded: int = 0
+    digest_items_uncovered: int = 0
 
 
 _TIMEOUT_WARNING = (
@@ -121,6 +126,14 @@ _TIMEOUT_WARNING = (
     "请明确告知用户最新变动仍在核实中，切勿将旧状态断言为最终最新事实。]"
 )
 _NON_INTERRUPT = re.compile(r'"action"\s*:\s*"(ignore|digest|silent_record|none)"', re.I)
+_DIGEST_LIMIT = 10
+_DIGEST_REF = re.compile(r"(?<![a-z0-9])ref#\d+(?![a-z0-9])")
+_DIGEST_BOILERPLATE = re.compile(r"会话消息|今日|已更新|已同步|通知|提醒|选读")
+_DIGEST_SYSTEM = (
+    "你是个人助理汇总器。严格按输入先后顺序，每条用一行最简中文列出主体与核心事实（时间/地点/编号/状态）"
+    "并保留对应(ref#xxx)；语音转写若含同音错字可结合当前用户规则中的主题词规范表述；"
+    "严禁输出内部键名(如thread:或rev=)，严禁输出Markdown标题、导语或空行。"
+)
 
 
 @dataclass(slots=True)
@@ -198,6 +211,7 @@ class PersonalAgentRuntime:
         enable_policy_prerouting: bool = False, enable_urgent_short_path: bool = False,
         enable_query_memory_view: bool = True,
         enable_slot_entry_freshness: bool = True,
+        enable_structured_digest: bool = True,
     ) -> None:
         if policy_mode == "window":
             policy_mode = "custom_window"
@@ -222,6 +236,7 @@ class PersonalAgentRuntime:
         self.enable_policy_prerouting = enable_policy_prerouting and policy_mode == "matter"
         self.enable_urgent_short_path = enable_urgent_short_path and policy_mode == "matter"
         self.enable_query_memory_view = enable_query_memory_view
+        self.enable_structured_digest = enable_structured_digest
         self.enable_slot_entry_freshness = (
             enable_slot_entry_freshness and policy_mode == "matter" and not a.no_version_aware_recovery
         )
@@ -275,6 +290,7 @@ class PersonalAgentRuntime:
         self._semantic_buffer: list[SignalEnvelope] = []
         self._semantic_timer: asyncio.Task | None = None
         self._digest_buffer: list[MatterDelta] = []
+        self._event_meta: dict[str, tuple[str, Modality, float]] = {}
         self._load_deferred_events: set[str] = set()
         self._pending_matter_deltas: dict[str, MatterDelta] = {}
         self._latest: dict[str, MatterDelta] = {}
@@ -370,6 +386,8 @@ class PersonalAgentRuntime:
         env = replace(env, observed_text=self._clean(env.observed_text),
                       urgent_hint=self.use_source_priors and env.urgent_hint)
         fresh = self.store.record_event_if_new(env)
+        if self.enable_structured_digest and fresh:
+            self._event_meta[env.event_id] = (env.source, env.modality, float(env.metadata.get("confidence", 1.0)))
         if self.ablation.no_frame_diff:
             env.frame_hash = ""
         if self.ablation.no_event_time_watermark:
@@ -1057,18 +1075,84 @@ class PersonalAgentRuntime:
             f"新状态: {summary} | 证据: {ref}"
         )
 
+    def _order_digest_deltas(self, valid: list[MatterDelta], rule: PolicyRule) -> list[MatterDelta]:
+        structured, priority, regular = [], [], []
+        counts = Counter()
+        for d in sorted(valid, key=lambda d: (d.event_time_ms, d.ready_time_ms)):
+            if not d.matter_key.startswith("thread:"):
+                structured.append(d)
+                continue
+            source, modality, _ = self._event_meta.get(d.event_id, ("", Modality.TEXT, 1.0))
+            channel = (d.matter_key, d.scope, source)
+            counts[channel] += 1
+            if modality in (Modality.AUDIO, Modality.IMAGE) or has_policy_cue(rule, f"{d.matter_key} {d.new_summary}"):
+                priority.append(d)
+            else:
+                regular.append((channel, d))
+
+        ordered = structured + priority
+        tails = {}
+        for channel, d in regular:
+            if counts[channel] <= 5:
+                ordered.append(d)
+            elif channel not in tails:
+                tails[channel] = []
+                ordered.append(d)
+            else:
+                tails[channel].append(d)
+        for row in zip_longest(*tails.values()):
+            ordered.extend(d for d in row if d is not None)
+        return ordered
+
     def _digest_prompt(self, batch, rule):
+        if self.enable_structured_digest:
+            lines = [f"用户规则v{rule.policy_rev}: {rule.raw_instruction}"]
+            for d in batch[:_DIGEST_LIMIT]:
+                _, modality, confidence = self._event_meta.get(d.event_id, ("", Modality.TEXT, 1.0))
+                note = " [语音转写，注意同音字]" if modality == Modality.AUDIO and confidence < 0.85 else ""
+                lines.append(f"- {d.new_summary}{note} (ref={self._alias('ref', d.evidence_ref)})")
+            if len(batch) > _DIGEST_LIMIT:
+                lines.append(f"(另有同频道常规动态 {len(batch) - _DIGEST_LIMIT} 条因篇幅折叠)")
+            return self._clean("\n".join(lines))
         lines = [f"- [{d.matter_key} rev={d.rev}] {d.new_summary} (ref={self._alias('ref', d.evidence_ref)})"
                  for d in batch]
         return self._clean(f"规则v{rule.policy_rev}到期汇总 ({len(batch)}条):\n" + "\n".join(lines))
 
+    def _digest_disposition(self, d: MatterDelta, decision: str) -> None:
+        self._record(d.event_id, "digest_disposition", decision, matter_key=d.matter_key, matter_rev=d.rev)
+        self.metrics.digest_items_superseded += decision == "superseded"
+        self.metrics.digest_items_covered += decision == "covered"
+        self.metrics.digest_items_uncovered += decision == "uncovered"
+
     def _valid_digest(self, batch, now):
+        excluded = {i.delta.event_id for i in self._prerouted_items if i.promoted or i.delivered}
+        if self.enable_structured_digest:
+            valid, seen = [], set()
+            for d in batch:
+                identity = (d.event_id, d.matter_key, d.rev)
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                if d.event_id in excluded or self.store.has_delivered_notify(d.matter_key, d.rev):
+                    self._digest_disposition(d, "already_promoted")
+                    continue
+                # Stateless baselines use independent event aliases, with no matter revision to validate.
+                if self.stateful and not self.ablation.no_matter_versioning and not d.matter_key.startswith("thread:"):
+                    state = self._state(d.matter_key)
+                    if (not state or state.status == "cancelled" or d.change_kind == ChangeKind.CANCELLED
+                            or state.rev != d.rev):
+                        self._digest_disposition(d, "superseded")
+                        continue
+                if self.policy_engine.decide_route(d, now)[0] in (ActionRoute.IGNORE, ActionRoute.SILENT_RECORD):
+                    self._digest_disposition(d, "policy_filtered")
+                    continue
+                valid.append(d)
+            return valid
         if self.stateful and not self.ablation.no_matter_versioning:
             # Messages in one thread can be independent announcements, not revisions of one fact.
             valid = self.store.filter_valid_digest_deltas(batch, self.reducer.matters)
             latest = {d.matter_key: d for d in valid}
             batch = [d for d in batch if d.matter_key.startswith("thread:") or latest.get(d.matter_key) is d]
-        excluded = {i.delta.event_id for i in self._prerouted_items if i.promoted or i.delivered}
         return [d for d in batch if d.event_id not in excluded and self.policy_engine.decide_route(d, now)[0]
                 not in (ActionRoute.IGNORE, ActionRoute.SILENT_RECORD)]
 
@@ -1085,10 +1169,12 @@ class PersonalAgentRuntime:
             if batch is not None:
                 valid = self._valid_digest(batch, now_ms)
                 if not valid:
+                    if self.enable_structured_digest:
+                        batch.clear()
                     return revoke(RecoveryAction.DISCARD, "empty digest")
                 rule = self.policy_engine.active_rule(now_ms)
                 if valid != batch or rule.policy_rev != req.bound_policy_rev:
-                    batch[:] = valid
+                    batch[:] = self._order_digest_deltas(valid, rule) if self.enable_structured_digest else valid
                     return RecoveryDecision(RecoveryAction.RESTART, "digest membership changed",
                                             updated_user_prompt=self._digest_prompt(batch, rule),
                                             latest_policy_rev=rule.policy_rev)
@@ -1238,7 +1324,91 @@ class PersonalAgentRuntime:
             content = res.text
         return self._publish(delta, content, rule, state, request_id=req.request_id)
 
+    def _resolve_digest_covers(self, prompt_items: list[MatterDelta], full_valid: list[MatterDelta],
+                               body: str) -> list[MatterDelta]:
+        def facts(text):
+            text = _DIGEST_BOILERPLATE.sub("", text.lower()).strip(" \t，,。:：")
+            codes = set(re.findall(r"[a-z0-9]{2,}", text))
+            pairs = set(re.findall(r"(?=([\u4e00-\u9fff]{2}))", text))
+            return text, codes, pairs
+
+        refs, clauses = set(), []
+        for line in re.split(r"[\n；;]", body.lower()):
+            # A bare citation (including list numbering) provides no content or numeric facts.
+            content = _DIGEST_REF.sub("", line.replace("ref=", ""))
+            content = re.sub(r"^\s*\d+[.)、]\s*", "", content)
+            if re.search(r"[a-z0-9\u4e00-\u9fff]", content):
+                refs.update(_DIGEST_REF.findall(line))
+                clauses.extend(facts(part) for part in content.split("。") if part.strip())
+
+        summaries = [facts(d.new_summary) for d in prompt_items]
+        # Shared wording alone cannot distinguish two posts in a serial feed.
+        frequency = Counter(term for _, codes, pairs in summaries for term in codes | pairs)
+        covered_ids = set()
+        for d, (summary, codes, pairs) in zip(prompt_items, summaries):
+            if self._alias("ref", d.evidence_ref) in refs:
+                covered_ids.add(id(d))
+                continue
+            minimum = 1 if 2 <= len(re.findall(r"[\u4e00-\u9fff]", summary)) <= 3 else 2
+            for text, body_codes, body_pairs in clauses:
+                hits = pairs & body_pairs
+                matched = codes & body_codes
+                distinctive = any(frequency[t] == 1 for t in hits | matched)
+                if (summary and summary in text) or (distinctive and hits and (matched or len(hits) >= minimum)):
+                    covered_ids.add(id(d))
+                    break
+        return [d for d in full_valid if id(d) in covered_ids]
+
+    async def _structured_digest(self, raw_batch: list[MatterDelta]) -> None:
+        now = self.now_ms()
+        rule = self.policy_engine.active_rule(now)
+        full_valid = self._valid_digest(raw_batch, now)
+        if not full_valid:
+            return
+        self.metrics.digest_items_total += len(full_valid)
+        # The validator updates this list in place, including the order after a policy change.
+        ordered = self._order_digest_deltas(full_valid, rule)
+        req = GenerationRequest(
+            self._next_req_id("digest"), self.store.run_id, "digest", "background",
+            _DIGEST_SYSTEM, self._digest_prompt(ordered, rule), max_tokens=128, bound_matter_key="digest:batch",
+            bound_matter_rev=max(d.rev for d in ordered), bound_policy_rev=rule.policy_rev,
+            recovery_validator=self._make_recovery_validator(batch=ordered),
+        )
+        res = await self.execute(req, priority_rank=3, slack_ms=10000)
+        now = self.now_ms()
+        active = self.policy_engine.active_rule(now)
+        publish = not (res.discarded_or_rerouted or res.incomplete)
+        if publish and not self.ablation.no_outbox_recheck:
+            valid = self._valid_digest(ordered, now)
+            bound_rev = getattr(res, "bound_policy_rev", None)
+            # Never publish stale text or spend a second generation on a changed flush.
+            publish = valid == ordered and active.policy_rev == (rule.policy_rev if bound_rev is None else bound_rev)
+            ordered = valid
+        # Entries excluded on revalidation already have their final disposition.
+        self.metrics.digest_items_total -= len(full_valid) - len(ordered)
+        remaining = {id(d) for d in ordered}
+        full_valid = sorted((d for d in full_valid if id(d) in remaining),
+                            key=lambda d: (d.event_time_ms, d.ready_time_ms))
+        covered_ids = set()
+        if publish:
+            covered = self._resolve_digest_covers(ordered[:_DIGEST_LIMIT], full_valid, res.text)
+            covered_ids = {id(d) for d in covered}
+            claimed_refs = list(dict.fromkeys(r for d in full_valid if id(d) in covered_ids for r in d.evidence_refs))
+            # MatterDelta otherwise fills an empty list from the last input's singular ref.
+            delta = replace(full_valid[-1], matter_key="digest:batch", rev=self._delivery_counter + 1,
+                            evidence_ref="", evidence_refs=claimed_refs)
+            if not self._publish(delta, res.text, active, route=ActionRoute.DIGEST, request_id=req.request_id):
+                covered_ids.clear()
+        delivered = {d.event_id for d in full_valid if id(d) in covered_ids}
+        for d in full_valid:
+            self._digest_disposition(d, "covered" if id(d) in covered_ids else "uncovered")
+        for item in self._prerouted_items:
+            if item.delta.event_id in delivered:
+                item.delivered = True
+
     async def _digest(self, batch):
+        if self.enable_structured_digest:
+            return await self._structured_digest(batch)
         while batch:
             now = self.now_ms()
             rule = self.policy_engine.active_rule(now)
