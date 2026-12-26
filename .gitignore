@@ -15,6 +15,7 @@ models/
 .venv/
 venv/
 bin/
+go-daemon/pa-daemon
 dist/
 build/
 *.egg-info/
