@@ -1,0 +1,160 @@
+{
+  "experiment_version": "v2.3",
+  "git_commit": "0111047423cebb33277c6f375aeaa5b20ec36aee",
+  "git_clean": true,
+  "runtime_engine": "go",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "args": {
+    "batch": "batch1_s1_s12_seed51",
+    "variants": [
+      "B0",
+      "A-v23-m3"
+    ],
+    "backend": "openai",
+    "runtime_engine": "go",
+    "base_url": "http://127.0.0.1:18029/v1",
+    "model": "Qwen/Qwen3.5-9B",
+    "speedup": 1.0,
+    "out_dir": "qwen35_9b_v10_go_dualstack_eval",
+    "public_streams_dir": null,
+    "perception_mode": "live",
+    "share_audio_sha_cache": true,
+    "require_clean_git": true,
+    "dry_run": false
+  },
+  "plan": {
+    "selected_batches": {
+      "batch1_s1_s12_seed51": {
+        "traces": [
+          "s1_lab_meeting_storm",
+          "s2_server_3090_urgent_preempt",
+          "s3_internship_interview_dedup",
+          "s4_coding_focus_hot_policy",
+          "s5_five_urgent_collision_boundary",
+          "s6_unseen_domains_ci_and_flight",
+          "s10_in_flight_invalidation_recovery",
+          "s11_causal_ooo_reopen_ambiguity",
+          "s12_dependent_vs_independent_chat",
+          "s7_low_freq_long_horizon",
+          "s8_sustained_burst_multi_chat",
+          "s9_blind_unseen_domains"
+        ],
+        "seeds": [
+          51
+        ],
+        "variants": [
+          "B0",
+          "A-v23-m3"
+        ],
+        "runs": 24,
+        "est_minutes": 6.0,
+        "perception_mode": "live",
+        "output": "batch1_s1_s12_seed51_live"
+      }
+    },
+    "total_planned_runs": 24,
+    "total_estimated_minutes": 6.0,
+    "runtime_engine": "go"
+  },
+  "endpoint_models": {
+    "object": "list",
+    "data": [
+      {
+        "id": "Qwen/Qwen3.5-9B",
+        "object": "model",
+        "created": 1798274931,
+        "owned_by": "vllm",
+        "root": "<SERVER_MODEL_CACHE>/Qwen3___5-9B",
+        "parent": null,
+        "max_model_len": 8192,
+        "permission": [
+          {
+            "id": "modelperm-b1b6b6f974642507",
+            "object": "model_permission",
+            "created": 1798274931,
+            "allow_create_engine": false,
+            "allow_sampling": true,
+            "allow_logprobs": true,
+            "allow_search_indices": false,
+            "allow_view": true,
+            "allow_fine_tuning": false,
+            "organization": "*",
+            "group": null,
+            "is_blocking": false
+          }
+        ]
+      }
+    ]
+  },
+  "warmup": [
+    {
+      "warmup_step": 1,
+      "guided_json": false,
+      "elapsed_ms": 1958,
+      "prompt_tokens": 23,
+      "completion_tokens": 3
+    },
+    {
+      "warmup_step": 2,
+      "guided_json": true,
+      "elapsed_ms": 5485,
+      "prompt_tokens": 28,
+      "completion_tokens": 6
+    }
+  ],
+  "source_sha256": {
+    "src/pa/__init__.py": "3eec6ea34e57b346764e754b2905fa7bb9156a110b8c8d1a4a417d9f74fc1cb4",
+    "src/pa/cli.py": "95fa0c117d2e9e6470c5215c0e2d4eeae217ef5641619a7266a57519a9dff946",
+    "src/pa/evaluator.py": "9a64fb6c2145b3d365a1f3d33a91888bd1998cce3d0a85fc722e3854226b7418",
+    "src/pa/go_bridge.py": "1673fcc8afc27c82b36df56189af34cee7777735c1a587c9d3956e3f804c05ce",
+    "src/pa/memory.py": "00f04a7eff7b6bf56f4b163113ea685ea9b3115a5e6b29950d01787170e04e0a",
+    "src/pa/mock_backend.py": "165b4b9354ca2a84341af03c4894a64217dbd3b47c13a73449562d7418c30479",
+    "src/pa/model.py": "f3072017d5ec5e8a9c39fb09474674133701e8e291422b9d322c87d4ba58ea0d",
+    "src/pa/perception.py": "5983677ab1861d3fa9eaac5efdf2eac32a5146793ae0164a656915f35a74e3a5",
+    "src/pa/policy.py": "724a0aff6ba31e30c0b5a38b89d33af8065987eef68f73698b5db3f5c5c4ee9f",
+    "src/pa/reducer.py": "38e1f4ded4c891a955a7bf683a7a22713e0ba4db0320ca08e99cdca1f2e97e8a",
+    "src/pa/replay.py": "6e2898e20629901ed6efdd5b1509f23a851e442b4968aef70bb25ee866f87651",
+    "src/pa/scheduler.py": "b0e791e725987e7e7157680bf9dc1634776df67c6cc5992e1e6cb2cd7ac5b3b9",
+    "src/pa/schema.py": "4b914a0fea20f73f854ec9f1ddec7015b138443dcb151df140b882c1efaf0fad",
+    "src/pa/semantic.py": "c5e3932d23f79f6c6dc357d2bf5b7899d98defec2096ac0bbc0c789e77379557",
+    "src/pa/store.py": "54b300ce3b53e6f1ebe3292f32717caa0f46d2401750801f55bc74bc6edb6394",
+    "src/pa/streambench.py": "d75dbc56d2d2afb846696e44b1a0d3e946bb65e7d2bf40716f22c2e55ed4771d",
+    "src/pa/wake_gate.py": "520844923d4d6d3086e944241b4655c7a5fad84172552c9b7371fca5d1e0895a",
+    "scripts/run_v23_experiments.py": "071d6100e84f989088480fa8267a94ce6788fa778f84b14a167813ebadf02cc8",
+    "scripts/run_v22_experiments.py": "3eb32895303dafe163f3634510ffb89dee910ea14c03f18f4efa89841227b72b",
+    "benchmarks/calibration/wake_gate_calibration.json": "8f73f0bdac48ae67a2aa028849396fa44b6f1c005ee1cdc1b22a0e50e5b5548a",
+    "go-daemon/go.mod": "0b1198d986883380cb6c30f9dba29798e4665187a30992d32a6edf562dcdc822",
+    "go-daemon/go.sum": "f3d35e9dddc7f45bbd45abda0365b4335cb6da2cb3d60192d30e1956b8c004f1",
+    "go-daemon/cmd/pa-daemon/main.go": "cb06d382c094fe60f9be404648c872799f1bfe4dbdd9944a0ba5ec5e950f1a30",
+    "go-daemon/internal/gateway/backend.go": "500b2114586129f1f4baac2634f4edd195df2d33e091d67d622411cacac76538",
+    "go-daemon/internal/gateway/backend_test.go": "2f64a9e995df6c738952b5446a181f9267a3da951f8ece53776f10a81c887e27",
+    "go-daemon/internal/gateway/estimator.go": "c9060ff82124177ac2833659f98b2ee4c0794d058fb3d441fc1f140ead24577b",
+    "go-daemon/internal/gateway/execute.go": "8a432890e13f88cc6462d1b2952187093069868ef662e038aadbf17926c69855",
+    "go-daemon/internal/gateway/gateway.go": "25285d93884c7f21374008f7fc9cbf708e7b65241119c90ef5904441e0792ddd",
+    "go-daemon/internal/gateway/gateway_test.go": "5a2691ed102d840909e4bc9e4094ba28dce2e01b8563f65ceb0361af3cce279c",
+    "go-daemon/internal/gateway/mock_backend.go": "8da89dacbd0ce47b65998a6daf918521b3fa6f5e6a124e0f0c3e18fa96023ff3",
+    "go-daemon/internal/gateway/mock_backend_test.go": "d934de509717a5c5205abbf8070ba89d4ffe7e81413868f249afd2a36692c492",
+    "go-daemon/internal/gateway/recovery.go": "42bc87fa2ccb1ac891f594e002ce121e03a5daa678e6414c5e3fc78b725cb2eb",
+    "go-daemon/internal/gateway/request.go": "2168a6dc4d103e54614afa307352b9c3c09561175ba356957f90cbbd29773e76",
+    "go-daemon/internal/gateway/scheduling_test.go": "ea4052308942e934d9ef11fc3468aa30a4918fef0c808bcfa80221b022c45c35",
+    "go-daemon/internal/policy/engine.go": "159d51704add823ffbcdc43b2ae460bda1db15d11e3b4539ef14413cb1e77e0b",
+    "go-daemon/internal/policy/engine_test.go": "875a3b7cfbf5905135a16e73f3ce9460de8e4874933c497a9bda3ce47a9d25ef",
+    "go-daemon/internal/server/server.go": "e7be4ea4b93d5150a051651bb459201c12f35ca22d7b611f32cb3106e50432fa",
+    "go-daemon/internal/server/server_test.go": "37420b19348bdafca986840d85859c6b1b28a3aeef85ef982b6a98fc621f696d",
+    "go-daemon/internal/server/storage.go": "6d0aa35aa868313cef790b3963552e75c56320601549e12946b1b0ca9210923c",
+    "go-daemon/internal/server/validate.go": "d9c23e03964ea2116fae4f9afecaef8e2e9c259b9db6e1f986e2e0bffc4b455d",
+    "go-daemon/internal/store/audit.go": "0377b92ce73cf6b05c104dc5c6b640dcc0f5aa957f54afce7dbe73c4fe8b7772",
+    "go-daemon/internal/store/commit_verify.go": "3decb3daa2fe65c2467864918ed5df68c696ffde2dbbb971a0b4c15ba631d732",
+    "go-daemon/internal/store/gateway.go": "7f1babda097af4dc2d6454d8e692044a434f6c2c6b359e9daae2e85506b99cbd",
+    "go-daemon/internal/store/memory.go": "a618ec89dba1c3c9f4a7fd132cf0d65c6e8c809a89163c5825b3f36aa5580f3b",
+    "go-daemon/internal/store/outbox.go": "ce60c1a518b263b8aa3bb03cde81f3833674894e3d96bdcf993c38a94074d76d",
+    "go-daemon/internal/store/queries_test.go": "4243dad71abe8dfa2f8c960e69e3635394ab5941b8d00f3cae8fc1e6e2bc8f14",
+    "go-daemon/internal/store/schema.go": "e131a02be30594f2cc819fc0ddd68eb191d6e6d7169f46843e5809d38c780e63",
+    "go-daemon/internal/store/store.go": "2f787d9af4a919e38f2ad8a8067f20b52cf2ad2050042c64ab39471362df2ca7",
+    "go-daemon/internal/store/store_test.go": "c8a61614dae1fb106024d30d9ce40a5e51b6c2ead4dafdc3ec27a8709c363d7a",
+    "go-daemon/internal/types/json.go": "f0e541816653fc6c01ffb6f7bd352e24b0a80c91a8b5418663520c113f1a7853",
+    "go-daemon/internal/types/types.go": "ec7168fbb07097c54f6c8287a0cb91b304578648cd477769989717b1beda2cf4",
+    "go-daemon/internal/types/types_test.go": "fd8f06a87d39682b627329bbf9e5f3074b054cd7e35f19c8689e60ffd66962a2"
+  },
+  "updated_at_utc": "2026-12-26T08:48:58.966424+00:00"
+}
