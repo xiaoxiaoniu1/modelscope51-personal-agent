@@ -5,7 +5,7 @@
 [![Release: v1.0.0](https://img.shields.io/badge/release-v1.0.0-2ea44f.svg)](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/releases/tag/v1.0.0)
 [![Go 1.23+](https://img.shields.io/badge/Go-1.23%2B%20Control%2FData%20Plane-00ADD8.svg)](go-daemon/go.mod)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B%20AI%20Agent%20Plane-3776AB.svg)](pyproject.toml)
-[![Tests: 440 pytest + Go -race](https://img.shields.io/badge/tests-440%20pytest%20%2B%20Go%20--race-brightgreen.svg)](tests/)
+[![Tests: 442 pytest + Go -race](https://img.shields.io/badge/tests-442%20pytest%20%2B%20Go%20--race-brightgreen.svg)](tests/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#9-参考项目论文与许可证)
 [![Changelog: 历次修改与指标变化](https://img.shields.io/badge/CHANGELOG-%E5%8E%86%E6%AC%A1%E4%BF%AE%E6%94%B9%E4%B8%8E%E6%8C%87%E6%A0%87%E5%8F%98%E5%8C%96-orange.svg)](CHANGELOG.md)
 
@@ -25,7 +25,7 @@
 
 | 核心方向 | `1.0` (`v1.0.0`) 真实状态 | Go 后端控制面 / 数据面 (`go-daemon/`) | Python AI 感知 / Agent 编排面 (`src/pa/`) | 尚未完成 / 下一阶段边界 |
 |---|---|---|---|---|
-| **1. Personal Agent Runtime**<br>（双栈事件驱动运行时） | **已实现 · `Qwen3.5-9B` 真机实测 + 双栈 `-race` 验证**<br>（`440` 项 `pytest` + `5` 个 Go 包 `-race` 全绿） | 单槽抢占网关（[gateway.go](go-daemon/internal/gateway/gateway.go)、[execute.go](go-daemon/internal/gateway/execute.go)）、SSE 中断与前缀续生（[backend.go](go-daemon/internal/gateway/backend.go)）、进槽前新鲜度与五动作恢复（[recovery.go](go-daemon/internal/gateway/recovery.go)）、SQLite WAL 单事务 Outbox 与 CAS 投递（[store.go](go-daemon/internal/store/store.go)、[commit_verify.go](go-daemon/internal/store/commit_verify.go)）、Unix Socket/TCP 服务（[main.go](go-daemon/cmd/pa-daemon/main.go)） | 三模态粗细粒度感知（[perception.py](src/pa/perception.py)）、CRC 风险校准门控（[wake_gate.py](src/pa/wake_gate.py)）、策略预路由与规则编译（[policy.py](src/pa/policy.py)）、Guided-JSON 提取与版本归约（[semantic.py](src/pa/semantic.py)、[reducer.py](src/pa/reducer.py)）、紧急短提醒与结构化汇总（[scheduler.py](src/pa/scheduler.py)）、跨栈桥接（[go_bridge.py](src/pa/go_bridge.py)） | **本人真实微信分层流省 `82.75%`**、`parametric8` 省 `85.67%`、洪峰 `S1+S8` 省 `89.59%`、过载压测省 `80.29%`、`wechat_burst_v1` 公开题省 `68.00%`；含零冗余反例的 `S1–S12` 混合集为 `58.22%~69.11%`；外接麦克风与端侧对比待开题后补齐 |
+| **1. Personal Agent Runtime**<br>（双栈事件驱动运行时） | **已实现 · `Qwen3.5-9B` 真机实测 + 双栈 `-race` 验证**<br>（`442` 项 `pytest` + `5` 个 Go 包 `-race` 全绿） | 单槽抢占网关（[gateway.go](go-daemon/internal/gateway/gateway.go)、[execute.go](go-daemon/internal/gateway/execute.go)）、SSE 中断与前缀续生（[backend.go](go-daemon/internal/gateway/backend.go)）、进槽前新鲜度与五动作恢复（[recovery.go](go-daemon/internal/gateway/recovery.go)）、SQLite WAL 单事务 Outbox 与 CAS 投递（[store.go](go-daemon/internal/store/store.go)、[commit_verify.go](go-daemon/internal/store/commit_verify.go)）、Unix Socket/TCP 服务（[main.go](go-daemon/cmd/pa-daemon/main.go)） | 三模态粗细粒度感知（[perception.py](src/pa/perception.py)）、CRC 风险校准门控（[wake_gate.py](src/pa/wake_gate.py)）、策略预路由与规则编译（[policy.py](src/pa/policy.py)）、Guided-JSON 提取与版本归约（[semantic.py](src/pa/semantic.py)、[reducer.py](src/pa/reducer.py)）、紧急短提醒与结构化汇总（[scheduler.py](src/pa/scheduler.py)）、跨栈桥接（[go_bridge.py](src/pa/go_bridge.py)） | **本人真实微信私聊流省 `82.75%`、课题组真截图流省 `82.08%`（7 群多模态均省 `57.65%`）**、`parametric8` 省 `85.67%`、洪峰 `S1+S8` 省 `89.59%`、过载压测省 `80.29%`、公开微信题 `WX01–WX08` / `WG01–WG06` 省 `68.00%` / `55.88%`；`S1–S12` 混合集为 `58.22%~69.11%`；外接麦克风与端侧对比待开题后补齐 |
 | **2. PA-StreamBench (v0.1)**<br>（多模态高频流式基准） | **初版已发布 · 实测与扩充中** | 通过 `pa-daemon` 原生支持高密度并发压测与 `run_id` 账本物理隔离 | 三源公开数据适配器（[streambench.py](src/pa/streambench.py)）+ 零真值泄漏独立评分器（[evaluator.py](src/pa/evaluator.py)）+ 冻结挑战集（[challenge_v1/](benchmarks/streambench/challenge_v1/)）+ 数据卡（[pa-streambench-datacard.md](docs/benchmarks/pa-streambench-datacard.md)）+ 离线采集台（[tools/diary.html](tools/diary.html)） | 第三方原始语料按许可证保留在仓库外私有目录；**2026-12-26 至 2027-01-09** 执行 14 天个人多模态采集试点 |
 | **3. Personal Agent Memory**<br>（时点与作用域记忆边界） | **查询感知只读时点接口已实测 · 跨天记忆规划中** | SQLite 时间点索引查询 `QueryMemoryAsOf`（[memory.go](go-daemon/internal/store/memory.go)） | 查询感知关联事项排序与预算裁剪 `ReadOnlyMemoryView`（[memory.py](src/pa/memory.py)）+ 记忆架构文档（[personal-agent-memory-design.md](docs/architecture/personal-agent-memory-design.md)） | 本版不引入外部向量库或独立 GPU 记忆服务；跨天偏好归纳、冲突遗忘与 OpenViking 后端对接列为开题后工作 |
 
@@ -119,19 +119,21 @@ flowchart TB
 - **三档 5 分钟持续开环压测（`light / near_saturated / overloaded`，15 轮，41 次关键机会）**：`A-short` 较同批 `B0` 合计节省 **`78.19%`** Token（`188,722 → 41,154`，调用 `743 → 48` 次，其中过载档节省 **`80.29%`**），原评分器与规范诊断双口径均达成 **`41/41 (100.0%)` 按时关键召回、`0` 误打扰、`0` 后台饥饿**，300 秒流结束后排空耗时仅 **`1.87~2.51 s`**。
 - **公开半合成 5 分钟原速窗口（`AmI 2018 × GroupAssistBench`，12 轮）**：较同批 `B0` 省 **`68.49%`** Token（P90 窗口省 **`80.66%`**），按协议显式记为 **`UNSCORED (N/A)`**，排空 `0.79~1.97 s`、饥饿 `0` 次。
 
-### 4.3 `1.0` Go 守护进程（`--runtime-engine go`）单卡 RTX 3090 真机实测（84 轮，`Qwen/Qwen3.5-9B`，`--max-num-seqs 1`，`Mock=0`）
+### 4.3 `1.0` Go 守护进程（`--runtime-engine go`）单卡 RTX 3090 真机实测（110 轮，`Qwen/Qwen3.5-9B`，`--max-num-seqs 1`，`Mock=0`）
 
-为验证重构后的 **Go 后端控制面/数据面（`pa-daemon`）** 在真实消费级单卡物理单槽（`1×RTX 3090 24GB`, `TP=1`, `vLLM 0.26.0 --max-num-seqs 1 --enforce-eager`）瓶颈下的调度、SSE 抢占与前缀续生表现，单独执行了 84 轮同批成对实测（原始账本见 [`artifacts/experiments/qwen35_9b_v10_go_dualstack_eval/`](artifacts/experiments/qwen35_9b_v10_go_dualstack_eval/) 与 [`qwen35_9b_v10_wechat_pilot_numeric/`](artifacts/experiments/qwen35_9b_v10_wechat_pilot_numeric/)）：
+为验证重构后的 **Go 后端控制面/数据面（`pa-daemon`）** 在真实消费级单卡物理单槽（`1×RTX 3090 24GB`, `TP=1`, `vLLM 0.26.0 --max-num-seqs 1 --enforce-eager`）瓶颈下的调度、SSE 抢占与前缀续生表现，单独执行了 110 轮同批成对实测（原始账本见 [`artifacts/experiments/qwen35_9b_v10_go_dualstack_eval/`](artifacts/experiments/qwen35_9b_v10_go_dualstack_eval/)、[`qwen35_9b_v10_wechat_pilot_numeric/`](artifacts/experiments/qwen35_9b_v10_wechat_pilot_numeric/) 与 [`qwen35_9b_v10_wechat_group_multimodal_numeric/`](artifacts/experiments/qwen35_9b_v10_wechat_group_multimodal_numeric/)）：
 
 | 评测批次（`--runtime-engine go`，单卡 `TP=1`，`--max-num-seqs 1`） | 同批 `B0` Token (`调用` / 问答 TTFT P50) | **`1.0` Go 引擎 `A-v23-m3` Token (`降幅` / `调用`)** | **前台问答 TTFT P50 对比** | 最终召回 / 按时召回 / 对称空格规范召回 | 误打扰 (`B0 → Go A`) / 问答 & 汇总 | Go 网关真实 SSE 抢占与恢复统计 |
 |---|---:|---:|---:|---|---|---|
 | **`S1–S12` 全集单种子**<br>（`seed=51`，24 轮，28 机会） | `52,682` (`207` 次 / `11,415.0 ms`) | **`22,012` (`-58.22%` / `62` 次)** | **`11,415.0 → 776.5 ms`**<br>*(提速 **`14.7×`**)* | 宏平均 **`95.83%`** (`27/28`) / 按时 `73.33%` (`21/28`，单卡 `TP=1` 吞吐约为 `TP=2` 的 `1/2.2×`) | **`21 → 2`** / QA **`86.36%`** (`B0 62.12%`) · 汇总 **`100%` (`7/7`)** | 触发 `12` 次 `context.WithCancel` SSE 抢占（槽位切换 `0~1 ms`），完成 `4` 次 `vLLM` 前缀续写（`resumed_ok`）与 `6` 次安全重算 |
 | **8 条配对低冗余集 `parametric8`**<br>（真实 `whisper.cpp`+OCR，16 轮，12 机会） | `83,072` (`336` 次 / `23,008.0 ms`) | **`11,901` (`-85.67%` / `34` 次)** | **`23,008.0 → 169.0 ms`**<br>*(提速 **`136.1×`**)* | 原判最终 **`87.50%` (`11/12` vs `B0 0/12`)** / **规范最终 `12/12 (100%)`、按时 `10/12`** | **`52 → 1`** / 真实 Whisper 下 `M3` 汇总达 **`75.0%` (`3/4`)** | 触发 `5` 次 SSE 抢占（`2` 次续写 + `4` 次重算），**进槽前新鲜度栅栏直接 `0` Token 作废 `6` 次、重建 `2` 次**，预路由命中 `204` 次 |
 | **冻结挑战集 `challenge_v1`**<br>（`CH01–CH06`，12 轮，5 机会） | `6,713` (`30` 次 / `631.0 ms`) | **`3,657` (`-45.52%` / `14` 次)** | **`631.0 → 203.0 ms`**<br>*(提速 **`3.1×`**)* | **规范最终与按时均达 `5/5 (100%)`**（`CH06` 流中切免打扰通过） | **`7 → 4`** / 汇总 **`100%` (`2/2`)** | 触发 `3` 次 SSE 抢占，全部 `3/3` 完成 `vLLM` 前缀续写（`resumed_ok`） |
-| **公开脱敏微信节奏题库 [`wechat_burst_v1`](benchmarks/streambench/wechat_burst_v1/)**<br>（`WX01–WX08` 冻结题，16 轮，7 机会） | `26,042` (`110` 次 / `175.5 ms`) | **`8,333` (`-68.00%` / `29` 次)** | **`175.5 → 174.5 ms`** | 原判按时 **`87.50%` (`6/7` vs `B0 5/7`)** / **规范最终与按时均达 `7/7 (100%)`** | **规范 QA `7/7 (100%)`** · 汇总 **`100%` (`2/2` vs `B0 50%`)** | 基于零文本微信连发骨架构建，覆盖连发改点、表情包夹杂、取消重开、双事项交错与 `P99` 18 条轰炸 |
-| **本人真实微信分层窗口 `wechat_pilot`**<br>（`P50/90/95/99` 共 8 窗 92 条，`1.0x` 原速 16 轮） | `25,237` (`108` 次 / `450.0 ms`，峰值 `3,031 ms`) | **`4,353` (`-82.75%` / `16` 次)**<br>*(P90/95/99 省 **`82.0%~85.9%`**)* | **`450.0 → 218.0 ms`**<br>*(P99 峰值 **`3,031 → 188 ms`, `16.1×`**)* | **显式 `UNSCORED (N/A)`**（私人原始会话无人工真值标签，零原文入库） | 汇总 **`8/8`** 送达 / 排空 P50 `5.19 → 3.59 s` · 饥饿 `0` | 门控+预路由无损拦截 `91/92 (98.91%)` 碎句与表情包（[纯数字账本](artifacts/experiments/qwen35_9b_v10_wechat_pilot_numeric/)） |
+| **公开脱敏私聊节奏题库 [`wechat_burst_v1`](benchmarks/streambench/wechat_burst_v1/)**<br>（`WX01–WX08` 冻结题，16 轮，7 机会） | `26,042` (`110` 次 / `175.5 ms`) | **`8,333` (`-68.00%` / `29` 次)** | **`175.5 → 174.5 ms`** | 原判按时 **`87.50%` (`6/7` vs `B0 5/7`)** / **规范最终与按时均达 `7/7 (100%)`** | **规范 QA `7/7 (100%)`** · 汇总 **`100%` (`2/2` vs `B0 50%`)** | 基于零文本微信私聊连发骨架构建，覆盖连发改点、表情包夹杂、取消重开、双事项交错与 `P99` 18 条轰炸 |
+| **公开脱敏三模态群聊题库 [`wechat_group_v1`](benchmarks/streambench/wechat_group_v1/)**<br>（`WG01–WG06` 冻结三模态题，12 轮，5 机会） | `12,340` (`54` 次 / `2,487.5 ms`，峰值 `8,028 ms`) | **`5,444` (`-55.88%` / `21` 次)**<br>*(附和/表情包群省 **`70.6%~85.0%`**)* | **`2,487.5 → 514.0 ms`**<br>*(提速 **`4.8×`**)* | 原判与规范最终/按时均 **`83.33%` (`4/5`，追平 `B0 4/5`)**<br>*(唯一失分 `WG04` 系真实 `whisper.cpp` 同音字 `报告听`)* | **`6 → 2` (`-66.7%`)** / **QA `100.0%` (`5/5`)** · 汇总 **`100%` (`1/1`)** | 覆盖课题组附和刷屏、学院重复海报 Tier-1 去重、三模态故障插报与多人改期合并（驱动修复多发言人前缀切分） |
+| **本人真实微信私聊分层窗 `wechat_pilot`**<br>（`P50/90/95/99` 共 8 窗 92 条，`1.0x` 原速 16 轮） | `25,237` (`108` 次 / `450.0 ms`，峰值 `3,031 ms`) | **`4,353` (`-82.75%` / `16` 次)**<br>*(P90/95/99 省 **`82.0%~85.9%`**)* | **`450.0 → 218.0 ms`**<br>*(P99 峰值 **`3,031 → 188 ms`, `16.1×`**)* | **显式 `UNSCORED (N/A)`**（私人原始会话无人工真值标签，零原文入库） | 汇总 **`8/8`** 送达 / 排空 P50 `5.19 → 3.59 s` · 饥饿 `0` | 门控+预路由无损拦截 `91/92 (98.91%)` 碎句与表情包（[私聊纯数字账本](artifacts/experiments/qwen35_9b_v10_wechat_pilot_numeric/)） |
+| **本人真实微信群多模态窗 `wechat_group_pilot`**<br>（4 类群 7 窗：`23` 张真群图+`1` 条真语音，`1.0x` 14 轮） | `16,964` (`60` 次 / `338.0 ms`，峰值 `1,717 ms`) | **`7,185` (`-57.65%` / `18` 次)**<br>*(**`research_lab` 课题组群省 `82.08%`**)* | **`338.0 → 183.0 ms`**<br>*(峰值 **`1,717 → 495 ms`, `3.5×`**)* | **显式 `UNSCORED (N/A)`**（仓库外 `0o700` 临时目录实跑 Vision OCR + `whisper.cpp` 后即焚） | 排空 P50 **`4.62 → 2.61 s`** · 饥饿 `0` / 触发 `2` 次 Go SSE 抢占 | 真图触发 `9` 次 Tier-2 帧差跳过 + `9` 次 Tier-3 2.2× ROI 重检，非 LLM 过滤率 `82.61%`（[群聊纯数字账本](artifacts/experiments/qwen35_9b_v10_wechat_group_multimodal_numeric/)） |
 
-- **并发竞态与双引擎对齐门禁**：`go-daemon` 全部 5 个 Go 包通过 `go test -race -count=1 ./...`（`0` 竞态告警）；全仓 **`440 passed`**（含 16 项真实 `AF_UNIX` / `AF_INET` 跨栈测试与 6 项微信零文本隐私/公开题库回归测试）；在固定输入离线对照下 `--runtime-engine go` 与 `--runtime-engine python` 的 60 轮真实多模态感知回放召回率、QA 准确率与误打扰 `100%` 逐项一致。
+- **并发竞态与双引擎对齐门禁**：`go-daemon` 全部 5 个 Go 包通过 `go test -race -count=1 ./...`（`0` 竞态告警）；全仓 **`442 passed`**（含 16 项真实 `AF_UNIX` / `AF_INET` 跨栈测试与 8 项微信五渠道零文本隐私/三模态群聊公开题库回归测试）；在固定输入离线对照下 `--runtime-engine go` 与 `--runtime-engine python` 的 60 轮真实多模态感知回放召回率、QA 准确率与误打扰 `100%` 逐项一致。
 
 ---
 
@@ -141,11 +143,11 @@ flowchart TB
 
 | 数据分层 | 原始来源与锁定版本 | 许可证 / 公开边界 | 规模与去重核验 | 评测用途 |
 |---|---|---|---|---|
-| **受控三模态与微信节奏公开题库** | 本项目构建（`S1–S12`、校准集 `C1–C6`、`96` 参数化集、`demo`、`challenge_v1`、[`wechat_burst_v1`](benchmarks/streambench/wechat_burst_v1/) `WX01–WX08`） | **MIT（随仓开源）** | `97` 份独立哈希 PNG 截图、`21` 份独立哈希 WAV 语音，以及基于零文本微信连发骨架确定性构建的 `8` 道公开微信节奏考题（`94` 条事件） | 端到端回归、单变量消融、10 项反例门禁、微信连发改口评测与双栈对齐 |
+| **受控三模态与微信节奏公开题库** | 本项目构建（`S1–S12`、校准集 `C1–C6`、`96` 参数化集、`demo`、`challenge_v1`、私聊题库 [`wechat_burst_v1`](benchmarks/streambench/wechat_burst_v1/) `WX01–WX08`、三模态群聊题库 [`wechat_group_v1`](benchmarks/streambench/wechat_group_v1/) `WG01–WG06`） | **MIT（随仓开源）** | `105` 份独立哈希 PNG 截图、`23` 份独立哈希 WAV 语音，以及基于零文本微信骨架确定性构建的 `8` 道私聊节奏题 + `6` 道三模态群聊考题 | 端到端回归、单变量消融、10 项反例门禁、私聊连发与多发言人群聊三模态评测 |
 | **公开真实通知时间轴** | [AmI 2018 Android Notifications](https://github.com/komis1/ami2018-notifications) (`c133240`) | 公开学术仓库（原文不入库） | `14` 名用户、`176,195` 条通知、`19,320` 个非空 300s 窗口（P50=`3` / P90=`17` / P95=`29`） | 真实到达密度建模与五分钟原速窗口时间轴 |
 | **公开中文群聊前缀** | [Tencent GroupAssistBench](https://huggingface.co/datasets/tencent/GroupAssistBench) | **CC BY-NC 4.0**（原文及衍生流强制输出至仓库外私有目录） | `189` 个群会话，原始字节流级切分严格限制 `turn < min(cut_idx)`，零未来答案泄漏 | 中文半合成五分钟原速流成本、排队与排空评测（`UNSCORED`） |
 | **公开多方对话时机** | [PITCH](https://github.com/Social-Futures-Lab/pitch) (`6413b59`) | 公开学术仓库（原文不入库） | 按 `conversation_id` 去重后 **`1,250` 段独立英文会话** | 跨语言公开接入验证与主动介入时间窗对照 |
-| **个人真实微信连发分布与试点** | 本人 `91.2` 天真实微信导出统计（[wechat_pilot.py](src/pa/wechat_pilot.py)）+ 离线采集台 [tools/diary.html](tools/diary.html) | **严格私有保护**（仓库仅存零中文字符的时间/类型骨架 [wechat_real_burst_stats.json](benchmarks/streambench/wechat_real_burst_stats.json) 与纯数字账本，原文绝不入库） | **`56,956` 条真实消息**（`33,267` 条入站：**`44.94%` 间隔 `<= 10s`、`16.89%` `<= 3s`**，含 `3,153` 表情包；`6,485` 个非空 5min 窗 P50/90/95/99 = **`4/11/13/18`**） | 真实中文 IM 连发分布建模 + 8 窗口 `1.0x` 原速 Go 双栈真机成本/延迟验证（省 **`82.75%`** Token，`UNSCORED`） |
+| **个人真实微信五渠道全景分布与多模态试点** | 本人 `1` 个私聊 + `9` 个研究生真实群聊导出统计（[wechat_pilot.py](src/pa/wechat_pilot.py)、[wechat_group_pilot.py](src/pa/wechat_group_pilot.py)）+ 离线采集台 [tools/diary.html](tools/diary.html) | **严格私有保护**（仓库仅存零中文字符的全景骨架 [wechat_multichannel_stats.json](benchmarks/streambench/wechat_multichannel_stats.json) / [wechat_real_burst_stats.json](benchmarks/streambench/wechat_real_burst_stats.json) 与纯数字账本，原文及原图/原语音绝不入库） | **`65,625` 条真实消息**（私聊 `56,956` 条 `<=10s` `44.94%`；`4` 课题组群 `3,335` 条 `463` 次 `@` + `127` 条附和 + `771` 图；`2` 学院通知群 `3,915` 条 `778` 图；助教群 `105` 条；同学闲聊群 `1,307` 条 `<=10s` `49.11%`；合计 `1,769` 张真图 + `3` 条真语音） | 研究生五渠道真实 IM 噪声分布建模 + 私聊 8 窗（省 **`82.75%`**）与群聊 `23` 真图/`1` 真语音 7 窗（总省 **`57.65%`**、课题组群省 **`82.08%`**）原速双栈实测（`UNSCORED`） |
 
 ---
 
@@ -170,7 +172,7 @@ go vet ./...
 go test -race -count=1 ./...
 cd ..
 
-# 2. 安装 Python 依赖并运行全量 434 项单元+跨栈回归测试 + 10 项反例门禁（零 GPU 依赖）
+# 2. 安装 Python 依赖并运行全量 442 项单元+跨栈回归测试 + 10 项反例门禁（零 GPU 依赖）
 uv venv && uv pip install -e ".[dev]"
 uv run pytest -v
 uv run python scripts/verify_counterexamples.py

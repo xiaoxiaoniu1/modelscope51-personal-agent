@@ -1,0 +1,152 @@
+{
+  "schema_version": "wechat_group_multimodal_numeric_summary.v1",
+  "privacy_guarantee": "numeric_only_zero_cjk_zero_names_zero_raw_media_in_git",
+  "variants": {
+    "B0": {
+      "windows": 7,
+      "total_signals": 46,
+      "total_live_images": 23,
+      "total_live_audios": 1,
+      "perception_calls_total": 25,
+      "ocr_tier1_sha_skips_total": 0,
+      "ocr_tier2_text_skips_total": 9,
+      "ocr_tier3_roi_rechecks_total": 9,
+      "quality_status": "UNSCORED",
+      "total_tokens": 16964,
+      "token_saving_vs_same_batch_b0": 0.0,
+      "llm_calls_total": 60,
+      "stage_b_calls": 0,
+      "server_reported_tokens": 16964,
+      "estimated_tokens": 0,
+      "mock_simulated_tokens": 0,
+      "wake_gate_dropped_total": 0,
+      "preroute_hits_total": 0,
+      "non_llm_filtered_or_prerouted_rate": 0.0,
+      "preemptions_triggered_total": 0,
+      "slot_entry_discards_total": 0,
+      "pooled_mid_burst_chat_ttft_p50_ms": 338,
+      "pooled_mid_burst_chat_ttft_values_ms": [
+        201,
+        208,
+        325,
+        338,
+        347,
+        420,
+        1717
+      ],
+      "drain_p50_ms": 4615,
+      "background_starvation_total": 0,
+      "by_archetype": {
+        "casual_peer": {
+          "windows": 2,
+          "signals": 13,
+          "live_images": 4,
+          "live_audios": 1,
+          "llm_calls_total": 17,
+          "total_tokens": 3759,
+          "token_saving_vs_same_archetype_b0": 0.0
+        },
+        "college_notice": {
+          "windows": 2,
+          "signals": 15,
+          "live_images": 8,
+          "live_audios": 0,
+          "llm_calls_total": 19,
+          "total_tokens": 4887,
+          "token_saving_vs_same_archetype_b0": 0.0
+        },
+        "research_lab": {
+          "windows": 2,
+          "signals": 15,
+          "live_images": 8,
+          "live_audios": 0,
+          "llm_calls_total": 19,
+          "total_tokens": 4632,
+          "token_saving_vs_same_archetype_b0": 0.0
+        },
+        "teaching_ta": {
+          "windows": 1,
+          "signals": 3,
+          "live_images": 3,
+          "live_audios": 0,
+          "llm_calls_total": 5,
+          "total_tokens": 3686,
+          "token_saving_vs_same_archetype_b0": 0.0
+        }
+      }
+    },
+    "A-v23-m3": {
+      "windows": 7,
+      "total_signals": 46,
+      "total_live_images": 23,
+      "total_live_audios": 1,
+      "perception_calls_total": 25,
+      "ocr_tier1_sha_skips_total": 0,
+      "ocr_tier2_text_skips_total": 9,
+      "ocr_tier3_roi_rechecks_total": 9,
+      "quality_status": "UNSCORED",
+      "total_tokens": 7185,
+      "token_saving_vs_same_batch_b0": 0.576456,
+      "llm_calls_total": 18,
+      "stage_b_calls": 6,
+      "server_reported_tokens": 6246,
+      "estimated_tokens": 939,
+      "mock_simulated_tokens": 0,
+      "wake_gate_dropped_total": 37,
+      "preroute_hits_total": 1,
+      "non_llm_filtered_or_prerouted_rate": 0.8261,
+      "preemptions_triggered_total": 2,
+      "slot_entry_discards_total": 0,
+      "pooled_mid_burst_chat_ttft_p50_ms": 183,
+      "pooled_mid_burst_chat_ttft_values_ms": [
+        134,
+        174,
+        180,
+        183,
+        191,
+        419,
+        495
+      ],
+      "drain_p50_ms": 2605,
+      "background_starvation_total": 0,
+      "by_archetype": {
+        "casual_peer": {
+          "windows": 2,
+          "signals": 13,
+          "live_images": 4,
+          "live_audios": 1,
+          "llm_calls_total": 5,
+          "total_tokens": 1748,
+          "token_saving_vs_same_archetype_b0": 0.534983
+        },
+        "college_notice": {
+          "windows": 2,
+          "signals": 15,
+          "live_images": 8,
+          "live_audios": 0,
+          "llm_calls_total": 7,
+          "total_tokens": 2579,
+          "token_saving_vs_same_archetype_b0": 0.472273
+        },
+        "research_lab": {
+          "windows": 2,
+          "signals": 15,
+          "live_images": 8,
+          "live_audios": 0,
+          "llm_calls_total": 3,
+          "total_tokens": 830,
+          "token_saving_vs_same_archetype_b0": 0.820812
+        },
+        "teaching_ta": {
+          "windows": 1,
+          "signals": 3,
+          "live_images": 3,
+          "live_audios": 0,
+          "llm_calls_total": 3,
+          "total_tokens": 2028,
+          "token_saving_vs_same_archetype_b0": 0.44981
+        }
+      }
+    }
+  }
+}

@@ -18,5 +18,10 @@
     "metadata": "metadata_batch5_wechat_burst_v1.json",
     "updated_at_utc": "2026-12-26T13:43:54.439544+00:00",
     "git_commit": "4ad851cdec1e5daa9eb1106e795597b3aaa3deab"
+  },
+  "batch6_wechat_group_v1": {
+    "metadata": "metadata_batch6_wechat_group_v1.json",
+    "updated_at_utc": "2026-12-26T15:18:55.315136+00:00",
+    "git_commit": "2dd9692ea8fe0686f4b19e77a8b2f1a28ed97d0f"
   }
 }
