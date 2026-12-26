@@ -11,6 +11,7 @@ import statistics
 import subprocess
 import sys
 import time
+from contextlib import ExitStack, closing
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -260,6 +261,8 @@ class ReplayVariant:
     enable_query_memory_view: bool
     enable_slot_entry_freshness: bool = False
     enable_structured_digest: bool = False
+    runtime_engine: str = "python"
+    go_daemon_url: str | None = None
 
 
 async def run_replay(
@@ -275,14 +278,20 @@ async def run_replay(
     *, perception_mode: str | None = None, enable_query_memory_view: bool = True,
     enable_slot_entry_freshness: bool = True,
     enable_structured_digest: bool = True,
+    runtime_engine: str = "python", go_daemon_url: str | None = None,
 ) -> ReplayReport:
     if isinstance(policy_mode, ReplayVariant):
+        if runtime_engine == "python":
+            runtime_engine = policy_mode.runtime_engine
+        go_daemon_url = go_daemon_url or policy_mode.go_daemon_url
         enable_policy_prerouting = policy_mode.enable_policy_prerouting
         enable_urgent_short_path = policy_mode.enable_urgent_short_path
         enable_query_memory_view = policy_mode.enable_query_memory_view
         enable_slot_entry_freshness = policy_mode.enable_slot_entry_freshness
         enable_structured_digest = policy_mode.enable_structured_digest
         policy_mode = policy_mode.policy_mode
+    if runtime_engine not in ("python", "go"):
+        raise ValueError(f"Unknown runtime_engine: {runtime_engine}")
     _validate_perception_mode(perception_mode)
     bundle = preloaded_bundle or load_trace_bundle(
         trace_dir, live_perception, ablation=ablation, use_source_priors=use_source_priors,
@@ -293,7 +302,7 @@ async def run_replay(
         _require_live_records(events, perception_results)
     trace_id = str(manifest.get("trace_id", Path(trace_dir).name))
     speed = 1.0 if backend_kind == "openai" and speedup == 10.0 else max(0.1, speedup)
-    store = SQLiteStore(db_path)
+    resources = ExitStack()
     started = time.monotonic()
     samples = []
     tasks = []
@@ -305,16 +314,41 @@ async def run_replay(
     async def sample():
         while True:
             usage = resource.getrusage(resource.RUSAGE_SELF)
-            samples.append({"at_ms": clock(), "queue_depth": len(gateway._waiters),
-                            "active": gateway._active_total, "cpu_seconds": time.process_time() - cpu_start,
+            queued, active = runtime.queue_state()
+            samples.append({"at_ms": clock(), "queue_depth": queued,
+                            "active": active, "cpu_seconds": time.process_time() - cpu_start,
                             "peak_rss_bytes": usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)})
             await asyncio.sleep(sample_interval_ms / 1000 / speed)
 
     try:
-        backend = build_backend(backend_kind, model_id, base_url, api_key, speed, backend_profile)
-        gateway = PriorityModelGateway(backend, store, concurrency, policy_mode != "direct", preempt_mode, clock)
+        initial, policy = _initial(manifest), _policy(manifest)
+        if runtime_engine == "go":
+            from pa.go_bridge import GoDaemonProcess, GoPriorityGatewayProxy, GoSQLiteStoreProxy
+
+            daemon = resources.enter_context(GoDaemonProcess(
+                db_path, backend=backend_kind, model=model_id, upstream_url=base_url, api_key=api_key,
+                speedup=speed, backend_profile=backend_profile, concurrency=concurrency, daemon_url=go_daemon_url,
+            ))
+            if daemon.health["backend_kind"] != backend_kind:
+                raise ValueError("Go daemon backend does not match the requested backend_kind")
+            if model_id and model_id != daemon.health["model_id"]:
+                raise ValueError("Go daemon model does not match the requested model_id")
+            model_id = daemon.health["model_id"]
+            run = daemon.client.request("POST", "/v1/runs", {
+                "session_mode": "fresh", "concurrency": concurrency, "policy_mode": policy_mode,
+                "speedup": speed, "reserve_foreground_slot": policy_mode != "direct",
+                "initial_policy": asdict(policy) if policy else None,
+            })
+            store = resources.enter_context(closing(GoSQLiteStoreProxy(daemon.client, run["run_id"])))
+            gateway = GoPriorityGatewayProxy(daemon.client, store.run_id, concurrency, policy_mode != "direct",
+                                             preempt_mode, enable_slot_entry_freshness=enable_slot_entry_freshness)
+        else:
+            store = resources.enter_context(closing(SQLiteStore(db_path)))
+            backend = build_backend(backend_kind, model_id, base_url, api_key, speed, backend_profile)
+            model_id = backend.model_id
+            gateway = PriorityModelGateway(backend, store, concurrency, policy_mode != "direct", preempt_mode, clock)
         runtime = PersonalAgentRuntime(
-            policy_mode, gateway, store, clock, store.run_id, _initial(manifest), _policy(manifest),
+            policy_mode, gateway, store, clock, store.run_id, initial, policy,
             window_ms, speed, semantic_mode, use_llm_policy_compiler, conformal_alpha,
             max_context_tokens, max_wait_s, ablation, use_source_priors, preempt_mode,
             enable_policy_prerouting=enable_policy_prerouting,
@@ -323,7 +357,7 @@ async def run_replay(
             enable_slot_entry_freshness=enable_slot_entry_freshness,
             enable_structured_digest=enable_structured_digest,
         )
-        config = dict(speedup=speed, window_ms=window_ms, semantic_mode=runtime.semantic_mode,
+        config = dict(runtime_engine=runtime_engine, speedup=speed, window_ms=window_ms, semantic_mode=runtime.semantic_mode,
                       perception_mode=perception_mode or "auto",
                       preempt_mode=gateway.preempt_mode, conformal_alpha=conformal_alpha,
                       calibration_source=runtime.wake_gate.calibration_source, tau_drop=runtime.wake_gate.tau_drop,
@@ -336,13 +370,15 @@ async def run_replay(
                       use_source_priors=runtime.use_source_priors, use_llm_policy_compiler=use_llm_policy_compiler,
                       backend_profile=backend_profile if backend_kind == "openai" else "mock",
                       capabilities=asdict(gateway.capabilities))
-        metadata = RunMetadata(store.run_id, trace_id, runtime.policy_mode, concurrency, backend.model_id,
+        metadata = RunMetadata(store.run_id, trace_id, runtime.policy_mode, concurrency, model_id,
                                backend_kind, git_commit, dataset_hash or manifest.get("sha256", ""),
                                json.dumps(config, sort_keys=True), datetime.now(timezone.utc).isoformat())
         store.save_run_metadata(metadata)
         # Stable order for equal timestamps: all ready observations, then foreground arrivals.
         arrivals = [(e.ready_time_ms, e) for e in events] + [(q.at_ms, q) for q in chats]
         arrivals.sort(key=lambda pair: pair[0])
+        if runtime_engine == "go":
+            gateway.current_utilization()  # Start the daemon's run clock after seeding.
         started = time.monotonic()
         cpu_start = time.process_time()
         sampler = asyncio.create_task(sample()) if sample_interval_ms else None
@@ -371,7 +407,7 @@ async def run_replay(
         outbox = store.list_outbox()
         # The only file reader of evaluation labels is the post-run scorer.
         gold = supplied_gold if supplied_gold is not None else evaluator.load_gold(trace_dir)
-        report = _evaluate_run(trace_id, runtime.policy_mode, concurrency, backend.model_id,
+        report = _evaluate_run(trace_id, runtime.policy_mode, concurrency, model_id,
                                runtime, gateway, usages, outbox, gold, perception_results)
         report.metadata = {**asdict(metadata), "config": config}
         if sampler:
@@ -396,16 +432,18 @@ async def run_replay(
             if not task.done():
                 task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        store.close()
+        resources.close()
 
 
 async def run_stress_test(intensity="smoke_60s", policy_mode="matter", stress_root="benchmarks/stress",
                           sample_interval_ms=250, enable_policy_prerouting: bool = False,
-                          enable_urgent_short_path: bool = False, **kwargs):
+                          enable_urgent_short_path: bool = False, runtime_engine: str = "python",
+                          go_daemon_url: str | None = None, **kwargs):
     if sample_interval_ms <= 0:
         raise ValueError("Sampling interval must be positive")
     path = Path(stress_root) / ("stress_" + intensity.removeprefix("stress_"))
     return await run_replay(path, policy_mode, sample_interval_ms=sample_interval_ms,
+                            runtime_engine=runtime_engine, go_daemon_url=go_daemon_url,
                             enable_policy_prerouting=enable_policy_prerouting,
                             enable_urgent_short_path=enable_urgent_short_path, **kwargs)
 

@@ -14,7 +14,7 @@ import random
 import subprocess
 import sys
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from importlib import import_module
 from pathlib import Path
@@ -59,6 +59,7 @@ def sanitize_endpoint_models(value):
 
 def build_plan(args: argparse.Namespace) -> dict:
     plan = v22.build_plan(args)
+    plan["runtime_engine"] = args.runtime_engine
     for name, batch in plan["selected_batches"].items():
         batch["variants"] = args.variants
         # The separate oracle control consumes the supplied observations, never an event-ID lookup.
@@ -97,6 +98,7 @@ async def execute_scored_trace_set(
         raise ValueError("real_asr requires perception_mode='live'")
     rows = []
     completed = set()
+    runtime_engine = backend_cfg.get("runtime_engine", "python")
     if out_jsonl.is_file():
         for line in out_jsonl.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -105,6 +107,7 @@ async def execute_scored_trace_set(
             if (rec.get("perception_mode") != perception_mode or rec.get("git_commit") != commit
                     or rec.get("share_audio_sha_cache") != share_audio_sha_cache
                     or rec["metadata"]["backend_kind"] != backend_cfg["backend_kind"]
+                    or rec["metadata"]["config"].get("runtime_engine", "python") != runtime_engine
                     or rec["model_id"] != backend_cfg["model_id"]):
                 raise ValueError(f"Incompatible existing runs in {out_jsonl.name}")
             rows.append(rec)
@@ -186,23 +189,29 @@ async def async_main(args: argparse.Namespace) -> None:
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     sources = [*sorted((ROOT / "src/pa").glob("*.py")), Path(__file__).resolve(),
                Path(v22.__file__).resolve(), DEFAULT_CALIBRATION_ARTIFACT]
+    if args.runtime_engine == "go":
+        daemon = ROOT / "go-daemon"
+        sources.extend([daemon / "go.mod", daemon / "go.sum", *sorted(daemon.rglob("*.go"))])
     endpoint_models, warmup = None, []
     if args.backend == "openai":
         endpoint_models = sanitize_endpoint_models(v22.probe_vllm_endpoint(args.base_url))
         warmup = await v22.warmup_triton(args.base_url, args.model)
 
     public_args = vars(args).copy()
+    public_args.pop("go_daemon_url")  # Local socket paths can contain private directory names.
     for key in ("out_dir", "public_streams_dir"):
         if public_args[key]:
             public_args[key] = Path(public_args[key]).name
     write_batch_metadata(out, args.batch, {
         "experiment_version": "v2.3", "git_commit": commit, "git_clean": not dirty,
+        "runtime_engine": args.runtime_engine,
         "platform": platform.platform(), "args": public_args, "plan": plan,
         "endpoint_models": endpoint_models, "warmup": warmup,
         "source_sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
         "updated_at_utc": datetime.now(timezone.utc).isoformat(),
     })
-    backend_cfg = dict(backend_kind=args.backend, model_id=args.model, base_url=args.base_url,
+    backend_cfg = dict(runtime_engine=args.runtime_engine, go_daemon_url=args.go_daemon_url,
+                       backend_kind=args.backend, model_id=args.model, base_url=args.base_url,
                        backend_profile="vllm", api_key=os.getenv("PA_API_KEY", "EMPTY"), speedup=args.speedup)
     for name, batch in batches.items():
         if name == "batch1_public_windows":
@@ -213,8 +222,11 @@ async def async_main(args: argparse.Namespace) -> None:
             # Public windows share the same variants while retaining StreamBench's private cost log.
             previous = streambench.METHODS
             try:
-                streambench.METHODS = {name: (spec, spec.enable_policy_prerouting)
-                                       for name, spec in VARIANT_SPECS.items()}
+                streambench.METHODS = {
+                    name: (replace(spec, runtime_engine=args.runtime_engine, go_daemon_url=args.go_daemon_url),
+                           spec.enable_policy_prerouting)
+                    for name, spec in VARIANT_SPECS.items()
+                }
                 await streambench.replay_streams(streams, cost_root / f"public_cost_{time.time_ns()}",
                                                 methods=args.variants, local_port=port, model=args.model)
             finally:
@@ -243,6 +255,8 @@ def main() -> None:
     p.add_argument("--batch", default=BATCHES[0], choices=("all", *BATCHES))
     p.add_argument("--variants", nargs="+", default=list(v22.VARIANT_SPECS), choices=list(VARIANT_SPECS))
     p.add_argument("--backend", choices=["mock", "openai"], default="openai")
+    p.add_argument("--runtime-engine", choices=["python", "go"], default="python")
+    p.add_argument("--go-daemon-url", help="Attach to a running Go daemon via Unix socket or loopback HTTP")
     p.add_argument("--base-url", default="http://127.0.0.1:18029/v1")
     p.add_argument("--model", default="qwen3.5-9b")
     p.add_argument("--speedup", type=float, default=1.0)

@@ -12,6 +12,17 @@ import (
 	"github.com/xiaoxiaoniu1/modelscope51-personal-agent/go-daemon/internal/types"
 )
 
+func (s *Server) saveMetadata(_ http.ResponseWriter, r *http.Request, _ *gateway.PriorityModelGateway) (any, error) {
+	var meta types.RunMetadata
+	if err := readJSON(r, &meta, "metadata"); err != nil {
+		return nil, err
+	}
+	if meta.RunID != r.PathValue("run_id") {
+		return nil, badRequest("metadata run_id does not match the current run")
+	}
+	return map[string]bool{"ok": true}, s.store.SaveRunMetadata(meta)
+}
+
 func (s *Server) event(_ http.ResponseWriter, r *http.Request, _ *gateway.PriorityModelGateway) (any, error) {
 	var event types.SignalEnvelope
 	if err := readJSON(r, &event, "event", "env"); err != nil {
@@ -89,6 +100,21 @@ func (s *Server) verify(_ http.ResponseWriter, r *http.Request, _ *gateway.Prior
 	return map[string]any{"ok": ok, "delivered": ok, "reason": reason}, err
 }
 
+func (s *Server) revoke(_ http.ResponseWriter, r *http.Request, _ *gateway.PriorityModelGateway) (any, error) {
+	var in struct {
+		MatterKey string `json:"matter_key"`
+		LatestRev int    `json:"latest_rev"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return nil, err
+	}
+	if in.MatterKey == "" || in.LatestRev < 1 {
+		return nil, badRequest("matter_key and positive latest_rev required")
+	}
+	n, err := s.store.RevokeStalePending(r.PathValue("run_id"), in.MatterKey, in.LatestRev)
+	return map[string]int{"revoked": n}, err
+}
+
 func (s *Server) status(_ http.ResponseWriter, r *http.Request, _ *gateway.PriorityModelGateway) (any, error) {
 	q := r.URL.Query()
 	id, key := r.PathValue("run_id"), q.Get("matter_key")
@@ -105,14 +131,17 @@ func (s *Server) status(_ http.ResponseWriter, r *http.Request, _ *gateway.Prior
 }
 
 func (s *Server) savePolicy(_ http.ResponseWriter, r *http.Request, g *gateway.PriorityModelGateway) (any, error) {
-	var rule types.PolicyRule
+	// A temporary initial policy at revision one has a fallback at zero.
+	// Distinguish that explicit value from a missing revision.
+	type wire types.PolicyRule
+	rule := wire{PolicyRev: -1}
 	if err := readJSON(r, &rule, "rule", "policy"); err != nil {
 		return nil, err
 	}
-	if rule.PolicyRev < 1 {
-		return nil, badRequest("positive policy_rev required")
+	if rule.PolicyRev < 0 {
+		return nil, badRequest("nonnegative policy_rev required")
 	}
-	return map[string]bool{"ok": true}, g.SavePolicy(rule)
+	return map[string]bool{"ok": true}, g.SavePolicy(types.PolicyRule(rule).WithDefaults())
 }
 
 func (s *Server) decision(_ http.ResponseWriter, r *http.Request, _ *gateway.PriorityModelGateway) (any, error) {
@@ -156,6 +185,18 @@ func (s *Server) alias(_ http.ResponseWriter, r *http.Request, _ *gateway.Priori
 	return map[string]bool{"ok": true}, nil
 }
 
+func (s *Server) resolveAlias(_ http.ResponseWriter, r *http.Request, _ *gateway.PriorityModelGateway) (any, error) {
+	alias := r.URL.Query().Get("opaque_id")
+	if alias == "" {
+		return nil, badRequest("opaque_id required")
+	}
+	raw, ok, err := s.store.ResolveOpaqueMapping(r.PathValue("run_id"), alias)
+	if !ok {
+		return map[string]any{"raw_value": nil}, err
+	}
+	return map[string]string{"raw_value": raw}, err
+}
+
 func (s *Server) usage(_ http.ResponseWriter, r *http.Request, _ *gateway.PriorityModelGateway) (any, error) {
 	var u types.UsageRecord
 	if err := readJSON(r, &u, "usage"); err != nil {
@@ -177,9 +218,25 @@ func (s *Server) matters(_ http.ResponseWriter, r *http.Request, _ *gateway.Prio
 			return nil, badRequest("invalid as_of_ms")
 		}
 	}
-	ms, err := s.store.QueryMattersAsOf(r.PathValue("run_id"), cmp.Or(q.Get("owner"), "demo-user"),
-		cmp.Or(q.Get("scope"), "group-chat"), asOf)
-	return map[string]any{"matters": ms}, err
+	id := r.PathValue("run_id")
+	owner, scope := cmp.Or(q.Get("owner"), "demo-user"), cmp.Or(q.Get("scope"), "group-chat")
+	ms, err := s.store.QueryMattersAsOf(id, owner, scope, asOf)
+	if err != nil {
+		return nil, err
+	}
+	rules, err := s.store.ListPolicies(id)
+	if err != nil {
+		return nil, err
+	}
+	var active *types.PolicyRule
+	for i := len(rules) - 1; i >= 0; i-- {
+		p := &rules[i]
+		if p.Owner == owner && (p.Scope == "*" || p.Scope == scope) && p.CreatedAtMs <= asOf && p.IsActiveAt(asOf) {
+			active = p
+			break
+		}
+	}
+	return map[string]any{"matters": ms, "policy": active}, nil
 }
 
 func (s *Server) ledger(_ http.ResponseWriter, r *http.Request, g *gateway.PriorityModelGateway) (any, error) {
@@ -206,7 +263,12 @@ func (s *Server) ledger(_ http.ResponseWriter, r *http.Request, g *gateway.Prior
 	for i, row := range rows {
 		ledger[i] = ledgerRow{usage(row), row.UncachedPromptTokens(), row.TotalTokens()}
 	}
+	var stats *types.GatewayPreemptionStats
+	if g != nil {
+		snap := g.Snapshot()
+		stats = &snap.Stats
+	}
 	decisions, err := s.store.ListDecisions(id)
 	return map[string]any{"outbox": out, "usage_ledger": ledger, "event_decisions": decisions,
-		"gateway_stats": g.Snapshot().Stats, "runs": []*types.RunMetadata{meta}}, err
+		"gateway_stats": stats, "runs": []*types.RunMetadata{meta}}, err
 }

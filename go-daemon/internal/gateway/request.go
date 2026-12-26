@@ -48,6 +48,7 @@ func DefaultRequest() GenerationRequest {
 type GenerationResult struct {
 	Text                   string               `json:"text"`
 	Usage                  types.UsageRecord    `json:"usage"`
+	Attempts               []types.UsageRecord  `json:"attempts,omitempty"`
 	WasPreemptedAndResumed bool                 `json:"was_preempted_and_resumed"`
 	PreemptCount           int                  `json:"preempt_count"`
 	RecoveryAction         types.RecoveryAction `json:"recovery_action"`

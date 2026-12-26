@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 from dataclasses import asdict
 from pathlib import Path
 
@@ -52,7 +53,7 @@ def build_parser():
     cal.add_argument("--calibration-root", default="benchmarks/calibration")
     cal.add_argument("--eval-root", default="benchmarks/blind_test")
     cal.add_argument("--traces-root", "--dev-root", default="benchmarks/traces")
-    for name in ("benchmark-preempt", "replay", "compare", "suite", "stress"):
+    for name in ("benchmark-preempt", "go-daemon", "replay", "compare", "suite", "stress"):
         p = sub.add_parser(name)
         p.add_argument("--backend", default="mock", choices=["mock", "openai"])
         p.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
@@ -60,6 +61,14 @@ def build_parser():
         p.add_argument("--model")
         p.add_argument("--api-key", default="EMPTY")
         p.add_argument("--speedup", type=float, default=10.0)
+        if name != "benchmark-preempt":
+            p.add_argument("--concurrency", type=int, default=1, choices=[1, 2])
+            p.add_argument("--db-path", default=":memory:")
+        if name == "go-daemon":
+            p.set_defaults(model="Qwen/Qwen3.5-9B")
+            p.add_argument("--addr", default="127.0.0.1:8090")
+            p.add_argument("--unix-socket", help="Listen on this Unix socket instead of TCP")
+            continue
         p.add_argument("--json", action="store_true")
         if name == "benchmark-preempt":
             p.add_argument("--stage", choices=STAGES, default="mid")
@@ -78,8 +87,8 @@ def build_parser():
                            choices=["light", "near_saturated", "overloaded", "smoke_60s"])
             p.add_argument("--stress-root", default="benchmarks/stress")
             p.add_argument("--sample-interval-ms", type=int, default=250)
-        p.add_argument("--concurrency", type=int, default=1, choices=[1, 2])
-        p.add_argument("--db-path", default=":memory:")
+        p.add_argument("--runtime-engine", choices=["python", "go"], default="python")
+        p.add_argument("--go-daemon-url", help="Attach to a running Go daemon via unix:///path or http://127.0.0.1:port")
         p.add_argument("--window-ms", type=int, default=800)
         p.add_argument("--preempt-mode", default="version_aware_resume", choices=PREEMPT_MODES)
         p.add_argument("--semantic-mode", default="hybrid", choices=["hybrid", "llm", "rule"])
@@ -124,6 +133,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "calibrate":
         _calibrate(args)
         return 0
+    if args.cmd == "go-daemon":
+        from pa.go_bridge import daemon_command
+
+        cmd = daemon_command(
+            addr=args.addr, unix_socket=args.unix_socket, db_path=args.db_path, backend=args.backend,
+            upstream_url=args.base_url, backend_profile=args.backend_profile, model=args.model,
+            api_key=args.api_key, speedup=args.speedup, concurrency=args.concurrency,
+        )
+        return os.execv(cmd[0], cmd)
     opts = dict(backend_kind=args.backend, model_id=args.model, base_url=args.base_url,
                 api_key=args.api_key, speedup=args.speedup, backend_profile=args.backend_profile)
     if args.cmd == "benchmark-preempt":
@@ -141,7 +159,8 @@ def main(argv: list[str] | None = None) -> int:
 
     inputs = dict(live_perception=args.live_perception, use_source_priors=args.use_source_priors,
                   ablation={args.ablation: True} if args.ablation else None)
-    opts.update(**inputs, concurrency=args.concurrency, db_path=args.db_path, window_ms=args.window_ms,
+    opts.update(**inputs, runtime_engine=args.runtime_engine, go_daemon_url=args.go_daemon_url,
+                concurrency=args.concurrency, db_path=args.db_path, window_ms=args.window_ms,
                 preempt_mode=args.preempt_mode, semantic_mode=args.semantic_mode,
                 use_llm_policy_compiler=args.llm_policy, conformal_alpha=args.alpha,
                 enable_policy_prerouting=args.policy_prerouting,

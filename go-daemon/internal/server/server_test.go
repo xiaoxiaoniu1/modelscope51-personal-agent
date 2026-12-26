@@ -98,6 +98,56 @@ func TestRunRPCs(t *testing.T) {
 	}
 }
 
+func TestStoreProxyEndpoints(t *testing.T) {
+	s := testServer(t)
+	id := call(t, s, "runs", "{}", 200)["run_id"].(string)
+	base := "runs/" + id + "/"
+	other := "runs/" + call(t, s, "runs", "{}", 200)["run_id"].(string) + "/"
+	meta := fmt.Sprintf(`{"run_id":%q,"trace_id":"test","config_json":"{\"runtime_engine\":\"go\"}"}`, id)
+	call(t, s, other+"metadata", meta, 400)
+	call(t, s, base+"metadata", meta, 200)
+	call(t, s, base+"aliases", `{"opaque_id":"ref#001","kind":"ref","raw_value":"private"}`, 200)
+	lookup := "aliases?opaque_id=ref%23001"
+	if got := call(t, s, other+lookup, "", 200); got["raw_value"] != nil {
+		t.Fatal(got)
+	}
+	call(t, s, base+"policies", `{}`, 400)
+	call(t, s, base+"policies", `{"policy_rev":0,"owner":"u"}`, 200)
+	call(t, s, base+"policies", `{"policy_rev":1,"owner":"u","scope":"work","expires_at_ms":10}`, 200)
+	call(t, s, base+"policies", `{"policy_rev":2,"owner":"other"}`, 200)
+	call(t, s, base+"matters/commit", `{"entry":{"delivery_id":"a","owner":"u","matter_key":"task","matter_rev":1,"route":"notify"}}`, 200)
+	revoke := `{"matter_key":"task","latest_rev":2}`
+	for _, want := range []float64{1, 0} {
+		if got := call(t, s, base+"outbox/revoke_stale_pending", revoke, 200); got["revoked"] != want {
+			t.Fatal(got)
+		}
+	}
+
+	// Historical reads after daemon restart do not need a scheduler.
+	s = NewServer(s.store, s.backend, s.cfg)
+	if got := call(t, s, "runs", "", 200)["runs"].([]any); len(got) != 2 {
+		t.Fatal(got)
+	}
+	got := call(t, s, base+"metadata", "", 200)["metadata"].(map[string]any)
+	if got["trace_id"] != "test" || got["config_json"] != `{"runtime_engine":"go"}` {
+		t.Fatal(got)
+	}
+	if got := call(t, s, base+lookup, "", 200); got["raw_value"] != "private" {
+		t.Fatal(got)
+	}
+	for query, want := range map[string]float64{"scope=work&as_of_ms=10": 1, "scope=work&as_of_ms=11": 0, "scope=home&as_of_ms=10": 0} {
+		q := call(t, s, base+"matters?owner=u&"+query, "", 200)
+		if q["policy"].(map[string]any)["policy_rev"] != want {
+			t.Fatal(q)
+		}
+	}
+	out := call(t, s, base+"ledger", "", 200)["outbox"].([]any)
+	if len(out) != 1 || out[0].(map[string]any)["status"] != "revoked" {
+		t.Fatal(out)
+	}
+	call(t, s, base+"gateway/utilization", "", 404)
+}
+
 func TestOutboxAndMatters(t *testing.T) {
 	s := testServer(t)
 	id := call(t, s, "runs", `{"initial_policy":{"policy_rev":1,"owner":"u","default_action":"notify"},
@@ -188,6 +238,31 @@ func TestInteractiveValidation(t *testing.T) {
 	if len(lines) != 2 || json.Unmarshal([]byte(lines[1]), &result) != nil || result["type"] != "result" ||
 		result["result"].(map[string]any)["text"] != "new" || result["result"].(map[string]any)["bound_matter_rev"] != 2.0 {
 		t.Fatal(lines)
+	}
+}
+
+func TestInteractiveValidationCannotReviveCancelledMatter(t *testing.T) {
+	s := testServer(t)
+	id := call(t, s, "runs", `{"initial_matters":[{"matter_key":"task","rev":2,"status":"cancelled"}]}`, 200)["run_id"].(string)
+	base := "runs/" + id + "/"
+	w := replyingRecorder{httptest.NewRecorder(), func(line []byte) {
+		var frame struct {
+			ID string `json:"validation_id"`
+		}
+		if err := json.Unmarshal(line, &frame); err != nil {
+			t.Fatal(err)
+		}
+		call(t, s, base+"gateway/validate", fmt.Sprintf(`{"validation_id":%q,"decision":{"action":"resume"}}`, frame.ID), 200)
+	}}
+	s.ServeHTTP(w, httptest.NewRequest("POST", "/v1/"+base+"generate", strings.NewReader(
+		`{"request_id":"queued","bound_matter_key":"task","bound_matter_rev":1,
+		"interactive_validation":true,"validate_against_store":true}`)))
+	if !strings.Contains(w.Body.String(), `"type":"validate"`) || !strings.Contains(w.Body.String(), `"status":"skipped_before_exec"`) {
+		t.Fatal(w.Body.String())
+	}
+	ledger := call(t, s, base+"ledger", "", 200)
+	if len(ledger["usage_ledger"].([]any)) != 0 || ledger["gateway_stats"].(map[string]any)["slot_entry_discards"] != 1.0 {
+		t.Fatal(ledger)
 	}
 }
 

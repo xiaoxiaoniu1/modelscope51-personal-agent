@@ -23,9 +23,6 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request, g *gateway.Prio
 	if !req.InteractiveValidation {
 		return g.Execute(r.Context(), req)
 	}
-	if req.ValidateAgainstStore {
-		return nil, badRequest("choose one validation method")
-	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	w.Header().Set("Content-Type", "application/x-ndjson")

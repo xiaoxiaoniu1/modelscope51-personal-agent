@@ -248,7 +248,8 @@ class PersonalAgentRuntime:
             preempt_mode = "none"
         elif a.no_version_aware_recovery and preempt_mode == "version_aware_resume":
             preempt_mode = "prefix_resume"
-        if isinstance(gateway, PriorityModelGateway):
+        self._priority_gateway = hasattr(gateway, "inherit_priority")
+        if self._priority_gateway:
             gateway.preempt_mode = preempt_mode
             gateway.enable_slot_entry_freshness = self.enable_slot_entry_freshness
             if policy_mode == "direct":
@@ -343,10 +344,10 @@ class PersonalAgentRuntime:
                           system_prompt=f"[{self.store.run_id}/{req.request_id}] " + req.system_prompt)
         kwargs["respect_priority"] = self.policy_mode != "direct"
         track = backfill or req.purpose == "semantic_extract"
-        if track and isinstance(self.gateway, PriorityModelGateway):
+        if track and self._priority_gateway:
             kwargs["on_usage"] = self._track_usage
         result = await self.gateway.execute(req, **kwargs)
-        if self.enable_slot_entry_freshness and isinstance(self.gateway, PriorityModelGateway):
+        if self.enable_slot_entry_freshness and self._priority_gateway:
             stats = self.gateway.stats
             self.metrics.slot_entry_discards = stats.slot_entry_discards
             self.metrics.slot_entry_reroutes = stats.slot_entry_reroutes
@@ -763,7 +764,7 @@ class PersonalAgentRuntime:
         if not tasks:
             return None, None, False
         start = self.now_ms()
-        boost = self.gateway.inherit_priority(tasks) if isinstance(self.gateway, PriorityModelGateway) else nullcontext()
+        boost = self.gateway.inherit_priority(tasks) if self._priority_gateway else nullcontext()
         with boost:
             try:
                 # A timeout cancels only this wait, never the shared extraction.
@@ -1221,6 +1222,11 @@ class PersonalAgentRuntime:
                 )
             return RecoveryDecision(RecoveryAction.RESUME, "unchanged")
 
+        # Remote admission needs the same delta and digest membership as the
+        # closure. Transient delivery keys exist only in the local view.
+        if delta is not None and delta.matter_key not in self._delivery_states:
+            validate.delta = delta
+        validate.digest_items = batch
         return validate
 
     async def _settle_and_dispatch_matter(self, key, ready_ms):
@@ -1282,10 +1288,16 @@ class PersonalAgentRuntime:
             return True
         return delta.matter_key.startswith(("incident:", "urgent:")) and len(delta.new_summary.strip()) >= 8
 
+    def queue_state(self) -> tuple[int, int]:
+        if hasattr(self.gateway, "queue_state"):
+            return self.gateway.queue_state()
+        return len(self.gateway._waiters), self.gateway._active_total
+
     async def _dispatch_matter(self, delta: MatterDelta, rule: PolicyRule, *, backfill: bool = False) -> bool:
         key = delta.matter_key
         if self.enable_urgent_short_path and not backfill and not self.ablation.no_outbox_recheck:
-            slot_contended = self.gateway._active_total >= self.gateway.concurrency or len(self.gateway._waiters) > 0
+            queued, active = self.queue_state()
+            slot_contended = active >= self.gateway.concurrency or queued > 0
             state = self._state(key)
             if slot_contended and self._can_send_short_notice(state, delta, rule):
                 content = self._format_short_urgent_notice(state, delta)

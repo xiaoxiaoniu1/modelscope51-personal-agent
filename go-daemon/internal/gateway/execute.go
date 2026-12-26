@@ -54,6 +54,7 @@ func (g *PriorityModelGateway) Execute(ctx context.Context, req GenerationReques
 	}
 	slack -= g.estimator.PredictMs(EstimateTokens(req.SystemPrompt)+EstimateTokens(req.UserPrompt), min(req.MaxTokens, 64))
 	var last *PreemptedStreamError
+	var attempts []types.UsageRecord
 	submitted := since
 	for count := 0; ; count++ {
 		w, err := g.acquire(ctx, req, since, slack)
@@ -61,7 +62,13 @@ func (g *PriorityModelGateway) Execute(ctx context.Context, req GenerationReques
 			return res, err
 		}
 		res, last, err = g.runSlot(ctx, w, &req, submitted, firstAttempt+count, count, last)
+		// A rejected retry returns the last partial usage again. Only report
+		// attempts that ran, including the one that yielded the slot.
+		if !res.DiscardedOrRerouted && (count > 0 || last != nil) {
+			attempts = append(attempts, res.Usage)
+		}
 		if err != nil || last == nil {
+			res.Attempts = attempts
 			return res, err
 		}
 		submitted = g.cfg.NowMs()
@@ -90,14 +97,22 @@ func (g *PriorityModelGateway) decide(req *GenerationRequest, last *PreemptedStr
 		switch {
 		case req.HardExpiresAtMs != nil && now > *req.HardExpiresAtMs:
 			d.Action = types.RecoveryDiscard
-		case req.Validator != nil:
-			d = req.Validator(*req, partial, now)
 		case req.ValidateAgainstStore && req.BoundMatterKey != "":
 			var err error
 			d, err = g.validateStore(req, now)
 			if err != nil {
 				return d, err
 			}
+			// Let the runtime update its mutable evidence and digest buffers at
+			// admission. A callback cannot revive a store-rejected generation.
+			if req.Validator != nil {
+				live := req.Validator(*req, partial, now)
+				if d.Action != types.RecoveryDiscard && d.Action != types.RecoveryReroute && live.Action != types.RecoveryResume {
+					d = live
+				}
+			}
+		case req.Validator != nil:
+			d = req.Validator(*req, partial, now)
 		case !initial && req.DeadlineMs != nil && now > *req.DeadlineMs:
 			d.Action = types.RecoveryDiscard
 		}

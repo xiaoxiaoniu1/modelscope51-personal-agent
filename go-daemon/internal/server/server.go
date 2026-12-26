@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/xiaoxiaoniu1/modelscope51-personal-agent/go-daemon/internal/gateway"
 	"github.com/xiaoxiaoniu1/modelscope51-personal-agent/go-daemon/internal/policy"
@@ -40,12 +41,21 @@ func NewServer(db *store.Store, backend gateway.Backend, cfg Config) *Server {
 		runs: make(map[string]*gateway.PriorityModelGateway)}
 	s.mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "engine": "go-daemon",
-			"concurrency": cfg.Concurrency, "model_id": cfg.ModelID})
+			"concurrency": cfg.Concurrency, "model_id": cfg.ModelID, "backend_kind": cfg.BackendKind})
 	})
 	s.mux.HandleFunc("POST /v1/runs", func(w http.ResponseWriter, r *http.Request) {
 		id, err := s.initRun(r)
 		respond(w, map[string]string{"run_id": id}, err)
 	})
+	s.mux.HandleFunc("GET /v1/runs", func(w http.ResponseWriter, _ *http.Request) {
+		rows, err := s.store.ListAllRuns()
+		respond(w, map[string]any{"runs": rows}, err)
+	})
+	s.mux.HandleFunc("GET /v1/runs/{run_id}/metadata", func(w http.ResponseWriter, r *http.Request) {
+		meta, err := s.store.GetRunMetadata(r.PathValue("run_id"))
+		respond(w, map[string]any{"metadata": meta}, err)
+	})
+	s.run("POST /v1/runs/{run_id}/metadata", s.saveMetadata)
 	s.run("POST /v1/runs/{run_id}/gateway/config", s.configure)
 	s.run("GET /v1/runs/{run_id}/gateway/utilization", func(_ http.ResponseWriter, _ *http.Request, g *gateway.PriorityModelGateway) (any, error) {
 		return g.Snapshot(), nil
@@ -56,13 +66,15 @@ func NewServer(db *store.Store, backend gateway.Backend, cfg Config) *Server {
 	s.run("POST /v1/runs/{run_id}/events/record_if_new", s.event)
 	s.run("POST /v1/runs/{run_id}/matters/commit", s.commit)
 	s.run("POST /v1/runs/{run_id}/outbox/verify_and_deliver", s.verify)
-	s.run("GET /v1/runs/{run_id}/outbox/status", s.status)
+	s.run("POST /v1/runs/{run_id}/outbox/revoke_stale_pending", s.revoke)
+	s.read("GET /v1/runs/{run_id}/outbox/status", s.status)
 	s.run("POST /v1/runs/{run_id}/policies", s.savePolicy)
 	s.run("POST /v1/runs/{run_id}/decisions", s.decision)
 	s.run("POST /v1/runs/{run_id}/aliases", s.alias)
+	s.read("GET /v1/runs/{run_id}/aliases", s.resolveAlias)
 	s.run("POST /v1/runs/{run_id}/usage", s.usage)
-	s.run("GET /v1/runs/{run_id}/matters", s.matters)
-	s.run("GET /v1/runs/{run_id}/ledger", s.ledger)
+	s.read("GET /v1/runs/{run_id}/matters", s.matters)
+	s.read("GET /v1/runs/{run_id}/ledger", s.ledger)
 	return s
 }
 
@@ -71,11 +83,29 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.Serve
 type runHandler func(http.ResponseWriter, *http.Request, *gateway.PriorityModelGateway) (any, error)
 
 func (s *Server) run(pattern string, fn runHandler) {
+	s.registerRun(pattern, fn, false)
+}
+
+// Historical reads must not resume a scheduler or rewrite its run metadata.
+func (s *Server) read(pattern string, fn runHandler) {
+	s.registerRun(pattern, fn, true)
+}
+
+func (s *Server) registerRun(pattern string, fn runHandler, allowHistorical bool) {
 	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		s.mu.RLock()
 		g := s.runs[r.PathValue("run_id")]
 		s.mu.RUnlock()
-		if g == nil {
+		known := g != nil
+		if !known && allowHistorical {
+			meta, err := s.store.GetRunMetadata(r.PathValue("run_id"))
+			if err != nil {
+				respond(w, nil, err)
+				return
+			}
+			known = meta != nil
+		}
+		if !known {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown run_id"})
 			return
 		}
@@ -145,6 +175,7 @@ type runRequest struct {
 	SessionMode              string              `json:"session_mode"`
 	PolicyMode               string              `json:"policy_mode"`
 	Concurrency              *int                `json:"concurrency"`
+	Speedup                  float64             `json:"speedup"`
 	ReserveForegroundSlot    bool                `json:"reserve_foreground_slot"`
 	PreemptMode              string              `json:"preempt_mode"`
 	EnableSlotEntryFreshness *bool               `json:"enable_slot_entry_freshness"`
@@ -263,7 +294,20 @@ func (s *Server) initRun(r *http.Request) (string, error) {
 			}
 		}
 	}
-	g, err := gateway.NewPriorityModelGateway(s.backend, s.store, cfg)
+	backend := s.backend
+	if in.Speedup > 0 {
+		// Replay starts with a utilization probe after Python has seeded the
+		// run. Exclude setup time from TTLs, deadlines and chat timestamps.
+		start := sync.OnceValue(time.Now)
+		speed := in.Speedup
+		cfg.NowMs = func() int64 { return int64(time.Since(start()).Seconds() * 1000 * speed) }
+		if mock, ok := backend.(*gateway.MockBackend); ok {
+			local := *mock
+			local.Speedup = speed
+			backend = &local
+		}
+	}
+	g, err := gateway.NewPriorityModelGateway(backend, s.store, cfg)
 	if err != nil {
 		return "", err
 	}
@@ -276,14 +320,15 @@ func (s *Server) configure(_ http.ResponseWriter, r *http.Request, g *gateway.Pr
 		Mode      string `json:"preempt_mode"`
 		Freshness *bool  `json:"enable_slot_entry_freshness"`
 		Slots     *int   `json:"max_background_slots"`
+		MaxWait   *int64 `json:"max_bg_wait_ms"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		return nil, err
 	}
-	if err := g.Configure(in.Mode, in.Freshness, in.Slots); err != nil {
+	if err := g.Configure(in.Mode, in.Freshness, in.Slots, in.MaxWait); err != nil {
 		return nil, badRequest(err.Error())
 	}
-	return map[string]bool{"ok": true}, nil
+	return map[string]any{"ok": true, "capabilities": g.Capabilities()}, nil
 }
 
 func (s *Server) boost(_ http.ResponseWriter, r *http.Request, g *gateway.PriorityModelGateway) (any, error) {

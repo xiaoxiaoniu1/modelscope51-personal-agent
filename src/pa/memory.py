@@ -221,6 +221,17 @@ class ReadOnlyMemoryView:
         if q.max_tokens < 0:
             raise ValueError("Memory token budget must be nonnegative")
         at = q.as_of_ms if q.as_of_ms is not None else time.time_ns() // 1_000_000
+        if hasattr(self.store, "query_memory_as_of"):
+            matters, policy = self.store.query_memory_as_of(q.owner, q.scope, at)
+        else:
+            matters, policy = self._query_sqlite(q, at)
+        line = ""
+        policy_rev = policy["policy_rev"] if policy else None
+        if policy:
+            line = f"[policy_rev={policy_rev}] {policy['default_action']} {policy['raw_instruction']}"
+        return pack_working_memory(q, matters, self.tokenizer, policy_line=line, policy_rev=policy_rev, local=True)
+
+    def _query_sqlite(self, q: MemoryQuery, at: int):
         args = (self.store.run_id, q.owner, q.scope, at)
         conn = self.store.conn
         policy = conn.execute("""
@@ -245,10 +256,6 @@ class ReadOnlyMemoryView:
             ORDER BY updated_at_ms DESC, rev DESC, matter_key
         """, args)
 
-        line = ""
-        policy_rev = policy["policy_rev"] if policy else None
-        if policy:
-            line = f"[policy_rev={policy_rev}] {policy['default_action']} {policy['raw_instruction']}"
         matters = []
         for row in rows:
             fields = dict(row)
@@ -259,4 +266,4 @@ class ReadOnlyMemoryView:
             if pending:
                 state.pending_conflict = pending[1]
             matters.append(state)
-        return pack_working_memory(q, matters, self.tokenizer, policy_line=line, policy_rev=policy_rev, local=True)
+        return matters, policy

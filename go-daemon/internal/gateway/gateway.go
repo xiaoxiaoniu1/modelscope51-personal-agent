@@ -39,6 +39,7 @@ type Snapshot struct {
 	Utilization float64                      `json:"utilization"`
 	ActiveTotal int                          `json:"active_total"`
 	QueuedBg    int                          `json:"queued_bg"`
+	QueuedTotal int                          `json:"queued_total"`
 	Stats       types.GatewayPreemptionStats `json:"stats"`
 }
 
@@ -151,12 +152,17 @@ func NewPriorityModelGateway(b Backend, s *store.Store, cfg Config) (*PriorityMo
 	}, nil
 }
 
-func (g *PriorityModelGateway) Configure(mode string, freshness *bool, maxBackgroundSlots *int) error {
+func (g *PriorityModelGateway) Capabilities() types.BackendCapabilities { return g.caps }
+
+func (g *PriorityModelGateway) Configure(mode string, freshness *bool, maxBackgroundSlots *int, maxBgWaitMs *int64) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	next := g.cfg
 	if mode != "" {
 		next.PreemptMode = mode
+	}
+	if maxBgWaitMs != nil {
+		next.MaxBgWaitMs = *maxBgWaitMs
 	}
 	if err := next.Validate(); err != nil {
 		return err
@@ -168,10 +174,13 @@ func (g *PriorityModelGateway) Configure(mode string, freshness *bool, maxBackgr
 		g.maxBackgroundSlots = *maxBackgroundSlots
 	}
 	g.cfg.PreemptMode = next.PreemptMode
+	g.cfg.MaxBgWaitMs = next.MaxBgWaitMs
 	if freshness != nil {
 		g.cfg.EnableSlotEntryFreshness = *freshness
 	}
-	g.wake()
+	if len(g.queue) > 0 {
+		g.wake()
+	}
 	return nil
 }
 
@@ -185,7 +194,7 @@ func (g *PriorityModelGateway) Snapshot() Snapshot {
 		}
 	}
 	rho := g.estimator.RollingUtilization(g.cfg.NowMs(), g.cfg.Concurrency, queued+g.activeBg, 3000)
-	return Snapshot{rho, len(g.active), queued, g.stats}
+	return Snapshot{rho, len(g.active), queued, len(g.queue), g.stats}
 }
 
 func (g *PriorityModelGateway) CurrentUtilization() float64 { return g.Snapshot().Utilization }
