@@ -1,0 +1,18 @@
+{
+  "trace_id": "wx03_cancel_reopen_badminton",
+  "split": "wechat_burst_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": false,
+  "label_origin": "wechat_skeleton_deidentified_v1:wx_q90_n11_04",
+  "duration_ms": 26500,
+  "initial_matters": [],
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "f8b8ca35519c97c10c71926465f5268261490fc1775fd9365988b54b2df23a5c",
+    "events.jsonl": "23c649dde530e686b1d912bfb625e0fc101288bd94bc8c36f8f573da367219d0",
+    "gold.json": "6c508c8da12369e2c7023878823c530c57fbf7be5f6a6e456c276a2b2d094dfe"
+  },
+  "sha256": "7e112d819561d5c59f8f131e83c4b19b05c0fea95425d8ce986abb5ad95c61a3"
+}

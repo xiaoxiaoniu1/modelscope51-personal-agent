@@ -40,8 +40,13 @@ VARIANT_SPECS["A-v23-m3"] = ReplayVariant("matter", True, True, True, True, True
 
 BATCHES = (
     "batch1_s1_s12_seed51", "batch1_parametric8", "batch1_oracle_asr_diag",
-    "batch1_public_windows", "batch2_s1_s12_seeds52_53", "batch3_stress_300s", "batch4_challenge_v1",
+    "batch1_public_windows", "batch2_s1_s12_seeds52_53", "batch3_stress_300s",
+    "batch4_challenge_v1", "batch5_wechat_burst_v1",
 )
+
+
+def discover_wechat_burst_v1() -> list[Path]:
+    return sorted(p.parent for p in (ROOT / "benchmarks/streambench/wechat_burst_v1").glob("*/manifest.json"))
 
 
 def sanitize_endpoint_models(value):
@@ -59,6 +64,19 @@ def sanitize_endpoint_models(value):
 
 def build_plan(args: argparse.Namespace) -> dict:
     plan = v22.build_plan(args)
+    if args.batch in ("all", "batch5_wechat_burst_v1"):
+        wx_paths = discover_wechat_burst_v1()
+        plan["selected_batches"]["batch5_wechat_burst_v1"] = {
+            "traces": [p.name for p in wx_paths],
+            "seeds": [51],
+            "variants": args.variants,
+            "runs": len(wx_paths) * len(args.variants),
+            "est_minutes": round(len(wx_paths) * len(args.variants) * 0.15, 1),
+        }
+        plan["total_planned_runs"] = sum(v["runs"] for v in plan["selected_batches"].values())
+        plan["total_estimated_minutes"] = round(
+            sum(v["est_minutes"] for v in plan["selected_batches"].values()), 1
+        )
     plan["runtime_engine"] = args.runtime_engine
     for name, batch in plan["selected_batches"].items():
         batch["variants"] = args.variants
@@ -238,6 +256,8 @@ async def async_main(args: argparse.Namespace) -> None:
             paths = [ROOT / "benchmarks/stress" / tid for tid in batch["traces"]]
         elif name == "batch4_challenge_v1":
             paths = v22.discover_challenge_v1()
+        elif name == "batch5_wechat_burst_v1":
+            paths = discover_wechat_burst_v1()
         else:
             paths = v22.discover_s1_s12()
         stem = batch["output"]

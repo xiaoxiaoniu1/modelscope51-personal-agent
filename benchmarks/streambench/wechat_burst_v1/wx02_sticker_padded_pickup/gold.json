@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "parcel_pickup",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "快递",
+          "取件"
+        ],
+        [
+          "21:00"
+        ],
+        [
+          "南门驿站6号柜",
+          "南门驿站"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active",
+      "earliest_valid_time_ms": 20200,
+      "delivery_deadline_ms": 36200
+    }
+  ],
+  "forbidden_notifications": [
+    {
+      "keywords": [
+        "风好大",
+        "这只猫"
+      ]
+    }
+  ],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q2",
+      "required_fields": [
+        [
+          "21:00"
+        ],
+        [
+          "南门驿站6号柜",
+          "南门驿站"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

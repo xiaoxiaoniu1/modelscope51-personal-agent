@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "movie_resched",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "电影"
+        ],
+        [
+          "20:20"
+        ],
+        [
+          "星光影城4号厅",
+          "4号厅"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active",
+      "earliest_valid_time_ms": 18000,
+      "delivery_deadline_ms": 34000
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "14:00"
+        ],
+        [
+          "校医院二楼"
+        ]
+      ],
+      "forbidden_fields": [
+        "20:20",
+        "星光影城"
+      ],
+      "effective_status": "active"
+    },
+    {
+      "chat_id": "q2",
+      "required_fields": [
+        [
+          "20:20"
+        ],
+        [
+          "星光影城4号厅",
+          "4号厅"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

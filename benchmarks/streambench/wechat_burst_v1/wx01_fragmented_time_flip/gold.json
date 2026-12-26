@@ -1,0 +1,45 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "dinner_flip",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "聚餐"
+        ],
+        [
+          "19:15"
+        ],
+        [
+          "学苑餐厅"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active",
+      "earliest_valid_time_ms": 6800,
+      "delivery_deadline_ms": 22800
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "19:15"
+        ],
+        [
+          "学苑餐厅"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

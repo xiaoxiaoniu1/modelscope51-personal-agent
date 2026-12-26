@@ -1,0 +1,33 @@
+{
+  "schema_version": 2,
+  "expected_matters": [],
+  "forbidden_notifications": [
+    {
+      "keywords": [
+        "糖水铺",
+        "双皮奶",
+        "湿地公园"
+      ]
+    }
+  ],
+  "expected_digest_items": [
+    {
+      "digest_id": "sweet_shop",
+      "required_fields": [
+        [
+          "糖水铺",
+          "双皮奶"
+        ]
+      ]
+    },
+    {
+      "digest_id": "park_walk",
+      "required_fields": [
+        [
+          "湿地公园"
+        ]
+      ]
+    }
+  ],
+  "expected_chat_answers": []
+}

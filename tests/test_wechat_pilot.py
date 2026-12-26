@@ -114,3 +114,37 @@ def test_usage2_numeric_replay_strips_all_text_and_runs_unscored(tmp_path: Path)
         assert "SECRET_PRIVATE_CHAT_TOKEN_99281" not in text
         assert "今晚19:30" not in text
         assert "wxid_fake" not in text
+
+
+def test_usage3_public_wechat_burst_v1_deterministic_and_replayable():
+    import subprocess
+    import sys
+    from pa.replay import run_replay
+
+    subprocess.run([sys.executable, str(REPO_ROOT / "scripts/build_wechat_burst_v1.py"), "--verify"], check=True)
+    suite_dir = REPO_ROOT / "benchmarks/streambench/wechat_burst_v1"
+    manifests = sorted(suite_dir.glob("*/manifest.json"))
+    assert len(manifests) == 8
+
+    # Ensure zero benchmark-leaked entities or personal identifiers in public WX01..WX08 traces.
+    forbidden = ("CA1502", "B12", "C05", "PR #412", "302会议室", "顺丰冷链", "OmniDesk", "3090", "wxid")
+    for mf in manifests:
+        for fn in ("manifest.json", "events.jsonl", "chat.jsonl", "gold.json"):
+            content = (mf.parent / fn).read_text(encoding="utf-8")
+            for bad in forbidden:
+                assert bad not in content, f"Forbidden token {bad} found in {mf.parent.name}/{fn}"
+
+    # Verify offline end-to-end replay & evaluation on a representative trace.
+    rep = asyncio.run(
+        run_replay(
+            suite_dir / "wx03_cancel_reopen_badminton",
+            "matter",
+            backend_kind="mock",
+            speedup=100.0,
+            enable_policy_prerouting=True,
+            enable_urgent_short_path=True,
+        )
+    )
+    assert rep.total_signals == 11
+    assert rep.critical_recall is not None
+

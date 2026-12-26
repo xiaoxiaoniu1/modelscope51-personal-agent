@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "expected_matters": [],
+  "forbidden_notifications": [],
+  "expected_digest_items": [
+    {
+      "digest_id": "repair_hold",
+      "required_fields": [
+        [
+          "家电维修",
+          "维修"
+        ],
+        [
+          "17:20"
+        ]
+      ]
+    }
+  ],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q2",
+      "required_fields": [
+        [
+          "17:20"
+        ],
+        [
+          "宿舍北楼204室",
+          "北楼204",
+          "宿舍北楼"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

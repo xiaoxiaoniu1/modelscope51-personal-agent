@@ -1,0 +1,18 @@
+{
+  "trace_id": "wx02_sticker_padded_pickup",
+  "split": "wechat_burst_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": false,
+  "label_origin": "wechat_skeleton_deidentified_v1:wx_q90_n11_05",
+  "duration_ms": 26900,
+  "initial_matters": [],
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "57da538a6f81bd620b20b8c3ac97e6fa304662fd9cbd1d8cc408e691820feac6",
+    "events.jsonl": "5f038b207d5dab87ffb78bbc2bea44767e0e850595706bb60a329ddd8ef6e113",
+    "gold.json": "4b71f2bb5f14455859c0f29bd5d6d88f2014fcac1cf753c2b5ecdb9e8fc6a2dc"
+  },
+  "sha256": "c969acfe6e364a98aef005adf440c716a26a6868069820a59a5fc60dab8a15d4"
+}

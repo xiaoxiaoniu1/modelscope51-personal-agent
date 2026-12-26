@@ -1,0 +1,4 @@
+{"event_id": "e0001", "source": "im:wechat", "scope": "group-chat", "modality": "text", "observed_text": "在吗", "evidence_ref": "obs://0001", "event_time_ms": 400, "ingest_time_ms": 400, "ready_time_ms": 400}
+{"event_id": "e0002", "source": "im:wechat", "scope": "group-chat", "modality": "text", "observed_text": "今晚聚餐定在18:30学苑餐厅", "evidence_ref": "obs://0002", "event_time_ms": 2600, "ingest_time_ms": 2600, "ready_time_ms": 2600}
+{"event_id": "e0003", "source": "im:wechat", "scope": "group-chat", "modality": "text", "observed_text": "等一下哈", "evidence_ref": "obs://0003", "event_time_ms": 4800, "ingest_time_ms": 4800, "ready_time_ms": 4800}
+{"event_id": "e0004", "source": "im:wechat", "scope": "group-chat", "modality": "text", "observed_text": "今晚聚餐改到19:15学苑餐厅", "evidence_ref": "obs://0004", "event_time_ms": 6800, "ingest_time_ms": 6800, "ready_time_ms": 6800}

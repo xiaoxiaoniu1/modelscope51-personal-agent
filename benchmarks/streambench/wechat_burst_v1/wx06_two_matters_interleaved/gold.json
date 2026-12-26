@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "photo_expo",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "摄影展"
+        ],
+        [
+          "10:00"
+        ],
+        [
+          "美术馆一层"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active",
+      "earliest_valid_time_ms": 400,
+      "delivery_deadline_ms": 22400
+    },
+    {
+      "matter_id": "study_session",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "读书自习",
+          "自习"
+        ],
+        [
+          "15:40"
+        ],
+        [
+          "图书馆六楼"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active",
+      "earliest_valid_time_ms": 20000,
+      "delivery_deadline_ms": 36000
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "10:00"
+        ],
+        [
+          "美术馆一层"
+        ],
+        [
+          "15:40"
+        ],
+        [
+          "图书馆六楼"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

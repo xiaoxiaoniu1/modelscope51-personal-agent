@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "badminton_reopen",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "羽毛球"
+        ],
+        [
+          "16:30"
+        ],
+        [
+          "体育馆5号场",
+          "5号场"
+        ]
+      ],
+      "forbidden_fields": [
+        "已取消",
+        "不打了"
+      ],
+      "effective_status": "active",
+      "earliest_valid_time_ms": 17600,
+      "delivery_deadline_ms": 33600
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "16:30"
+        ],
+        [
+          "体育馆5号场",
+          "5号场"
+        ]
+      ],
+      "forbidden_fields": [
+        "已取消",
+        "不打了"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

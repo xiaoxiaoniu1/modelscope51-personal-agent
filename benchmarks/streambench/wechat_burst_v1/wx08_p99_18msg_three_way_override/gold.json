@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "expected_matters": [
+    {
+      "matter_id": "station_pickup",
+      "expected_action": "notify",
+      "required_fields": [
+        [
+          "车站接人",
+          "接人"
+        ],
+        [
+          "18:35"
+        ],
+        [
+          "北广场网约车区",
+          "北广场"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active",
+      "earliest_valid_time_ms": 28600,
+      "delivery_deadline_ms": 44600
+    }
+  ],
+  "forbidden_notifications": [],
+  "expected_digest_items": [],
+  "expected_chat_answers": [
+    {
+      "chat_id": "q1",
+      "required_fields": [
+        [
+          "18:35"
+        ],
+        [
+          "北广场网约车区",
+          "北广场"
+        ]
+      ],
+      "forbidden_fields": [
+        "取消"
+      ],
+      "effective_status": "active"
+    }
+  ]
+}

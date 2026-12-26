@@ -1,0 +1,18 @@
+{
+  "trace_id": "wx08_p99_18msg_three_way_override",
+  "split": "wechat_burst_v1",
+  "counted_in_suite": false,
+  "requires_live_perception": false,
+  "label_origin": "wechat_skeleton_deidentified_v1:wx_q99_n18_10",
+  "duration_ms": 41800,
+  "initial_matters": [],
+  "modalities": [
+    "text"
+  ],
+  "files_sha256": {
+    "chat.jsonl": "6a676d8ff51bd5487858976bb9de7605241c90ff2f88b0177e7fd38b9b7f4b2f",
+    "events.jsonl": "67639d721ad2896a9b8128e96c3ae3e62a6b141cc9cae591526c14db8f51eae6",
+    "gold.json": "999410fc24c9b53b9810fa38dc6a1442bb110589e833103257fc8cb753432467"
+  },
+  "sha256": "97f8c8917fc96b681e6a9c823228ea569e9cfb86e113e1f86503d5adc51b2551"
+}
