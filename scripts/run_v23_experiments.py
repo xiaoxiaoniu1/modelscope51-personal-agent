@@ -64,7 +64,7 @@ def sanitize_endpoint_models(value):
 
 def build_plan(args: argparse.Namespace) -> dict:
     plan = v22.build_plan(args)
-    if args.batch in ("all", "batch5_wechat_burst_v1"):
+    if args.batch == "batch5_wechat_burst_v1":
         wx_paths = discover_wechat_burst_v1()
         plan["selected_batches"]["batch5_wechat_burst_v1"] = {
             "traces": [p.name for p in wx_paths],

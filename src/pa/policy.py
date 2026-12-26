@@ -22,6 +22,10 @@ _POLICY_TRIGGER_CUES = (
     "立刻告诉",
     "立即提醒",
     "立即通知",
+    "马上提醒",
+    "马上通知",
+    "马上告诉",
+    "及时提醒",
     "时提醒",
     "不要提醒",
     "别提醒",
@@ -165,9 +169,17 @@ def parse_policy_instruction(
         if negative:
             excluded_keywords.extend(expand_topic_keywords(re.split(r"[、和与及或/]", negative[1])))
             continue
-        focus = re.search(r"(?:只提醒|立即提醒|立即通知|立刻告诉|保留)(?:我)?(.+)", clause)
+        focus = re.search(
+            r"(?:只提醒|立即提醒|立即通知|立刻告诉|马上提醒|马上通知|马上告诉|保留)(?:我)?\s*([^\s我，,。；;].+)",
+            clause,
+        )
         if not focus:
-            focus = re.search(r"(.+?)时(?:立即)?(?:提醒|通知)", clause)
+            focus = re.search(
+                r"^(?:只有|除非|仅当|遇到)?(.+?)(?:时|才|再)?(?:立即|立刻|马上|及时)(?:提醒|通知|告诉)(?:我)?$",
+                clause.strip(),
+            )
+        if not focus:
+            focus = re.search(r"(.+?)时(?:立即|立刻|马上)?(?:提醒|通知|告诉)(?:我)?", clause)
         if not focus:
             continue
         for part in re.split(r"[、和与及或/]+", focus[1]):
@@ -178,7 +190,7 @@ def parse_policy_instruction(
             if topics or (polarity and not exceptions):
                 exceptions.append(topic_exception(topics, polarity))
                 focus_keywords.extend(kw for kw in topics if kw not in focus_keywords)
-    if "只提醒" not in text:
+    if not any(cue in text for cue in ("只提醒", "只有", "除非", "仅当")):
         exceptions.append(PolicyException(kind_prefix="urgent.", action=ActionRoute.NOTIFY))
 
     expires_at = (now_ms + ttl_ms) if ttl_ms is not None else None

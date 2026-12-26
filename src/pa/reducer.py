@@ -21,7 +21,7 @@ _SPOKEN_TIME_RE = re.compile(
 _PERIOD_RE = re.compile(r"(下午|傍晚|今晚|晚上|\bpm\b)|上午|早上|清晨|\bam\b|[。！？；;\n]", re.I)
 _DAY_RE = re.compile(r"今天|明天|后天|(?:下周|本周|周|星期)[一二三四五六日天]")
 _ROOM_RE = re.compile(
-    r"([\u4e00-\u9fff]{2,6}\s*\d{1,4}\s*号(?:站台|检票口|登机口|窗口|诊室|会议室|报告厅|台|间|室|区|柜|店|厅)?"
+    r"([\u4e00-\u9fff]{2,6}\s*\d{1,4}\s*号(?:站台|检票口|登机口|窗口|诊室|会议室|报告厅|台|间|室|区|柜|店|厅|场)?"
     r"|(?:报告厅|会议室|展厅|诊室)\s*[A-Za-z0-9]{1,4}(?:号)?"
     r"|(?:[\u4e00-\u9fff]{1,5}楼|[A-Za-z]座)\s*\d{2,4}(?:室|会议室)?"
     r"|[A-Za-z]?\d{3}\s*会议室|线上会议|\d+\s*诊室|\d+\s*室)"
@@ -33,9 +33,9 @@ _GATE_RE = re.compile(
 )
 _PLACE_RE = re.compile(
     r"(?:(?:集合地点|取件地点|取件门店|报到地点|就诊地点|试衣地点|领取地点|活动地点|地点|位置|门店)\s*[:：]?\s*(?:已)?"
-    r"(?:确认在|最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|移至|迁至|定在|设在|更新为|为|是|在)?"
-    r"|改到|改至|换到|移至|迁至|确认在|设在|定在|挪到|改在)\s*"
-    r"([\u4e00-\u9fffA-Za-z0-9_-]{2,16}?)(?=集合|举行|上课|开会|办理|领取|试衣|就诊|报到|$|[\s，,。！!；;|])"
+    r"(?:确认在|最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|移至|迁至|定在|定于|约在|设在|更新为|为|是|在)?"
+    r"|改到|改至|换到|移至|迁至|确认在|设在|定在|定于|约在|挪到|改在)\s*"
+    r"([\u4e00-\u9fffA-Za-z0-9_:：-]{2,22}?)(?=集合|碰面|见面|上门|举行|上课|开会|办理|领取|试衣|就诊|报到|$|[\s，,。！!；;|])"
 )
 _DIRECTION_RE = re.compile(
     r"(?:请到|请前往|前往|请去|请至|移步至|移步)\s*([\u4e00-\u9fffA-Za-z0-9_-]{2,16}?)"
@@ -225,6 +225,21 @@ def select_effective_time(text: str) -> str | None:
     return times[0]
 
 
+def _strip_leading_time_and_particles(raw_loc: str) -> str:
+    """Strip leading day/period/HH:MM prefix and trailing conversational particles when time+venue are glued."""
+    s = raw_loc.strip()
+    s = _DAY_RE.sub("", s, count=1).strip()
+    s = re.sub(r"^(?:上午|早上|清晨|下午|傍晚|今晚|晚上)", "", s).strip()
+    s = _DIGIT_TIME_RE.sub("", s, count=1).strip()
+    if s == raw_loc.strip():
+        m = _SPOKEN_TIME_RE.match(s)
+        if m:
+            s = s[m.end():].strip()
+    s = re.sub(r"^(?:在|到|去|于)", "", s).strip()
+    s = re.sub(r"(?:碰面|见面|上门|集合|[吧呢哈啦呀哦])+$", "", s).strip()
+    return s
+
+
 def extract_location(text: str) -> str | None:
     if move := _CODE_MOVE_RE.search(text):
         return move[1]
@@ -236,6 +251,14 @@ def extract_location(text: str) -> str | None:
                 if room and room.end() > match.end():
                     match = room
             location = re.sub(r"\s+", "", match[1])
+            if pattern in (_PLACE_RE, _DIRECTION_RE) and extract_times(location):
+                stripped = _strip_leading_time_and_particles(location)
+                if len(stripped) >= 2 and not extract_times(stripped):
+                    location = stripped
+            elif pattern in (_PLACE_RE, _DIRECTION_RE):
+                stripped = re.sub(r"(?:碰面|见面|上门|集合|[吧呢哈啦呀哦])+$", "", location)
+                if len(stripped) >= 2:
+                    location = stripped
             if (_INVALID_PLACE_RE.search(location) or _ASSIGN_RE.fullmatch(location)
                     or (location.isdigit() and pattern in (_PLACE_RE, _DIRECTION_RE))):
                 continue

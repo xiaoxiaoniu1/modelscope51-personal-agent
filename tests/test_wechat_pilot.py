@@ -148,3 +148,18 @@ def test_usage3_public_wechat_burst_v1_deterministic_and_replayable():
     assert rep.total_signals == 11
     assert rep.critical_recall is not None
 
+
+def test_colloquial_im_time_glued_location_and_clause_final_policy():
+    from pa.policy import parse_policy_instruction
+    from pa.reducer import extract_location
+
+    assert extract_location("日程改到19:15学苑餐厅") == "学苑餐厅"
+    assert extract_location("训练恢复，改到16:30体育馆5号场") == "体育馆5号场"
+    assert extract_location("展览定在10:00美术馆一层") == "美术馆一层"
+    assert extract_location("自习改到15:40图书馆六楼吧") == "图书馆六楼"
+    assert extract_location("最终定在18:35北广场网约车区碰面") == "北广场网约车区"
+
+    rule = parse_policy_instruction("我在忙，日常闲聊晚点汇总，只有取件或日程变动马上提醒我。", 2, 0)
+    assert "取件" in rule.focus_keywords and "日程" in rule.focus_keywords
+
+
