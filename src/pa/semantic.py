@@ -213,7 +213,7 @@ async def extract_universal_matter_ops(
 
     graph_lines = [
         f"- key={m.matter_key} | rev={m.rev} | title={m.title} | time={m.scheduled_time} "
-        f"| loc={m.location} | status={m.status} | last_t={m.last_event_time_ms} | scope={m.scope}"
+        f"| loc={m.location} | status={m.status} | scope={m.scope}"
         + (f" | {m.pending_conflict}" if m.pending_conflict else "")
         for m in matters.values() if not m.matter_key.startswith("thread:")
     ]
@@ -230,7 +230,7 @@ async def extract_universal_matter_ops(
         confidence, minimum = perception_confidence(e)
         quality = (f" | 低置信 confidence={confidence} min={minimum} scope={e.scope}"
                    if confidence < 0.82 or minimum < 0.35 else "")
-        sig_lines.append(f"- [id={alias} | mod={e.modality.value} | event_t={e.event_time_ms}{quality}] {e.observed_text}")
+        sig_lines.append(f"- [id={alias} | mod={e.modality.value} | seq={i + 1}{quality}] {e.observed_text}")
 
     has_urgent = any(e.urgent_hint for e in batch)
     req = GenerationRequest(
@@ -317,6 +317,8 @@ async def extract_universal_matter_ops(
         ):
             op_kind = "cancel"
         summary = (op.get("notify_text") or "").strip()
+        if not sched:
+            summary = re.sub(r"(?:[，,；;·]\s*)?时间\s*\d{3,5}(?![\d:：点分])", "", summary).strip(" ，,；;·")
         if op_kind == "revert" and (loc or sched):
             # A draft can quote a superseded value or attach a negation to the new value.
             summary = ""
@@ -352,6 +354,8 @@ async def extract_universal_matter_ops(
         )
         if delta.change_kind in (ChangeKind.STALE_IGNORED, ChangeKind.UNCHANGED):
             stats[delta.change_kind.value] += 1
+        # Sliced batches have distinct ledger request IDs.
+        delta.draft_request_id = req_id
         outputs.append((delta, delta.new_summary if delta.changed_fields else ""))
     return outputs
 

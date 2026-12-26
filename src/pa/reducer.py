@@ -28,7 +28,7 @@ _ROOM_RE = re.compile(
     r"(?![A-Za-z0-9:：]|\s*\d+点)"
 )
 _GATE_RE = re.compile(
-    r"(?:[检檢减简验]票口|登机口|站台|候车口)\s*(?:已)?(?:最终改为|恢复为|变更为|调整至|调整为|改为|改到|改至|换到|变为|为|是)?"
+    r"(?:[检檢减简验]票口|登机口|站台|候车口)\s*(?:已)?(?:最终改为|恢复为|恢复到|改回|变更为|调整至|调整为|改为|改到|改至|换到|变为|为|是)?"
     r"\s*([A-Za-z0-9]{1,5}(?:\s*号(?:站台|检票口|登机口))?)(?![A-Za-z0-9:：])"
 )
 _PLACE_RE = re.compile(
@@ -187,7 +187,7 @@ def _time_number(value: str) -> int:
     return int(tens or 1) * 10 + int(ones or 0)
 
 
-def extract_times(text: str) -> list[str]:
+def extract_times(text: str, *, keep_repeats: bool = False) -> list[str]:
     """Extract normalized HH:MM times in order of appearance (supporting both digits and spoken Chinese)."""
     # Ignore HH:MM:SS log timestamps such as 09:00:01 when extracting schedule HH:MM
     scrubbed = re.sub(r"(?<!\d)\d{1,2}:\d{2}:\d{2}(?!\d)|(?:周|星期)[一二三四五六日天]", " ", text)
@@ -205,7 +205,7 @@ def extract_times(text: str) -> list[str]:
         if is_pm and 1 <= hh <= 11:
             hh += 12
         t = f"{hh:02d}:{mm:02d}"
-        if not ordered or ordered[-1] != t:
+        if keep_repeats or not ordered or ordered[-1] != t:
             ordered.append(t)
     return ordered
 
@@ -256,6 +256,48 @@ def _assigned_code(text: str) -> str:
     return ""
 
 
+def is_corroborated_audio_update(
+    env_or_sources: SignalEnvelope | list[SignalEnvelope], matters: dict[str, MatterState],
+    key: str, op: str, sched: str, loc: str,
+) -> bool:
+    """Require explicit identity and independent support for a weak ASR token."""
+    tracked = matters.get(key)
+    if not tracked or key.startswith("thread:") or not (sched or loc):
+        return False
+    sources = [env_or_sources] if isinstance(env_or_sources, SignalEnvelope) else env_or_sources
+    if not sources:
+        return False
+    identifiers = set(_CODE_RE.findall(tracked.title.lower()))
+    for env in sources:
+        if (env.modality != Modality.AUDIO or not perception_confidence(env)[0] >= 0.75
+                or env.metadata.get("asr_rechecked")):
+            return False
+        text = strip_ui(env.observed_text)
+        # Fuzzy title recall can bind a candidate from the digits alone.
+        if identifiers and identifiers.isdisjoint(_CODE_RE.findall(text.lower())):
+            return False
+        match = match_tracked_matter(text, ((m.matter_key, m.title, m.scope) for m in matters.values()), env.scope)
+        if not match or match[2] or match[0] != key:
+            return False
+
+    if ((not sched or sched == tracked.scheduled_time)
+            and (not loc or loc == tracked.location or loc.lower() in _ALNUM_RE.findall(tracked.location.lower()))):
+        return True
+    if op == "revert" and ((sched and sched in tracked.history_times) or (loc and any(
+        loc.lower() == h.lower() or loc.lower() in _ALNUM_RE.findall(h.lower()) for h in tracked.history_locations
+    ))):
+        return True
+    codes = re.findall(r"[a-z0-9]{2,}", loc.lower())
+    for env in sources:
+        text = env.observed_text
+        if sched and extract_times(text, keep_repeats=True).count(sched) >= 2:
+            return True
+        mentions = re.findall(r"[a-z0-9]+", text.lower())
+        if any(mentions.count(code) >= 2 for code in codes):
+            return True
+    return False
+
+
 def _pending_evidence(state: MatterState, text: str, op: str, loc: str, sched: str,
                       uncertain_cue: bool) -> str:
     """A proposed value is evidence, not permission to replace a confirmed field."""
@@ -302,6 +344,10 @@ def apply_versioned_op(
     min_conf, min_tok_conf = map(min, zip(*(perception_confidence(e) for e in sources)))
     image_only = all(e.modality == Modality.IMAGE for e in sources)
     weak = (min_conf < 0.25) if image_only else (min_conf < 0.50 or min_tok_conf < 0.35)
+    if weak and state and is_corroborated_audio_update(sources, matters, matter_key, op, sched, loc):
+        weak = False
+        if loc and loc.lower() in _ALNUM_RE.findall(state.location.lower()):
+            loc = state.location
     if state and not state.matter_key.startswith("thread:") and weak and not stage_b_confirmed:
         text = " ".join(e.observed_text for e in sources)
         candidate = _pending_evidence(state, text, op, loc, sched, min_conf < 0.50 or min_tok_conf < 0.25)
@@ -374,7 +420,9 @@ def apply_versioned_op(
     state.last_event_time_ms = latest.event_time_ms
     has_structured = bool(state.scheduled_time or state.location)
     if (not stage_b_confirmed and not created and has_structured and op != "cancel" and not sched and not loc
-            and (min_conf < 0.82 or min_tok_conf < 0.35)):
+            and (min_conf < 0.82 or min_tok_conf < 0.35
+                 or (latest.modality == Modality.AUDIO and latest.metadata.get("asr_rechecked")
+                     and not _ALERT_RE.search(latest.observed_text)))):
         summary = ""
     if not changed and summary and summary != previous and (
         op == "cancel" or (

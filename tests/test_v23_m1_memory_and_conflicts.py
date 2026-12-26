@@ -359,7 +359,7 @@ def test_stage_b_resolves_prior_conflict_even_when_confirming_old_record(store, 
 def test_cli_and_v23_pairing(store):
     mod = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "run_v23_experiments.py"))
     specs = mod["VARIANT_SPECS"]
-    assert set(specs) == {"B0", "B3", "A-fix", "A-preroute", "A-short", "A-v23-m1"}
+    assert set(specs) == {"B0", "B3", "A-fix", "A-preroute", "A-short", "A-v23-m1", "A-v23-m2"}
     assert replace(specs["A-short"], enable_query_memory_view=True) == specs["A-v23-m1"]
     for command in ("replay", "stress", "compare", "suite"):
         assert not build_parser().parse_args([command]).no_query_memory_view

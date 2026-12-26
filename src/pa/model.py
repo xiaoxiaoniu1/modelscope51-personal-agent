@@ -94,6 +94,7 @@ class GenerationResult:
     recovery_action: RecoveryAction = RecoveryAction.NONE
     incomplete: bool = False
     discarded_or_rerouted: bool = False
+    bound_policy_rev: int | None = None
 
 
 class PreemptedStreamInterrupt(Exception):
@@ -409,6 +410,9 @@ class GatewayPreemptionStats:
     incomplete_aborts: int = 0
     cached_tokens_on_resume: int = 0
     total_cached_tokens: int = 0
+    slot_entry_discards: int = 0
+    slot_entry_reroutes: int = 0
+    slot_entry_rebuilds: int = 0
 
 
 class VersionAwareRecoveryController:
@@ -461,6 +465,7 @@ class PriorityModelGateway:
         now_ms_fn=None,
         max_preempt_attempts: int = 3,
         max_bg_wait_ms: int = 10_000,
+        enable_slot_entry_freshness: bool = False,
     ) -> None:
         if concurrency < 1:
             raise ValueError("concurrency must be >= 1")
@@ -472,6 +477,7 @@ class PriorityModelGateway:
         self.preempt_mode = preempt_mode
         self.max_preempt_attempts = max_preempt_attempts
         self.max_bg_wait_ms = max_bg_wait_ms
+        self.enable_slot_entry_freshness = enable_slot_entry_freshness
         self.capabilities = getattr(backend, "capabilities", BackendCapabilities())
         if reserve_foreground_slot and concurrency >= 2:
             self.max_background_slots = concurrency - 1
@@ -563,23 +569,53 @@ class PriorityModelGateway:
             action = RecoveryAction.NONE
             assistant_prefix = ""
             try:
+                decision = None
                 if last_partial is not None:
                     decision = VersionAwareRecoveryController.decide(
                         req, partial_text, started, self.preempt_mode, self.capabilities
                     )
-                    action = decision.action
-                    if action in (RecoveryAction.DISCARD, RecoveryAction.REROUTE):
-                        if action == RecoveryAction.DISCARD:
+                elif (self.enable_slot_entry_freshness and self.preempt_mode == "version_aware_resume"
+                      and (req.recovery_validator is not None or req.hard_expires_at_ms is not None)):
+                    # No prefix exists on first admission. Check business state only.
+                    if req.hard_expires_at_ms is not None and started > req.hard_expires_at_ms:
+                        decision = RecoveryDecision(RecoveryAction.DISCARD, "hard_expired")
+                    elif req.recovery_validator is not None:
+                        decision = req.recovery_validator(req, "", started)
+                    else:
+                        decision = RecoveryDecision(RecoveryAction.RESUME, "unchanged")
+
+                if decision is not None:
+                    if decision.action in (RecoveryAction.DISCARD, RecoveryAction.REROUTE):
+                        if last_partial is None:
+                            if decision.action == RecoveryAction.DISCARD:
+                                self.stats.slot_entry_discards += 1
+                            else:
+                                self.stats.slot_entry_reroutes += 1
+                            skipped_usage = UsageRecord(
+                                trace_id=req.trace_id, request_id=req.request_id, attempt=0,
+                                purpose=req.purpose, lane=req.lane, model_id=self.backend.model_id,
+                                prompt_tokens=0, completion_tokens=0, cached_tokens=0,
+                                submitted_ms=submitted_ms, first_token_ms=started, done_ms=started,
+                                exec_started_ms=started, slot_released_ms=started,
+                                status="skipped_before_exec", recovery_action=decision.action.value,
+                            )
+                            return GenerationResult("", skipped_usage, recovery_action=decision.action,
+                                                    discarded_or_rerouted=True)
+                        if decision.action == RecoveryAction.DISCARD:
                             self.stats.discards_completed += 1
                         else:
                             self.stats.reroutes_completed += 1
                         return GenerationResult(
                             "", last_partial, preempt_count=preempt_count,
-                            recovery_action=action, discarded_or_rerouted=True,
+                            recovery_action=decision.action, discarded_or_rerouted=True,
                         )
-                    if action == RecoveryAction.RESUME:
+                    if decision.action == RecoveryAction.RESUME and last_partial is not None:
+                        action = decision.action
                         assistant_prefix = partial_text
-                    else:
+                    elif decision.action in (RecoveryAction.RESTART, RecoveryAction.CORRECT):
+                        action = decision.action
+                        if last_partial is None:
+                            self.stats.slot_entry_rebuilds += 1
                         if action == RecoveryAction.CORRECT:
                             self.stats.corrections_triggered += 1
                         req = replace(
@@ -625,6 +661,7 @@ class PriorityModelGateway:
                 res.was_preempted_and_resumed = bool(assistant_prefix)
                 res.preempt_count = preempt_count
                 res.recovery_action = action
+                res.bound_policy_rev = req.bound_policy_rev
                 return res
             except PreemptedStreamInterrupt as intr:
                 usage = last_partial = intr.partial_usage

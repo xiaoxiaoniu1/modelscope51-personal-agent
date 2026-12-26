@@ -52,7 +52,8 @@ _TABLES = {
         route TEXT NOT NULL, content TEXT NOT NULL, evidence_json TEXT NOT NULL,
         trigger_ready_ms INTEGER NOT NULL, created_ms INTEGER NOT NULL, delivered_ms INTEGER,
         status TEXT NOT NULL, superseded_by_rev INTEGER, is_correction INTEGER NOT NULL DEFAULT 0,
-        idempotency_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (run_id, delivery_id)
+        idempotency_key TEXT NOT NULL DEFAULT '', request_id TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (run_id, delivery_id)
     """,
     "usage_ledger": """
         run_id TEXT NOT NULL, request_id TEXT NOT NULL, attempt INTEGER NOT NULL,
@@ -109,6 +110,8 @@ class SQLiteStore:
             for name, definition in _TABLES.items():
                 columns = [row["name"] for row in self.conn.execute(f"PRAGMA table_info({name})")]
                 if "run_id" in columns:
+                    if name == "outbox" and "request_id" not in columns:
+                        self.conn.execute("ALTER TABLE outbox ADD COLUMN request_id TEXT NOT NULL DEFAULT ''")
                     continue
                 if columns:
                     self.conn.execute(f"ALTER TABLE {name} RENAME TO v1_{name}")
@@ -208,10 +211,10 @@ class SQLiteStore:
             cur = self.conn.execute(
                 """INSERT INTO outbox (run_id, delivery_id, owner, matter_key, matter_rev, policy_rev,
                    route, content, evidence_json, trigger_ready_ms, created_ms, delivered_ms, status,
-                   superseded_by_rev, is_correction, idempotency_key)
+                   superseded_by_rev, is_correction, idempotency_key, request_id)
                    SELECT :run_id, :delivery_id, :owner, :matter_key, :matter_rev, :policy_rev,
                    :route, :content, :evidence_json, :trigger_ready_ms, :created_ms, :delivered_ms,
-                   :status, :superseded_by_rev, :is_correction, :idempotency_key
+                   :status, :superseded_by_rev, :is_correction, :idempotency_key, :request_id
                    WHERE NOT EXISTS (SELECT 1 FROM outbox WHERE run_id=:run_id AND owner=:owner
                        AND matter_key=:matter_key AND matter_rev=:matter_rev AND route=:route
                        AND status='delivered')
@@ -237,6 +240,13 @@ class SQLiteStore:
             """SELECT 1 FROM outbox WHERE run_id=? AND matter_key=? AND status='delivered'
                AND route='notify' AND matter_rev < ? LIMIT 1""",
             (self.run_id, matter_key, latest_rev),
+        ).fetchone() is not None
+
+    def has_delivered_notify(self, matter_key: str, rev: int) -> bool:
+        return self.conn.execute(
+            """SELECT 1 FROM outbox WHERE run_id=? AND matter_key=? AND matter_rev=?
+               AND status='delivered' AND route='notify' LIMIT 1""",
+            (self.run_id, matter_key, rev),
         ).fetchone() is not None
 
     def verify_and_deliver(

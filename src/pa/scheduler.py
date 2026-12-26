@@ -16,9 +16,10 @@ from pa.policy import (
     PolicyEngine, has_policy_cue, looks_like_policy_instruction, parse_policy_instruction, restores_notifications,
 )
 from pa.reducer import (
-    _ALERT_RE, _ASSIGN_RE, _CANCEL_CUES, _CODE_MOVE_RE, _REOPEN_CUES, _REVERT_CUES, _SCHEDULE_RE, _URGENT_RE,
-    MatterReducer, complete_summary, extract_location, is_low_value_ack, is_promotion, match_tracked_matter,
-    perception_confidence, select_effective_time,
+    _ALERT_RE, _ASSIGN_RE, _CANCEL_CUES, _CODE_MOVE_RE, _DAY_RE, _REOPEN_CUES, _REVERT_CUES, _SCHEDULE_RE, _URGENT_RE,
+    _assigned_code, _pending_evidence, MatterReducer, complete_summary, extract_location,
+    is_corroborated_audio_update, is_low_value_ack, is_promotion, match_tracked_matter, perception_confidence,
+    select_effective_time,
 )
 from pa.schema import (
     ActionRoute, ChangeKind, ChatTurn, MatterDelta, MatterState, Modality, OutboxEntry,
@@ -109,6 +110,10 @@ class RuntimeMetrics:
     short_urgent_saved_calls: int = 0
     short_urgent_superseded_corrections: int = 0
     fallback_template_count: int = 0
+    slot_entry_skipped_calls: int = 0
+    slot_entry_discards: int = 0
+    slot_entry_reroutes: int = 0
+    slot_entry_rebuilds: int = 0
 
 
 _TIMEOUT_WARNING = (
@@ -192,6 +197,7 @@ class PersonalAgentRuntime:
         use_source_priors: bool = False, preempt_mode: str = "version_aware_resume",
         enable_policy_prerouting: bool = False, enable_urgent_short_path: bool = False,
         enable_query_memory_view: bool = True,
+        enable_slot_entry_freshness: bool = True,
     ) -> None:
         if policy_mode == "window":
             policy_mode = "custom_window"
@@ -216,6 +222,9 @@ class PersonalAgentRuntime:
         self.enable_policy_prerouting = enable_policy_prerouting and policy_mode == "matter"
         self.enable_urgent_short_path = enable_urgent_short_path and policy_mode == "matter"
         self.enable_query_memory_view = enable_query_memory_view
+        self.enable_slot_entry_freshness = (
+            enable_slot_entry_freshness and policy_mode == "matter" and not a.no_version_aware_recovery
+        )
         deterministic = policy_mode == "deterministic_no_crc"
         self.stateful = deterministic or policy_mode == "matter"
         self.semantic_mode = "rule" if deterministic else semantic_mode
@@ -225,6 +234,7 @@ class PersonalAgentRuntime:
             preempt_mode = "prefix_resume"
         if isinstance(gateway, PriorityModelGateway):
             gateway.preempt_mode = preempt_mode
+            gateway.enable_slot_entry_freshness = self.enable_slot_entry_freshness
             if policy_mode == "direct":
                 gateway.max_background_slots = gateway.concurrency
         self.wake_gate = ConformalWakeGate(
@@ -265,9 +275,11 @@ class PersonalAgentRuntime:
         self._semantic_buffer: list[SignalEnvelope] = []
         self._semantic_timer: asyncio.Task | None = None
         self._digest_buffer: list[MatterDelta] = []
+        self._load_deferred_events: set[str] = set()
         self._pending_matter_deltas: dict[str, MatterDelta] = {}
         self._latest: dict[str, MatterDelta] = {}
         self._dispatched: dict[str, int] = {}
+        self._dispatched_owner: dict[str, tuple[int, str]] = {}
         self._in_flight_batches: dict[asyncio.Task, list[set[str]]] = {}
         self._active_query_tokens: Counter[str] = Counter()
         self._stage_b_waits: list[int] = []
@@ -317,6 +329,12 @@ class PersonalAgentRuntime:
         if track and isinstance(self.gateway, PriorityModelGateway):
             kwargs["on_usage"] = self._track_usage
         result = await self.gateway.execute(req, **kwargs)
+        if self.enable_slot_entry_freshness and isinstance(self.gateway, PriorityModelGateway):
+            stats = self.gateway.stats
+            self.metrics.slot_entry_discards = stats.slot_entry_discards
+            self.metrics.slot_entry_reroutes = stats.slot_entry_reroutes
+            self.metrics.slot_entry_skipped_calls = stats.slot_entry_discards + stats.slot_entry_reroutes
+            self.metrics.slot_entry_rebuilds = stats.slot_entry_rebuilds
         if track and "on_usage" not in kwargs and getattr(result, "usage", None):
             self._track_usage(result.usage)
         return result
@@ -417,6 +435,24 @@ class PersonalAgentRuntime:
         preserve = (uncertain and len(env.observed_text.strip()) >= 4
                     and (confidence < 0.50 or minimum < 0.35 or (scoped and bool(rule.focus_keywords)))
                     and (self.semantic_mode != "rule" or tracked is not None))
+        if (self.enable_slot_entry_freshness and uncertain and env.modality == Modality.AUDIO
+                and confidence >= 0.75 and tracked and not key.startswith("thread:") and not ambiguous):
+            text = env.observed_text
+            sched = select_effective_time(text) or ""
+            loc = extract_location(text) or ""
+            op = "revert" if any(c in text.lower() for c in _REVERT_CUES) else "upsert"
+            corroborated = is_corroborated_audio_update(
+                env, self.reducer.matters, key, op, sched, loc or _assigned_code(text),
+            )
+            echo = (
+                (tracked.scheduled_time or tracked.location) and not tracked.pending_conflict
+                and not _ALERT_RE.search(text)
+                and not (tracked.status != "cancelled" and any(c in text.lower() for c in _CANCEL_CUES))
+                and not _pending_evidence(tracked, text, "upsert", loc, sched, confidence < 0.50 or minimum < 0.25)
+            )
+            if corroborated or echo:
+                uncertain = False
+                preserve = True
         if gate.action == WakeAction.DROP_NOISE and not preserve:
             self.metrics.conformal_gated += 1
             # A short status can fall below the wake threshold. Retain it
@@ -536,7 +572,12 @@ class PersonalAgentRuntime:
         # A newer observation may have committed while uncertain media waited in the buffer.
         current = []
         for env in batch:
-            state = self.reducer.matters.get(env.metadata.get("matter_key"))
+            key = env.metadata.get("matter_key")
+            if not key:
+                resolved, _, ambiguous = self.reducer.resolve_matter(env)
+                if not ambiguous and not resolved.startswith("thread:"):
+                    key = resolved
+            state = self.reducer.matters.get(key)
             if state and env.event_time_ms < state.last_event_time_ms:
                 self._route(self.reducer.apply(replace(env, frame_hash="")))
             else:
@@ -608,12 +649,14 @@ class PersonalAgentRuntime:
             _, revoked = self.store.commit_matter_and_outbox(state, None)
             self.metrics.revoked_outbox_count += revoked
             if route == ActionRoute.DIGEST:
+                if deferred:
+                    self._load_deferred_events.add(delta.event_id)
                 self._digest_buffer.append(delta)
             return
         if draft:
             self._pending_matter_deltas.pop(key, None)
             self._dispatched[key] = delta.rev
-            self._publish(delta, draft, rule, state)
+            self._publish(delta, draft, rule, state, request_id=delta.draft_request_id)
             return
         # A later revision may replace the pending notification during debounce.
         # Keep the earlier state queryable at its own observation time.
@@ -744,6 +787,8 @@ class PersonalAgentRuntime:
                             self._digest_buffer.append(delta)
                 if self.enable_policy_prerouting:
                     self._recheck_prerouted()
+                if self.enable_slot_entry_freshness:
+                    self._recheck_deferred_digest()
             done = self.now_ms()
             rec = ChatResponseRecord(
                 turn.chat_id, asked, done, done,
@@ -781,9 +826,15 @@ class PersonalAgentRuntime:
                 continue
             delta = item.delta
             state = self._state(delta.matter_key)
-            if state.rev != item.matter_rev and not delta.matter_key.startswith("thread:"):
+            if not state or (state.rev != item.matter_rev and not delta.matter_key.startswith("thread:")):
                 continue
             route, rule = self.policy_engine.decide_route(delta, now)
+            # Restoring the default may promote dated announcements, but not casual chatter.
+            if (self.enable_slot_entry_freshness and delta.matter_key.startswith("thread:")
+                    and route == rule.default_action == ActionRoute.NOTIFY
+                    and not (_DAY_RE.search(delta.new_summary) or select_effective_time(delta.new_summary)
+                             or extract_location(delta.new_summary) or has_policy_cue(rule, delta.new_summary))):
+                continue
             if route == ActionRoute.DIGEST:
                 if delta not in self._digest_buffer:
                     self._digest_buffer.append(delta)
@@ -812,6 +863,41 @@ class PersonalAgentRuntime:
             self._digest_buffer.append(item.delta)
         if not item.delivered:
             item.promoted = False
+
+    def _recheck_deferred_digest(self) -> None:
+        now = self.now_ms()
+        prerouted = {item.env.event_id for item in self._prerouted_items if not item.promoted}
+        batch, self._digest_buffer = self._digest_buffer, []
+        for delta in batch:
+            key = delta.matter_key
+            # A thread may contain several independent posts. Keep their original routing.
+            if key.startswith("thread:"):
+                self._digest_buffer.append(delta)
+                continue
+            state = self._state(key)
+            if state is None or state.status == "cancelled" or state.rev != delta.rev:
+                continue
+            if (delta.event_id in prerouted or delta.event_id in self._load_deferred_events
+                    or self.policy_engine.decide_route(delta, now)[0] != ActionRoute.NOTIFY):
+                self._digest_buffer.append(delta)
+                continue
+            self._dispatched[key] = max(self._dispatched.get(key, 0), delta.rev)
+            self._spawn(self._promote_deferred(replace(delta)))
+
+    async def _promote_deferred(self, delta: MatterDelta) -> None:
+        state = self._state(delta.matter_key)
+        if state is None or state.status == "cancelled" or state.rev != delta.rev:
+            return
+        route, rule = self.policy_engine.decide_route(delta, self.now_ms())
+        if route == ActionRoute.NOTIFY:
+            await self._dispatch_matter(delta, rule, backfill=True)
+        elif route == ActionRoute.DIGEST:
+            self._buffer_rerouted(delta)
+
+    def _buffer_rerouted(self, delta: MatterDelta) -> None:
+        if not any(d.matter_key == delta.matter_key and d.rev == delta.rev and d.event_id == delta.event_id
+                   for d in self._digest_buffer):
+            self._digest_buffer.append(delta)
 
     async def _answer_chat(self, turn: ChatTurn, tokens: set[str]) -> ChatResponseRecord:
         start, end, timed_out = await self._wait_dependencies(tokens)
@@ -901,9 +987,9 @@ class PersonalAgentRuntime:
             # A mixed batch cannot expose the part the active policy withheld.
             content = res.text if len(immediate) == len(batch) else "；".join(d.new_summary for d in immediate)
             delta = replace(immediate[-1], evidence_refs=[d.evidence_ref for d in immediate])
-            self._publish(delta, content, rule)
+            self._publish(delta, content, rule, request_id=req.request_id)
 
-    def _publish(self, delta, content, rule, state=None, route=ActionRoute.NOTIFY):
+    def _publish(self, delta, content, rule, state=None, route=ActionRoute.NOTIFY, request_id: str = ""):
         if state and state.owner != rule.owner:
             return False
         if state and route == ActionRoute.NOTIFY:
@@ -919,7 +1005,7 @@ class PersonalAgentRuntime:
             route=route, content=("[更正] " if correction else "") + content,
             evidence_refs=delta.evidence_refs, trigger_ready_ms=delta.ready_time_ms, created_ms=now,
             is_correction=correction, status="pending" if check else "delivered",
-            delivered_ms=None if check else now, run_id=self.store.run_id,
+            delivered_ms=None if check else now, run_id=self.store.run_id, request_id=request_id,
         )
         inserted, revoked = self.store.commit_matter_and_outbox(state, entry, revoke_older_pending=True)
         self.metrics.revoked_outbox_count += revoked
@@ -1013,9 +1099,12 @@ class PersonalAgentRuntime:
             if state is None:
                 return revoke(RecoveryAction.DISCARD, "missing matter")
             newer = state.rev > req.bound_matter_rev and not self.ablation.no_matter_versioning
-            if (state.status == "cancelled" and delta.change_kind != ChangeKind.CANCELLED) or (
-                newer and self._dispatched.get(key, 0) >= state.rev
-            ):
+            claimed_rev, claimed_req = self._dispatched_owner.get(key, (0, ""))
+            claimed_by_other = claimed_rev >= state.rev and claimed_req not in ("", req.request_id)
+            if ((state.status == "cancelled" and delta.change_kind != ChangeKind.CANCELLED)
+                    or (newer and self._dispatched.get(key, 0) >= state.rev)
+                    or claimed_by_other
+                    or self.store.has_delivered_notify(key, state.rev)):
                 return revoke(RecoveryAction.DISCARD, "cancelled or superseded")
             latest = self._latest.get(key, delta) if newer else delta
             if newer and latest.rev != state.rev:
@@ -1027,13 +1116,14 @@ class PersonalAgentRuntime:
             if route != ActionRoute.NOTIFY:
                 self.store.commit_matter_and_outbox(state, None)
                 if route == ActionRoute.DIGEST:
-                    self._digest_buffer.append(latest)
+                    self._buffer_rerouted(latest)
                     return revoke(RecoveryAction.REROUTE, "digest policy")
                 return revoke(RecoveryAction.DISCARD, "notification disabled")
+            self._dispatched[key] = state.rev
+            self._dispatched_owner[key] = (state.rev, req.request_id)
             if newer:
                 correct = self.store.has_delivered_earlier_rev(key, state.rev)
                 self._pending_matter_deltas.pop(key, None)
-                self._dispatched[key] = state.rev
                 # The task owns this copy. Keep evidence and publication bound to the rebuilt prompt.
                 for name in MatterDelta.__dataclass_fields__:
                     setattr(delta, name, getattr(latest, name))
@@ -1070,7 +1160,9 @@ class PersonalAgentRuntime:
                 if route == ActionRoute.DIGEST:
                     self._digest_buffer.append(delta)
                 return
-            self._dispatched[key] = delta.rev
+            # With entry validation, a queued successor is still available for coalescing.
+            if not self.enable_slot_entry_freshness:
+                self._dispatched[key] = delta.rev
         await self._dispatch_matter(delta, rule)
 
     @staticmethod
@@ -1116,6 +1208,7 @@ class PersonalAgentRuntime:
                 self.metrics.short_urgent_saved_calls += 1
                 delivered = self._publish(delta, content, rule, state)
                 if delivered:
+                    self._dispatched[key] = max(self._dispatched.get(key, 0), delta.rev)
                     self._short_delivered[rule.owner, key] = delta.rev
                 return delivered
         req = GenerationRequest(
@@ -1143,7 +1236,7 @@ class PersonalAgentRuntime:
             content = f"[降级模板] {delta.new_summary}"
         else:
             content = res.text
-        return self._publish(delta, content, rule, state)
+        return self._publish(delta, content, rule, state, request_id=req.request_id)
 
     async def _digest(self, batch):
         while batch:
@@ -1165,12 +1258,17 @@ class PersonalAgentRuntime:
                 return
             if not self.ablation.no_outbox_recheck:
                 valid = self._valid_digest(batch, self.now_ms())
-                if valid != batch or self.policy_engine.active_rule(self.now_ms()).policy_rev != rule.policy_rev:
+                # Admission may already have rebuilt this batch under a newer policy.
+                bound_rev = getattr(res, "bound_policy_rev", None)
+                if bound_rev is None:
+                    bound_rev = rule.policy_rev
+                if valid != batch or self.policy_engine.active_rule(self.now_ms()).policy_rev != bound_rev:
                     batch = valid
                     continue
             delta = replace(batch[-1], matter_key="digest:batch", rev=self._delivery_counter + 1,
                             evidence_refs=list(dict.fromkeys(r for d in batch for r in d.evidence_refs)))
-            self._publish(delta, res.text, self.policy_engine.active_rule(self.now_ms()), route=ActionRoute.DIGEST)
+            self._publish(delta, res.text, self.policy_engine.active_rule(self.now_ms()),
+                          route=ActionRoute.DIGEST, request_id=req.request_id)
             delivered = {d.event_id for d in batch}
             for item in self._prerouted_items:
                 if item.delta.event_id in delivered:

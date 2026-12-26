@@ -207,6 +207,7 @@ class MatterDelta:
     needs_model_disambiguation: bool = False
     source_event_ids: list[str] = field(default_factory=list)
     evidence_refs: list[str] = field(default_factory=list)
+    draft_request_id: str = ""
 
     def __post_init__(self) -> None:
         if not self.evidence_refs and self.evidence_ref:
@@ -263,6 +264,7 @@ class OutboxEntry:
     is_correction: bool = False
     run_id: str = "default"
     idempotency_key: str = ""
+    request_id: str = ""
 
     def __post_init__(self) -> None:
         if not self.idempotency_key:

@@ -35,6 +35,7 @@ finally:
 
 VARIANT_SPECS = {name: ReplayVariant(*flags, False) for name, flags in v22.VARIANT_SPECS.items()}
 VARIANT_SPECS["A-v23-m1"] = ReplayVariant("matter", True, True, True)
+VARIANT_SPECS["A-v23-m2"] = ReplayVariant("matter", True, True, True, True)
 
 BATCHES = (
     "batch1_s1_s12_seed51", "batch1_parametric8", "batch1_oracle_asr_diag",
@@ -135,6 +136,7 @@ async def execute_scored_trace_set(
                     conformal_alpha=0.03, enable_policy_prerouting=spec.enable_policy_prerouting,
                     enable_urgent_short_path=spec.enable_urgent_short_path,
                     enable_query_memory_view=spec.enable_query_memory_view,
+                    enable_slot_entry_freshness=spec.enable_slot_entry_freshness,
                     preloaded_bundle=bundle, perception_mode=perception_mode, git_commit=commit,
                     dataset_hash=dataset_hash, sample_interval_ms=sample_interval_ms, **backend_cfg,
                 )
