@@ -1,0 +1,122 @@
+{
+  "experiment_version": "v2.3",
+  "git_commit": "0ab891f0c65f61437bfd703d179c8e0a245e31e3",
+  "git_clean": true,
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "args": {
+    "batch": "batch4_challenge_v1",
+    "variants": [
+      "B0",
+      "A-v23-m1",
+      "A-v23-m2",
+      "A-v23-m3"
+    ],
+    "backend": "openai",
+    "base_url": "http://127.0.0.1:18029/v1",
+    "model": "Qwen/Qwen3.5-9B",
+    "speedup": 1.0,
+    "out_dir": "qwen35_9b_v23_m2_m3_eval",
+    "public_streams_dir": null,
+    "perception_mode": "live",
+    "share_audio_sha_cache": true,
+    "require_clean_git": true,
+    "dry_run": false
+  },
+  "plan": {
+    "selected_batches": {
+      "batch4_challenge_v1": {
+        "traces": [
+          "ch01_policy_pair_fail_only",
+          "ch02_policy_pair_digest_all",
+          "ch03_implicit_reschedule_vs_urgent_promo",
+          "ch04_cancel_reopen_mid_chat",
+          "ch05_cross_source_location_override",
+          "ch06_midstream_dnd_abort"
+        ],
+        "seeds": [
+          51
+        ],
+        "variants": [
+          "B0",
+          "A-v23-m1",
+          "A-v23-m2",
+          "A-v23-m3"
+        ],
+        "runs": 24,
+        "est_minutes": 2.9,
+        "perception_mode": "live",
+        "output": "batch4_challenge_v1_live"
+      }
+    },
+    "total_planned_runs": 24,
+    "total_estimated_minutes": 2.9
+  },
+  "endpoint_models": {
+    "object": "list",
+    "data": [
+      {
+        "id": "Qwen/Qwen3.5-9B",
+        "object": "model",
+        "created": 1798252039,
+        "owned_by": "vllm",
+        "root": "<SERVER_MODEL_CACHE>/Qwen3___5-9B",
+        "parent": null,
+        "max_model_len": 262144,
+        "permission": [
+          {
+            "id": "modelperm-9b08ea8c832c5548",
+            "object": "model_permission",
+            "created": 1798252039,
+            "allow_create_engine": false,
+            "allow_sampling": true,
+            "allow_logprobs": true,
+            "allow_search_indices": false,
+            "allow_view": true,
+            "allow_fine_tuning": false,
+            "organization": "*",
+            "group": null,
+            "is_blocking": false
+          }
+        ]
+      }
+    ]
+  },
+  "warmup": [
+    {
+      "warmup_step": 1,
+      "guided_json": false,
+      "elapsed_ms": 903,
+      "prompt_tokens": 23,
+      "completion_tokens": 3
+    },
+    {
+      "warmup_step": 2,
+      "guided_json": true,
+      "elapsed_ms": 474,
+      "prompt_tokens": 28,
+      "completion_tokens": 6
+    }
+  ],
+  "source_sha256": {
+    "src/pa/__init__.py": "a4ce3b3a728233f0f94cc15392aa89eaa6660b57b2e63c29ba3b900d9bbdcdd7",
+    "src/pa/cli.py": "0e8248f22dc349624711a17c221585b655efd5587046909d1a7be0a0b86d14ce",
+    "src/pa/evaluator.py": "9a64fb6c2145b3d365a1f3d33a91888bd1998cce3d0a85fc722e3854226b7418",
+    "src/pa/memory.py": "db6239599bbfc3b760b1bab61fb5fee549546779fd1cd9f75f1cef1742e5f8dd",
+    "src/pa/mock_backend.py": "165b4b9354ca2a84341af03c4894a64217dbd3b47c13a73449562d7418c30479",
+    "src/pa/model.py": "f3072017d5ec5e8a9c39fb09474674133701e8e291422b9d322c87d4ba58ea0d",
+    "src/pa/perception.py": "5983677ab1861d3fa9eaac5efdf2eac32a5146793ae0164a656915f35a74e3a5",
+    "src/pa/policy.py": "724a0aff6ba31e30c0b5a38b89d33af8065987eef68f73698b5db3f5c5c4ee9f",
+    "src/pa/reducer.py": "38e1f4ded4c891a955a7bf683a7a22713e0ba4db0320ca08e99cdca1f2e97e8a",
+    "src/pa/replay.py": "2983bfa2f94aee2d39e5c637d530d18210bd6aecd87abb67cc66386098c6e158",
+    "src/pa/scheduler.py": "f883d8c876b6d724fcab0eb704a012b4b68de399df3c4ebd07a8ac38ba09f36e",
+    "src/pa/schema.py": "4b914a0fea20f73f854ec9f1ddec7015b138443dcb151df140b882c1efaf0fad",
+    "src/pa/semantic.py": "c5e3932d23f79f6c6dc357d2bf5b7899d98defec2096ac0bbc0c789e77379557",
+    "src/pa/store.py": "54b300ce3b53e6f1ebe3292f32717caa0f46d2401750801f55bc74bc6edb6394",
+    "src/pa/streambench.py": "d75dbc56d2d2afb846696e44b1a0d3e946bb65e7d2bf40716f22c2e55ed4771d",
+    "src/pa/wake_gate.py": "520844923d4d6d3086e944241b4655c7a5fad84172552c9b7371fca5d1e0895a",
+    "scripts/run_v23_experiments.py": "b71d71e83457a52746754dce0e116f13c3bfdb96dc0fe795c9d4409d88c48bb4",
+    "scripts/run_v22_experiments.py": "3eb32895303dafe163f3634510ffb89dee910ea14c03f18f4efa89841227b72b",
+    "benchmarks/calibration/wake_gate_calibration.json": "8f73f0bdac48ae67a2aa028849396fa44b6f1c005ee1cdc1b22a0e50e5b5548a"
+  },
+  "updated_at_utc": "2026-12-26T02:27:21.200894+00:00"
+}
