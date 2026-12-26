@@ -8,10 +8,11 @@
 
 ## 一、一分钟看懂：历次版本演进与核心指标总览表
 
-> **重要说明**：`v1.0` 使用 `Qwen3-4B`（6 个场景、旧宽松评分器），而 `v2.0` 起全面切换为 **`Qwen/Qwen3.5-9B` + 应用单槽 `concurrency=1` + 12 个场景（含 6 个独立盲测）+ 严格极性/多字段评分器**。其中 `v2.0` 与 `v2.1` 在单卡 `TP=1` 上评测，`v2.2` 在集群既有 `2×RTX 3090 (TP=2)` 同一实例上同批重跑了全部五个对照方案（`B0 / B3 / A-fix / A-preroute / A-short`），不同硬件批次严格分列，绝不拿旧版 `B0` 替代同批 `B0`。
+> **版本命名与口径说明**：自 2026-12-26 起，仓库正式定名为 **`1.0`（`v1.0.0`：Go + Python 双栈正式版，软件包版本从 `0.1.0` 升级至 `1.0.0`）**；此前 `0.1.0` 纯 Python 研发期的迭代快照标签（`v1.0-prototype`、`v2.0-frozen`、`v2.1-preview`、`v2.2-release`）完整保留在 Git 历史与 Releases 中供溯源核查。自 `v2.0-frozen` 起所有真机实验均使用 **`Qwen/Qwen3.5-9B` + 单并发 `concurrency=1` + 严格极性/多字段评分器**，不同硬件与提交批次严格分列，绝不跨批次混用 `B0` 或混入离线 `Mock` 数据。
 
-| 版本标签 (Commit) | 日期 | 这一版用大白话讲改了什么 | 模型 / 硬件与并发 / 实验规模 | `S1–S12` 混合集逻辑 Token 降幅 (洪峰 `S1+S8`) | 最终关键召回 / 按时关键召回 (`S1–S12` 宏 / 微 `84`) | 问答准确率 / 66 轮合并首字延迟 P50 | 五分钟压测 (`light / near / over`) 相对同批 `B0` 降幅 | 五分钟压测排空耗时 / 饥饿 / 严格按时召回 | 自动化测试通过数 |
+| 版本标签 (Commit) | 日期 | 这一版用大白话讲改了什么 | 模型 / 硬件与并发 / 实验规模 | `S1–S12` 混合集逻辑 Token 降幅 (洪峰 `S1+S8`) | 最终关键召回 / 按时关键召回 (`S1–S12`) | 问答准确率 / 合并首字延迟 P50 | 配对补测 / 挑战集 / 五分钟压测表现 | 压测排空耗时 / 饥饿 / 双栈一致性 | 自动化测试通过数 |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|
+| **[`v1.0.0`](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/releases/tag/v1.0.0)** (**1.0 双栈正式版**，真机实验码 `0ab891f` + 双栈落地) | 2026-12-26 | **正式升级为 `Go + Python` 双栈架构（6,000+ 行 `go-daemon/` 控制面与 WAL 事务数据面 + Unix Socket/TCP 桥接）+ 落地 `M1` 查询感知时点记忆、`M2` 进槽前新鲜度栅栏与 `M3` 结构化头+尾汇总** | `Qwen3.5-9B` · 单卡 3090 `c=1` · **128 轮单提交真机成对实验 (`Mock=0`)** + **60 轮真实感知 Go/Python 双引擎对齐** | **`63.06%`** (`seed=51` 同批 `52,423→19,366`；`A-v23-m2` 为 `63.76%`) | **`100.0%` (`28/28`) / `100.0%` (`28/28`)**（**`0` 迟到、`0` 漏报**，误打扰从 `B0` 的 `22` 压至 **`1`**） | **`86.36%`** / **`726.0 ms`**（`M2` 为 `618.5 ms`；汇总召回 **`7/7=100%`**） | `parametric8` 省 **`82.01%`**（规范召回 **`12/12`**，Oracle 汇总 **`4/4=100%`**）；`CH01–CH06` 规范召回升至 **`5/5 (100%)`**（攻克 `CH06`） | Go `5` 包 `-race` **`0` 竞态**；`60` 轮双引擎召回/QA/误打扰 **`100%` 一致** | **`434 pytest` + `5 Go -race` 包** |
 | **[`v2.2-release`](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/releases/tag/v2.2-release)** (实验码 `3d22096`, `--policy-prerouting --urgent-short-path`) | 2026-12-25 | **修复 `0/12` 地点与短语音缺陷 + 建设 `PA-StreamBench` 三源公开流初版 + 新增单开关“紧急短提醒通道（`A-short`）” + 最小只读记忆接口**：在不改金标与原评分器下增加对称空格规范诊断列与显式 `UNSCORED` 路径 | `Qwen3.5-9B` · `2×3090 TP=2` 应用锁 `c=1` · **319 轮同批真机实验 (`Mock=0`)** | **`69.11%`** (`89.59%`)；较同批 `A-preroute` 再省 **`+14.27%`**（95% CI `[+4.8%, +21.7%]`） | **`96.53%` (`78/84`)** / **`88.19%` (`72/84=85.71%`)**（迟到从 `42` 压至 `6` 项；`S7` 汇总 `100%`） | **`89.39%`** (`A-fix 92.42%`) / **`398.0 ms`**（8 条补测规范 QA **`8/8`**） | **`+72.62% / +76.61% / +80.29%`**（合计省 **`78.19%`**；公开 5min 原速窗省 **`68.49%`**） | **`1.87~2.51s`** / **`0` 次** / **`41/41 (100.0%)` 零误打扰** | **`282 passed`** |
 | **`v2.2 (A-preroute 对照组)`** (`3d22096`, `short=False`) | 2026-12-25 | **仅含 `v2.2` 质量修复 + 策略预路由（不开短提醒通道）**：修好 `"请到..."` / `<设施><数字>号` 地点提取、短语音 `<6s` 低置信有界重验、单行紧凑汇总与日程上下位主题匹配 | `Qwen3.5-9B` · 与上组同批 `c=1` 配对 | `63.97%` (`89.53%`) | `96.53%` (`78/84`) / `86.11%` (`70/84=83.33%`) | `89.39%` / `466.5 ms` | `+67.14% / +73.25% / +78.06%`（合计省 `75.20%`） | `1.85~2.59s` / `0` 次 / 原判 `6/41`（空格规范 `41/41`） | **`282 passed`** |
 | **[`v2.1-preview`](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/releases/tag/v2.1-preview)** (`cbe77b3` / 实验码 `2955fa8`, `--policy-prerouting`) | 2026-12-25 | **在 `A-fix` 基础上开启“策略预路由（`PolicyPreRouter`）”**：免打扰期确认无告警、无冲突、无反转的普通消息本地直接归入汇总，跳过 9B 模型 JSON 提取（改规则自动补验） | `Qwen3.5-9B` · 单卡 3090 `c=1` · **98 轮真机配对实验** | **`62.16%`** (`89.66%`)；较 `A-fix` 配对净省 **`+5.22%`**（`S2` 省 `37.2%`） | **`95.37%`** / `60.65%`（`S2` 按时召回 `0% → 100%`） | **`86.36%`** (`+3.03 pp`) / **`747.5 ms`** | **`+66.9% / +71.9% / +78.1%`**（较 `A-fix` 再省 `69%~74%`） | **`5,634 ms`** / **`0 / 0 / 0` 次（彻底清零）** | **`195 passed`** |
@@ -22,6 +23,39 @@
 ---
 
 ## 二、逐版本详细修改记录与前后指标变化
+
+### 00. [`v1.0.0`] — Go + Python 双栈架构 `1.0` 正式版（Go 抢占网关/WAL 事务守护进程 + `M1` 时点记忆排序 + `M2` 进槽前新鲜度栅栏 + `M3` 结构化汇总）（2026-12-26）
+
+- **Git 标签 / 软件包版本**：`v1.0.0`（`pyproject.toml` 与 `pa.__version__` 正式定版为 `1.0.0`；128 轮 `Qwen/Qwen3.5-9B` 真机成对实验锁定单提交 `0ab891f`）
+- **本轮为什么要改（大白话）**：
+  1. **架构层升级为 Go + Python 双栈**：此前全部有状态控制面（单槽优先级排队、SSE 流式断连抢占、五动作恢复、SQLite WAL 事务与 Outbox 复验）和 AI 感知/语义层挤在同一个 Python 进程里。对齐出题方 Simplex AI `Linger` 的 Go 守护进程工程边界与个人 `Go 后端 + Python AI Agent` 技术栈，本版将高并发控制面与事务数据面完整构建为独立的 **Go 守护进程（`go-daemon/`，6,000+ 行 Go）**，通过 Unix Domain Socket / Loopback HTTP 与 Python 感知/Agent 编排层协同。
+  2. **算法与状态一致性补齐三处短板（`M1 + M2 + M3`）**：
+     - **`M1`（查询感知时点记忆排序与 `S9/S11` 关键召回修复）**：修复多事项场景下问答上下文仅按时间截断挤出被问事项，以及 `S9/S11` 跨源演化的迟到/漏报问题；
+     - **`M2`（Linger 式进槽前新鲜度栅栏 `enable_slot_entry_freshness`）**：解决 `CH06` 流中切换免打扰时，早已排队在网关门口的旧通知仍然消耗模型槽位并误发的问题；
+     - **`M3`（确定性结构化事实头 + LLM 尾动态汇总 `enable_structured_digest`）**：解决长免打扰汇总里大模型自由发挥漏掉关键结构化事实或把“成功”反写成“失败”的问题。
+
+#### 00.1 具体修改了哪些代码与新增资产
+- **Go 后端高并发控制面与事务数据面（`go-daemon/`）**：
+  - [go-daemon/internal/store/](go-daemon/internal/store/)：8 张 SQLite WAL 表全量按 `run_id` 隔离；`writeMu` 串行写事务防锁冲突；`CommitMatterAndOutbox` 同事务原子落盘与撤销旧草稿；`VerifyAndDeliver` 投递前 CAS 核验；`QueryMemoryAsOf` 时间点一致性快照索引查询。
+  - [go-daemon/internal/gateway/](go-daemon/internal/gateway/)：`container/heap` 最小堆调度（前台优先 + `/gateway/boost` 关联问答优先级继承租约 + `max_bg_wait_ms` Aging 防饥饿 + 最短松弛时间 LST）；`context.WithCancel` 全阶段中断 OpenAI/`vLLM` SSE 流并支持 `continue_final_message` 前缀续生；原生实现进槽前新鲜度检查、五动作恢复控制器与 `ev#001 / ref#001` 提示词脱敏。
+  - [go-daemon/internal/server/](go-daemon/internal/server/) & [go-daemon/cmd/pa-daemon/main.go](go-daemon/cmd/pa-daemon/main.go)：支持 Unix Socket / TCP 双模式监听、`PA_DAEMON_READY` 无缓冲握手及 NDJSON 双向交互式槽位校验协议。
+- **Python AI 感知/语义优化与跨栈桥接（`src/pa/`）**：
+  - [src/pa/go_bridge.py](src/pa/go_bridge.py) & [src/pa/cli.py](src/pa/cli.py)：封装 `GoDaemonProcess`、`GoSQLiteStoreProxy` 与 `GoPriorityGatewayProxy`，全命令支持 `--runtime-engine {python,go}` 与 `uv run pa go-daemon`；新增 16 项真实 Unix Socket / TCP 跨进程回归测试 [tests/test_v30_go_python_dualstack.py](tests/test_v30_go_python_dualstack.py) 与架构文档 [docs/architecture/go-python-dualstack.md](docs/architecture/go-python-dualstack.md)。
+  - [src/pa/memory.py](src/pa/memory.py)、[src/pa/model.py](src/pa/model.py)、[src/pa/scheduler.py](src/pa/scheduler.py)、[src/pa/semantic.py](src/pa/semantic.py)、[src/pa/reducer.py](src/pa/reducer.py)：完成 `M1` 查询感知时点记忆排序、`M2` 进槽前 `0` Token 作废/改路由栅栏、`M3` 结构化头+尾汇总及 `incident:*` 多轮低置信语音增量保护。
+
+#### 00.2 核心指标变化对照（单卡 RTX 3090 + `Qwen/Qwen3.5-9B` + `vLLM 0.26.0` 单槽 `c=1`，`Mock=0` 共 128 轮 + 双栈 60 轮对齐）
+
+| 评测批次 / 验证维度 | 同批 `B0` 直推 | `A-v23-m1` | `A-v23-m2` (+进槽栅栏) | **`1.0` (`A-v23-m3`)** | 核心变化与工程收益 |
+|---|---:|---:|---:|---:|---|
+| **`S1–S12` (`seed=51`, 48 轮)** 逻辑 Token (较同批 `B0` 降幅) | `52,423` (`0%`) | `20,596` (`60.71%`) | `19,000` (`63.76%`) | **`19,366` (`63.06%`)** | 模型调用从 `207` 次压至 **`60` 次**（省 `71.0%` 调用） |
+| **`S1–S12` (`seed=51`)** 最终召回 / 按时召回 (`28` 机会) | `25/28` / `25/28` (`83.33%`) | **`28/28` / `28/28` (`100%`)** | **`28/28` / `28/28` (`100%`)** | **`28/28 (100%)` / `28/28 (100%)`** | **`0` 迟到、`0` 漏报**；误打扰从 `22` 次压至 **`1` 次**，汇总召回 **`7/7 (100%)`** |
+| **`parametric8` 真实 ASR** (`32` 轮) 逻辑 Token / 规范召回 / 汇总 | `83,047` / `8/12` / `0%` | `19,696` (`-76.28%`) / `10/12` / `0%` | `20,560` (`-75.24%`) / **`12/12`** / `0%` | **`14,941` (`-82.01%`) / `12/12` / `50.0%`** | Token 降幅跨过 **`82.01%`**，TTFT P50 `16,355.5 → 235.0 ms`；**Oracle ASR 诊断下 `M3` 汇总达 `4/4 (100%)`** |
+| **`challenge_v1` (`CH01–CH06`, 24 轮)** 规范召回 / 汇总召回 | `4/5 (80%)` / `100%` | `4/5 (80%)` / `100%` | **`5/5 (100%)` / `100%`** | **`5/5 (100%)` / `100%`** | **`M2` 进槽前新鲜度栅栏在槽位入口直接改路由，彻底攻克 `CH06` 流中切免打扰反例** |
+| **Go vs Python 双栈引擎一致性 + 自动化测试规模** | — | — | — | **`434 pytest` + `5` 个 Go `-race` 包全绿** | 真实 Vision OCR + `whisper.cpp` 下 `60` 轮双引擎召回/QA/误打扰 **`100%` 逐项一致**，`0` 数据竞态 |
+
+- **原始日志位置**：[artifacts/experiments/qwen35_9b_v23_m2_m3_eval/](artifacts/experiments/qwen35_9b_v23_m2_m3_eval/) · 双栈架构说明：[docs/architecture/go-python-dualstack.md](docs/architecture/go-python-dualstack.md)
+
+---
 
 ### 0. [`v2.2-release`] — `PA-StreamBench` 初版、质量缺陷修复、紧急短提醒通道与只读记忆接口 319 轮真机配对版（2026-12-25）
 

@@ -1,11 +1,11 @@
-# 课题 5.1 系统架构与算法设计方案（`v2.2` 报名前定稿 RFC）
+# 课题 5.1 系统架构与算法设计方案（`1.0` / `v1.0.0` Go + Python 双栈正式版 RFC）
 
-**面向低并发模型的事件驱动 Personal Agent 运行时、流式评测基准与时点记忆边界（ModelScope AIHT2027 · 课题 5.1）**
+**面向低并发模型的 Go + Python 双栈事件驱动 Personal Agent 运行时、流式评测基准与时点记忆边界（ModelScope AIHT2027 · 课题 5.1）**
 
 > **统一核心研究问题**：
 > 模型同时只能服务 `1`（至多 `2`）个推理请求时，当后台正在处理事件而用户对话、新信号和规则变更同时到达，系统如何决定**哪些事件值得唤醒模型、哪些事项状态需要更新、被打断的任务该续写/重算/作废，并防止真正紧迫且有效的提醒被单槽挤迟到**？
 >
-> **一页纸中文 Proposal PDF（可直接用于开题/报名附件展示）**：[ModelScope_5.1_一页技术方案.pdf](ModelScope_5.1_一页技术方案.pdf)
+> **双栈架构详解（Go 控制/数据面 + Python AI Agent 面）**：[go-python-dualstack.md](../architecture/go-python-dualstack.md) ｜ **一页纸中文 Proposal PDF**：[ModelScope_5.1_一页技术方案.pdf](ModelScope_5.1_一页技术方案.pdf)
 
 ---
 

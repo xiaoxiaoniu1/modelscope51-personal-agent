@@ -30,26 +30,29 @@
 ## 2. 快速安装与离线冒烟验证（macOS & Linux 通用，零 GPU 依赖）
 
 ```bash
-# 1. 克隆仓库（默认 main 分支对应最新 v2.1-preview；如需切换到冻结的 v2 原始 940 轮基准可 checkout 标签 v2.0-frozen）
+# 1. 克隆仓库（默认 main 分支对应最新 1.0 / v1.0.0 Go + Python 双栈正式版；历史快照标签 v2.0-frozen / v2.2-release 亦完整保留）
 git clone https://github.com/xiaoxiaoniu1/modelscope51-personal-agent.git
 cd modelscope51-personal-agent
 
-# 2. 创建虚拟环境并安装核心包与测试依赖
+# 2. 编译 Go 守护进程并运行 Go 并发竞态检测 (-race)
+(cd go-daemon && go build -o bin/pa-daemon ./cmd/pa-daemon && go vet ./... && go test -race -count=1 ./...)
+
+# 3. 创建 Python 虚拟环境并安装核心包与测试依赖
 uv venv
 uv pip install -e ".[dev]"
 
-# 3. 运行全量 195 项自动化单元与回归测试（防泄漏扫描、策略预路由、评分器极性消歧、run_id 隔离、恢复状态机等）
+# 4. 运行全量 434 项自动化单元与跨栈回归测试（防泄漏扫描、Go/Python Unix Socket & TCP 抢占恢复、策略预路由、评分器极性消歧、run_id 隔离等）
 uv run pytest -v
 
-# 4. 运行 10 项离线反例回归门禁
+# 5. 运行 10 项离线反例回归门禁
 uv run python scripts/verify_counterexamples.py
 
-# 5. 运行独立校准集 (C1-C6, N=216) 保形风险门控阈值校准与各分片抑制率核验
+# 6. 运行独立校准集 (C1-C6, N=216) 保形风险门控阈值校准与各分片抑制率核验
 uv run pa calibrate --calibration-root benchmarks/calibration
 
-# 6. 运行离线 Mock 功能冒烟（支持 --policy-prerouting 开启策略预路由对照，仅验证逻辑，不作为性能结论）
-uv run pa suite --concurrency 1 --backend mock
-uv run pa replay --trace benchmarks/traces/s2_server_3090_urgent_preempt --policy matter --policy-prerouting
+# 7. 运行离线 Mock 功能冒烟（支持 --runtime-engine go 切换 Go 守护进程引擎，仅验证逻辑，不作为真机性能结论）
+uv run pa suite --concurrency 1 --backend mock --runtime-engine go
+uv run pa replay --trace benchmarks/traces/s2_server_3090_urgent_preempt --policy matter --policy-prerouting --runtime-engine go
 ```
 
 ---

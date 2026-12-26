@@ -1,6 +1,6 @@
-# Go + Python 双栈架构说明（v3.0 Dual-Stack Control/Data Plane + AI Agent Plane）
+# Go + Python 双栈架构说明（1.0 / `v1.0.0` Dual-Stack Control/Data Plane + AI Agent Plane）
 
-本文档用直白好懂的语言配合精确到文件的工程边界，说明 `modelscope51-personal-agent` 在 `v3.0` 双栈架构升级中如何把 **Go 后端高并发控制面/数据面（`go-daemon/`）** 与 **Python 多模态感知与 Agent 语义编排面（`src/pa/`）** 解耦协同。
+本文档用直白好懂的语言配合精确到文件的工程边界，说明 `modelscope51-personal-agent` 在 **`1.0`（`v1.0.0`）正式版** 双栈架构中如何把 **Go 后端高并发控制面/数据面（`go-daemon/`）** 与 **Python 多模态感知与 Agent 语义编排面（`src/pa/`）** 解耦协同。
 
 这一分层一方面与出题方 Simplex AI 开源参考项目 **Linger**（Go 常驻守护进程管理事件持久化和推理槽位调度）对齐，另一方面直接体现了清晰的 **Go 后端系统工程 + Python AI Agent 算法编排** 双栈职责边界。
 
