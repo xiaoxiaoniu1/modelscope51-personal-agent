@@ -424,6 +424,12 @@ def apply_versioned_op(
                  or (latest.modality == Modality.AUDIO and latest.metadata.get("asr_rechecked")
                      and not _ALERT_RE.search(latest.observed_text)))):
         summary = ""
+    if (not created and (matter_key.startswith("incident:") or kind_tag == "incident.alert") and op == "upsert"
+            and previous and summary and summary != previous and previous not in summary
+            and any(e.modality == Modality.AUDIO for e in sources)
+            and (stage_b_confirmed or min_tok_conf < 0.35)
+            and len(previous) + len(summary) <= 440):
+        summary = f"{previous} | 补充：{summary}"
     if not changed and summary and summary != previous and (
         op == "cancel" or (
             not sched and not loc and status != "cancelled"

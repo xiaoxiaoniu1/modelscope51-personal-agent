@@ -492,3 +492,38 @@ def test_variant_opt_in_cli_and_effective_config():
     for name, expected_calls in [("A-v23-m1", 1), ("A-v23-m2", 0)]:
         report = asyncio.run(replay.run_replay(".", specs[name], preloaded_bundle=bundle, speedup=1000))
         assert report.stage_b_calls == expected_calls
+
+
+def test_noisy_followup_audio_preserves_prior_incident_diagnostics(store):
+    from pa.reducer import apply_versioned_op
+
+    initial = MatterState("incident:node", "demo-user", "ops", "节点异常",
+                          summary="RuntimeError: out of memory (99% disk full)")
+    matters = {"incident:node": initial}
+    audio_env = SignalEnvelope(
+        "e2", "mic", Modality.AUDIO, "节点异常告警，磁盘快满了进程暴险退出了", 20, 20, 20,
+        scope="ops", metadata={"confidence": 0.85, "asr_min_confidence": 0.15},
+    )
+    delta = apply_versioned_op(
+        matters, [audio_env], matter_key="incident:node", title="节点异常", op="upsert",
+        kind_tag="incident.alert", summary="节点磁盘满致进程退出", urgent=True, stage_b_confirmed=True,
+    )
+    assert delta.matter_key == "incident:node" and delta.rev == 2
+    assert "RuntimeError: out of memory" in matters["incident:node"].summary
+    assert "补充：节点磁盘满致进程退出" in matters["incident:node"].summary
+
+    async def run():
+        rt = runtime(store, semantic_mode="llm", initial_matters=[MatterState(
+            "incident:node", "demo-user", "ops", "节点异常", summary="RuntimeError: out of memory",
+        )])
+        rt.gateway.backend.ops = [dict(
+            op="upsert", matter_key="incident:node", title="节点异常", scheduled_time="当前",
+            location="", urgency="critical", notify_text="节点磁盘满致进程退出", source_event_ids=["ev#001"],
+        )]
+        await rt.ingest_signal(audio_env)
+        await rt.flush_and_drain()
+        assert rt._state("incident:node").scheduled_time == ""
+        entry, = store.list_outbox()
+        assert "RuntimeError: out of memory" in entry["content"] and "时间 当前" not in entry["content"]
+
+    asyncio.run(run())

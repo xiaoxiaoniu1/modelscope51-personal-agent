@@ -9,8 +9,9 @@ from typing import Any
 from pa.model import GenerationRequest, PriorityModelGateway
 from pa.policy import expand_topic_keywords, parse_policy_instruction, topic_exception
 from pa.reducer import (
-    _ALERT_RE, _CANCEL_CUES, _CODE_RE, _REOPEN_CUES, _REVERT_CUES, _SCHEDULE_RE,
-    apply_versioned_op, extract_location, match_tracked_matter, perception_confidence, select_effective_time, strip_ui,
+    _ALERT_RE, _CANCEL_CUES, _CODE_RE, _DAY_RE, _REOPEN_CUES, _REVERT_CUES, _SCHEDULE_RE,
+    apply_versioned_op, extract_location, extract_times, match_tracked_matter, perception_confidence,
+    select_effective_time, strip_ui,
 )
 from pa.schema import ActionRoute, ChangeKind, MatterDelta, MatterState, Modality, PolicyException, PolicyRule, SignalEnvelope
 
@@ -301,7 +302,7 @@ async def extract_universal_matter_ops(
         tag = "urgent.semantic" if urgency == "critical" else "topic.ast"
         src_text = " ".join(strip_ui(e.observed_text) for e in sources).strip()
         raw_sched = (op.get("scheduled_time") or "").strip()
-        if raw_sched.isdigit():
+        if raw_sched.isdigit() or (raw_sched and not extract_times(raw_sched) and not _DAY_RE.search(raw_sched)):
             sched = select_effective_time(src_text) or ""
         else:
             sched = raw_sched
@@ -325,7 +326,9 @@ async def extract_universal_matter_ops(
             venue = extract_location(src_text)
             if loc.isdigit() and venue and re.search(rf"(?<!\d){loc}(?!\d)", venue):
                 loc = venue
-        alert = op_kind == "upsert" and bool(_ALERT_RE.search(summary))
+        alert = op_kind == "upsert" and (
+            bool(_ALERT_RE.search(summary)) or (key.startswith("incident:") and bool(summary))
+        )
         # Unidentified OCR can repeat a field already confirmed by a newer observation.
         # Only use this fallback for a unique stale match, never to write a new value.
         source = sources[0]
