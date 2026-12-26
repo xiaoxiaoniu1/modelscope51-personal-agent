@@ -1,0 +1,134 @@
+{
+  "schema_version": "wechat_pilot_numeric_summary.v1",
+  "privacy_guarantee": "numeric_only_zero_private_text_or_identifiers",
+  "variants": {
+    "B0": {
+      "windows": 8,
+      "total_signals": 92,
+      "quality_status": "UNSCORED",
+      "total_tokens": 25237,
+      "token_saving_vs_same_batch_b0": 0.0,
+      "llm_calls_total": 108,
+      "stage_b_calls": 0,
+      "server_reported_tokens": 25237,
+      "estimated_tokens": 0,
+      "mock_simulated_tokens": 0,
+      "wake_gate_dropped_total": 0,
+      "wake_gate_drop_rate": 0.0,
+      "preroute_hits_total": 0,
+      "non_llm_filtered_or_prerouted_rate": 0.0,
+      "preemptions_triggered_total": 0,
+      "slot_entry_discards_total": 0,
+      "outbox_delivered_notify_total": 0,
+      "outbox_delivered_digest_total": 8,
+      "pooled_mid_burst_chat_ttft_p50_ms": 450,
+      "pooled_mid_burst_chat_ttft_values_ms": [
+        319,
+        329,
+        331,
+        450,
+        502,
+        664,
+        895,
+        3031
+      ],
+      "drain_p50_ms": 5186,
+      "drain_max_ms": 5789,
+      "background_starvation_total": 0,
+      "by_quantile_tier": {
+        "P50": {
+          "windows": 2,
+          "signals": 8,
+          "llm_calls_total": 12,
+          "total_tokens": 2704,
+          "token_saving_vs_same_tier_b0": 0.0
+        },
+        "P90": {
+          "windows": 2,
+          "signals": 22,
+          "llm_calls_total": 26,
+          "total_tokens": 6059,
+          "token_saving_vs_same_tier_b0": 0.0
+        },
+        "P95": {
+          "windows": 2,
+          "signals": 26,
+          "llm_calls_total": 30,
+          "total_tokens": 6980,
+          "token_saving_vs_same_tier_b0": 0.0
+        },
+        "P99": {
+          "windows": 2,
+          "signals": 36,
+          "llm_calls_total": 40,
+          "total_tokens": 9494,
+          "token_saving_vs_same_tier_b0": 0.0
+        }
+      }
+    },
+    "A-v23-m3": {
+      "windows": 8,
+      "total_signals": 92,
+      "quality_status": "UNSCORED",
+      "total_tokens": 4353,
+      "token_saving_vs_same_batch_b0": 0.827515,
+      "llm_calls_total": 16,
+      "stage_b_calls": 0,
+      "server_reported_tokens": 4353,
+      "estimated_tokens": 0,
+      "mock_simulated_tokens": 0,
+      "wake_gate_dropped_total": 89,
+      "wake_gate_drop_rate": 0.9674,
+      "preroute_hits_total": 2,
+      "non_llm_filtered_or_prerouted_rate": 0.9891,
+      "preemptions_triggered_total": 0,
+      "slot_entry_discards_total": 0,
+      "outbox_delivered_notify_total": 0,
+      "outbox_delivered_digest_total": 8,
+      "pooled_mid_burst_chat_ttft_p50_ms": 218,
+      "pooled_mid_burst_chat_ttft_values_ms": [
+        186,
+        188,
+        194,
+        218,
+        347,
+        526,
+        1272,
+        1859
+      ],
+      "drain_p50_ms": 3592,
+      "drain_max_ms": 5728,
+      "background_starvation_total": 0,
+      "by_quantile_tier": {
+        "P50": {
+          "windows": 2,
+          "signals": 8,
+          "llm_calls_total": 4,
+          "total_tokens": 782,
+          "token_saving_vs_same_tier_b0": 0.710799
+        },
+        "P90": {
+          "windows": 2,
+          "signals": 22,
+          "llm_calls_total": 4,
+          "total_tokens": 1091,
+          "token_saving_vs_same_tier_b0": 0.819937
+        },
+        "P95": {
+          "windows": 2,
+          "signals": 26,
+          "llm_calls_total": 4,
+          "total_tokens": 1143,
+          "token_saving_vs_same_tier_b0": 0.836246
+        },
+        "P99": {
+          "windows": 2,
+          "signals": 36,
+          "llm_calls_total": 4,
+          "total_tokens": 1337,
+          "token_saving_vs_same_tier_b0": 0.859174
+        }
+      }
+    }
+  }
+}

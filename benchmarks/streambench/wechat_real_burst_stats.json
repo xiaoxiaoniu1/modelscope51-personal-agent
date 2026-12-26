@@ -1,0 +1,854 @@
+{
+  "schema_version": "wechat_real_burst_stats.v1",
+  "privacy_guarantee": "zero_text_zero_identifiers_zero_calendar_timestamps",
+  "span_days": 91.22,
+  "total_messages": 56956,
+  "incoming_messages": 33267,
+  "outgoing_messages": 23689,
+  "category_counts_all": {
+    "text": 46365,
+    "app_card": 3411,
+    "sticker": 3153,
+    "image": 2407,
+    "audio": 1029,
+    "system": 277,
+    "call": 161,
+    "video": 149,
+    "location": 4
+  },
+  "category_counts_incoming": {
+    "text": 28176,
+    "image": 1329,
+    "app_card": 1324,
+    "sticker": 1293,
+    "audio": 765,
+    "system": 277,
+    "video": 52,
+    "call": 48,
+    "location": 3
+  },
+  "incoming_text_char_len_quantiles": {
+    "p25": 3,
+    "p50": 6,
+    "p75": 9,
+    "p90": 13,
+    "p95": 17
+  },
+  "incoming_inter_arrival": {
+    "within_3s_count": 5620,
+    "within_3s_ratio": 0.1689,
+    "within_5s_count": 9220,
+    "within_5s_ratio": 0.2772,
+    "within_10s_count": 14949,
+    "within_10s_ratio": 0.4494,
+    "within_30s_count": 21715,
+    "within_30s_ratio": 0.6528
+  },
+  "consecutive_burst_chains_15s": {
+    "total_chains": 17414,
+    "multi_msg_chain_ratio": 0.5246,
+    "p50_len": 2,
+    "p90_len": 3,
+    "p99_len": 6,
+    "max_len": 21
+  },
+  "non_empty_5min_windows": {
+    "count": 6485,
+    "quantiles_nearest_rank": {
+      "50": 4,
+      "75": 7,
+      "90": 11,
+      "95": 13,
+      "99": 18,
+      "100": 31
+    }
+  },
+  "skeleton_windows": [
+    {
+      "skeleton_id": "wx_q50_n04_01",
+      "quantile_tier": "P50",
+      "incoming_events": 4,
+      "active_span_ms": 143000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 8000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 141000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 143000,
+          "category": "text",
+          "char_len": 12
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q50_n04_02",
+      "quantile_tier": "P50",
+      "incoming_events": 4,
+      "active_span_ms": 83000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 9000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 53000,
+          "category": "app_card",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 83000,
+          "category": "image",
+          "char_len": 0
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q50_n04_03",
+      "quantile_tier": "P50",
+      "incoming_events": 4,
+      "active_span_ms": 264000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 245000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 250000,
+          "category": "image",
+          "char_len": 0
+        },
+        {
+          "offset_ms": 264000,
+          "category": "text",
+          "char_len": 10
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q90_n11_04",
+      "quantile_tier": "P90",
+      "incoming_events": 11,
+      "active_span_ms": 140000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 4000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 7000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 14000,
+          "category": "system",
+          "char_len": 0
+        },
+        {
+          "offset_ms": 22000,
+          "category": "text",
+          "char_len": 15
+        },
+        {
+          "offset_ms": 45000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 47000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 120000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 122000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 133000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 140000,
+          "category": "text",
+          "char_len": 3
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q90_n11_05",
+      "quantile_tier": "P90",
+      "incoming_events": 11,
+      "active_span_ms": 232000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 11000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 14000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 17000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 69000,
+          "category": "image",
+          "char_len": 0
+        },
+        {
+          "offset_ms": 74000,
+          "category": "text",
+          "char_len": 5
+        },
+        {
+          "offset_ms": 97000,
+          "category": "sticker",
+          "char_len": 0
+        },
+        {
+          "offset_ms": 146000,
+          "category": "text",
+          "char_len": 5
+        },
+        {
+          "offset_ms": 153000,
+          "category": "text",
+          "char_len": 9
+        },
+        {
+          "offset_ms": 156000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 232000,
+          "category": "app_card",
+          "char_len": 25
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q90_n11_06",
+      "quantile_tier": "P90",
+      "incoming_events": 11,
+      "active_span_ms": 204000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 20
+        },
+        {
+          "offset_ms": 6000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 18000,
+          "category": "text",
+          "char_len": 12
+        },
+        {
+          "offset_ms": 26000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 35000,
+          "category": "text",
+          "char_len": 10
+        },
+        {
+          "offset_ms": 37000,
+          "category": "sticker",
+          "char_len": 0
+        },
+        {
+          "offset_ms": 56000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 189000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 195000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 200000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 204000,
+          "category": "text",
+          "char_len": 5
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q95_n13_07",
+      "quantile_tier": "P95",
+      "incoming_events": 13,
+      "active_span_ms": 188000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 3000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 14000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 23000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 33000,
+          "category": "text",
+          "char_len": 12
+        },
+        {
+          "offset_ms": 38000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 100000,
+          "category": "text",
+          "char_len": 16
+        },
+        {
+          "offset_ms": 119000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 138000,
+          "category": "text",
+          "char_len": 10
+        },
+        {
+          "offset_ms": 141000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 174000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 177000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 188000,
+          "category": "text",
+          "char_len": 5
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q95_n13_08",
+      "quantile_tier": "P95",
+      "incoming_events": 13,
+      "active_span_ms": 111000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 10
+        },
+        {
+          "offset_ms": 29000,
+          "category": "text",
+          "char_len": 5
+        },
+        {
+          "offset_ms": 34000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 36000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 52000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 55000,
+          "category": "text",
+          "char_len": 5
+        },
+        {
+          "offset_ms": 68000,
+          "category": "text",
+          "char_len": 13
+        },
+        {
+          "offset_ms": 74000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 89000,
+          "category": "text",
+          "char_len": 9
+        },
+        {
+          "offset_ms": 95000,
+          "category": "text",
+          "char_len": 10
+        },
+        {
+          "offset_ms": 102000,
+          "category": "text",
+          "char_len": 11
+        },
+        {
+          "offset_ms": 103000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 111000,
+          "category": "text",
+          "char_len": 7
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q95_n13_09",
+      "quantile_tier": "P95",
+      "incoming_events": 13,
+      "active_span_ms": 170000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 3000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 64000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 83000,
+          "category": "text",
+          "char_len": 14
+        },
+        {
+          "offset_ms": 85000,
+          "category": "sticker",
+          "char_len": 0
+        },
+        {
+          "offset_ms": 93000,
+          "category": "text",
+          "char_len": 12
+        },
+        {
+          "offset_ms": 102000,
+          "category": "text",
+          "char_len": 11
+        },
+        {
+          "offset_ms": 105000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 114000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 116000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 139000,
+          "category": "app_card",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 168000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 170000,
+          "category": "text",
+          "char_len": 4
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q99_n18_10",
+      "quantile_tier": "P99",
+      "incoming_events": 18,
+      "active_span_ms": 285000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 5000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 7000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 34000,
+          "category": "text",
+          "char_len": 18
+        },
+        {
+          "offset_ms": 36000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 63000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 99000,
+          "category": "text",
+          "char_len": 5
+        },
+        {
+          "offset_ms": 103000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 109000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 193000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 203000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 223000,
+          "category": "sticker",
+          "char_len": 0
+        },
+        {
+          "offset_ms": 249000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 261000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 269000,
+          "category": "text",
+          "char_len": 9
+        },
+        {
+          "offset_ms": 280000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 282000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 285000,
+          "category": "text",
+          "char_len": 4
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q99_n18_11",
+      "quantile_tier": "P99",
+      "incoming_events": 18,
+      "active_span_ms": 250000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 15000,
+          "category": "text",
+          "char_len": 13
+        },
+        {
+          "offset_ms": 24000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 34000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 57000,
+          "category": "text",
+          "char_len": 18
+        },
+        {
+          "offset_ms": 71000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 90000,
+          "category": "text",
+          "char_len": 10
+        },
+        {
+          "offset_ms": 92000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 137000,
+          "category": "text",
+          "char_len": 9
+        },
+        {
+          "offset_ms": 151000,
+          "category": "text",
+          "char_len": 17
+        },
+        {
+          "offset_ms": 153000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 194000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 214000,
+          "category": "text",
+          "char_len": 5
+        },
+        {
+          "offset_ms": 218000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 234000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 237000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 244000,
+          "category": "text",
+          "char_len": 6
+        },
+        {
+          "offset_ms": 250000,
+          "category": "text",
+          "char_len": 4
+        }
+      ]
+    },
+    {
+      "skeleton_id": "wx_q99_n18_12",
+      "quantile_tier": "P99",
+      "incoming_events": 18,
+      "active_span_ms": 254000,
+      "events": [
+        {
+          "offset_ms": 0,
+          "category": "text",
+          "char_len": 15
+        },
+        {
+          "offset_ms": 3000,
+          "category": "text",
+          "char_len": 5
+        },
+        {
+          "offset_ms": 35000,
+          "category": "text",
+          "char_len": 16
+        },
+        {
+          "offset_ms": 38000,
+          "category": "text",
+          "char_len": 3
+        },
+        {
+          "offset_ms": 60000,
+          "category": "text",
+          "char_len": 10
+        },
+        {
+          "offset_ms": 78000,
+          "category": "app_card",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 87000,
+          "category": "text",
+          "char_len": 7
+        },
+        {
+          "offset_ms": 122000,
+          "category": "text",
+          "char_len": 8
+        },
+        {
+          "offset_ms": 134000,
+          "category": "text",
+          "char_len": 9
+        },
+        {
+          "offset_ms": 145000,
+          "category": "text",
+          "char_len": 9
+        },
+        {
+          "offset_ms": 160000,
+          "category": "text",
+          "char_len": 11
+        },
+        {
+          "offset_ms": 163000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 172000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 215000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 220000,
+          "category": "text",
+          "char_len": 4
+        },
+        {
+          "offset_ms": 246000,
+          "category": "app_card",
+          "char_len": 15
+        },
+        {
+          "offset_ms": 251000,
+          "category": "text",
+          "char_len": 2
+        },
+        {
+          "offset_ms": 254000,
+          "category": "text",
+          "char_len": 12
+        }
+      ]
+    }
+  ]
+}

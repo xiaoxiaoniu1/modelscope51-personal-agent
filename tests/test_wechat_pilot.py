@@ -1,0 +1,116 @@
+"""Unit and privacy-boundary tests for WeChat burst skeleton extraction & numeric-only pilot replay."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+
+from pa.wechat_pilot import (
+    extract_anonymized_burst_stats,
+    normalize_wechat_payload,
+    prepare_private_wechat_streams,
+    replay_private_wechat_numeric,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _synthetic_wechat_export() -> dict:
+    """100% synthetic fixture containing fake tokens to assert zero text leakage."""
+    secret_phrase = "SECRET_PRIVATE_CHAT_TOKEN_99281"
+    secret_wxid = "wxid_fake_secret_user_001"
+    msgs = [
+        # Window 1 (4 incoming messages: sticker + rapid burst + outgoing reply)
+        {"local_id": 1, "type": 1, "type_name": "文本", "create_time": 1_700_000_100,
+         "sender_wxid": secret_wxid, "is_sender": 0, "text": f"在吗 {secret_phrase}"},
+        {"local_id": 2, "type": 47, "type_name": "动画表情", "create_time": 1_700_000_102,
+         "sender_wxid": secret_wxid, "is_sender": 0, "text": "[动画表情]"},
+        {"local_id": 3, "type": 1, "type_name": "文本", "create_time": 1_700_000_105,
+         "sender_wxid": secret_wxid, "is_sender": 0, "text": "今晚19:30一起去食堂吃饭吧"},
+        {"local_id": 4, "type": 49, "type_name": "应用消息", "create_time": 1_700_000_109,
+         "sender_wxid": secret_wxid, "is_sender": 0,
+         "text": "<?xml version='1.0'?><msg><appmsg><title>菜单分享</title></appmsg></msg>"},
+        {"local_id": 5, "type": 1, "type_name": "文本", "create_time": 1_700_000_120,
+         "sender_wxid": "wxid_self", "is_sender": 1, "text": "好呀"},
+        # Window 2 (2 incoming messages)
+        {"local_id": 6, "type": 3, "type_name": "图片", "create_time": 1_700_000_700,
+         "sender_wxid": secret_wxid, "is_sender": 0, "text": "[图片]"},
+        {"local_id": 7, "type": 34, "type_name": "语音", "create_time": 1_700_000_703,
+         "sender_wxid": secret_wxid, "is_sender": 0, "text": "[语音]"},
+    ]
+    return {"metadata": {"name": "SECRET_SESSION_NAME"}, "messages": msgs, "count": len(msgs)}
+
+
+def test_normalize_wechat_xml_does_not_bloat_baseline():
+    xml_msg = {
+        "type": 49,
+        "type_name": "应用消息",
+        "text": "<msg><appmsg><title>聚餐地点更新</title><url>https://example.com/" + "x" * 500 + "</url></appmsg></msg>",
+    }
+    assert normalize_wechat_payload(xml_msg) == "聚餐地点更新"
+    emoji_xml = {"type": 47, "type_name": "动画表情", "text": "<msg><emoji md5='abc' cdnurl='http://cdn'/></msg>"}
+    assert normalize_wechat_payload(emoji_xml) == "[动画表情]"
+
+
+def test_usage1_burst_stats_contain_zero_private_text_or_ids(tmp_path: Path):
+    src = tmp_path / "export.json"
+    src.write_text(json.dumps(_synthetic_wechat_export(), ensure_ascii=False), encoding="utf-8")
+
+    stats = extract_anonymized_burst_stats(src, skeleton_quantiles=(50, 99), skeletons_per_quantile=1)
+    serialized = json.dumps(stats, ensure_ascii=False)
+
+    assert "SECRET_PRIVATE_CHAT_TOKEN_99281" not in serialized
+    assert "wxid_fake_secret_user_001" not in serialized
+    assert "SECRET_SESSION_NAME" not in serialized
+    assert "1700000100" not in serialized
+    assert stats["total_messages"] == 7
+    assert stats["incoming_messages"] == 6
+    assert stats["outgoing_messages"] == 1
+    assert stats["incoming_inter_arrival"]["within_3s_count"] >= 2
+    assert len(stats["skeleton_windows"]) == 2
+    for sk in stats["skeleton_windows"]:
+        for ev in sk["events"]:
+            assert set(ev.keys()) == {"offset_ms", "category", "char_len"}
+
+
+def test_private_streams_reject_git_directory(tmp_path: Path):
+    src = tmp_path / "export.json"
+    src.write_text(json.dumps(_synthetic_wechat_export(), ensure_ascii=False), encoding="utf-8")
+    inside_repo = REPO_ROOT / "runs" / "should_never_create"
+    with pytest.raises(ValueError, match="outside Git repositories"):
+        prepare_private_wechat_streams(src, inside_repo)
+
+
+def test_usage2_numeric_replay_strips_all_text_and_runs_unscored(tmp_path: Path):
+    src = tmp_path / "export.json"
+    src.write_text(json.dumps(_synthetic_wechat_export(), ensure_ascii=False), encoding="utf-8")
+    private_streams = tmp_path / "private_streams"
+    numeric_out = tmp_path / "numeric_out"
+
+    meta = prepare_private_wechat_streams(src, private_streams, quantiles=(50, 99), n_per_quantile=1)
+    assert meta["window_count"] == 2
+
+    summary = asyncio.run(
+        replay_private_wechat_numeric(
+            private_streams,
+            numeric_out,
+            variants=("B0", "A-v23-m3"),
+            runtime_engine="python",
+            backend_kind="mock",
+            model_id="mock-qwen3.5-9b",
+            speedup=100.0,
+            git_commit="testcommit",
+        )
+    )
+    assert summary["variants"]["A-v23-m3"]["quality_status"] == "UNSCORED"
+    assert summary["variants"]["A-v23-m3"]["total_tokens"] < summary["variants"]["B0"]["total_tokens"]
+
+    # Guarantee zero private text in ALL numeric output artifacts.
+    for artifact in numeric_out.iterdir():
+        text = artifact.read_text(encoding="utf-8")
+        assert "SECRET_PRIVATE_CHAT_TOKEN_99281" not in text
+        assert "今晚19:30" not in text
+        assert "wxid_fake" not in text
