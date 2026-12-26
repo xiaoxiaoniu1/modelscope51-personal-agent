@@ -47,7 +47,7 @@ _CANCEL_CUES = ("取消", "撤回", "不开了", "暂停本周", "cancel")
 _REVERT_CUES = ("作废", "还是", "恢复", "改回", "维持原", "revert")
 _REOPEN_CUES = ("重新", "恢复", "重开", "照常", "改在", "改到", "reopen", "resume")
 _SCHEDULE_RE = re.compile(
-    r"组会|例会|评审会|研讨会|会议(?!室)|面试|一面|二面|排练|课程|门诊|预约|车次|列车|高铁|航班|班车|接驳车|工作坊|沙龙|讲座|答疑"
+    r"组会|例会|评审(?:会)?|研讨会|会议(?!室)|面试|一面|二面|排练|课程(?:答疑)?|门诊|预约|车次|列车|高铁|航班|班车|接驳车|工作坊|沙龙|讲座|答疑"
     r"|定制|集训|寄养|维修|碰头|读书会|实训|答辩|预演|取件"
     r"|(?<![a-z0-9_.-])(?:meeting|interview|rehearsal|appointment|class|train|flight)(?![a-z0-9_.-])", re.I
 )
@@ -61,7 +61,7 @@ _ASSIGN_RE = re.compile(
 )
 _CODE_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{1,3}\d{2,4})(?![A-Za-z0-9])")
 _ALNUM_RE = re.compile(r"(?<![a-z0-9])(?:[a-z]+\d+|\d+[a-z]+)(?![a-z0-9])", re.I)
-_CHROME_RE = re.compile(r"^(?:(?:消息中心|实时动态|提醒|更正|通知|转发)[\s•·|:：-]*)+")
+_CHROME_RE = re.compile(r"^(?:(?:[SU]\d{1,3}\s*[•·]\s*)|(?:(?:消息中心|实时动态|提醒|更正|通知|转发)[\s•·|:：-]*))+")
 _STATUS_RE = re.compile(r"(?:提醒|更正|通知|转发)+$")
 
 
@@ -98,7 +98,7 @@ def _slug(value: str) -> str:
 def _schedule_title(text: str, cue: re.Match[str]) -> str:
     """Keep a name/number prefix but strip dates and instructions from the entity."""
     prefix = re.split(
-        r"[,，。:：|！\n]|本周|下周|周[一二三四五六日天]|今天|明天|上午|下午|今晚|重新确认|重新|取消|恢复|重开|照常"
+        r"[,，。:：|！\n•·]|本周|下周|周[一二三四五六日天]|今天|明天|上午|下午|今晚|重新确认|重新|取消|恢复|重开|照常"
         r"|通知|提醒|更正|转发|原定|刚才|您的|你的|这次|那个",
         _SPOKEN_TIME_RE.sub(" ", _DIGIT_TIME_RE.sub(" ", text[:cue.start()])),
     )[-1].strip()
@@ -599,9 +599,14 @@ class MatterReducer:
             return new_schedule(title)
 
         if assignment and bound:
-            prefix = text[:assignment.start()].split("|")[0]
-            prefix = _SPOKEN_TIME_RE.sub("", _DIGIT_TIME_RE.sub("", prefix))
-            title = clean_title(re.sub(r"(?:已|时间|地点|位置|从|原定)+$", "", prefix.strip()))
+            title = ""
+            for seg in reversed(re.split(r"[|｜\n]", text[:assignment.start()])):
+                cand = _SPOKEN_TIME_RE.sub("", _DIGIT_TIME_RE.sub("", seg))
+                cand = re.split(r"[,，。:：！•·]", cand)[-1]
+                cand = clean_title(re.sub(r"(?:先暂|暂|已|时间|地点|位置|从|原定)+$", "", cand.strip()))
+                if cand:
+                    title = cand
+                    break
             if title:
                 return new_schedule(title)
 

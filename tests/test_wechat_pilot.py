@@ -217,4 +217,40 @@ def test_multichannel_group_zip_zero_cjk_and_public_wg01_wg06(tmp_path: Path):
     assert len(wg_manifests) == 6
 
 
+def test_multispeaker_group_prefix_and_multiline_card_converge_to_single_matter():
+    from pa.reducer import MatterReducer
+    from pa.schema import Modality, SignalEnvelope
+
+    r = MatterReducer()
+    d1 = r.apply(SignalEnvelope(
+        event_id="e1", source="im:grp", scope="grp", modality=Modality.TEXT,
+        observed_text="S2 · 下午架构方案评审先暂定在13:30南楼101吧",
+        event_time_ms=100, ingest_time_ms=100, ready_time_ms=100,
+    ))
+    d2 = r.apply(SignalEnvelope(
+        event_id="e2", source="im:grp", scope="grp", modality=Modality.TEXT,
+        observed_text="S3 · 101房间有冲突，架构方案评审改到14:00南楼105",
+        event_time_ms=200, ingest_time_ms=200, ready_time_ms=200,
+    ))
+    d3 = r.apply(SignalEnvelope(
+        event_id="e3", source="im:grp", scope="grp", modality=Modality.IMAGE,
+        observed_text="技术负责人通知 | 架构方案评审时间改到 14:30 | 地点：南楼 108",
+        event_time_ms=300, ingest_time_ms=300, ready_time_ms=300,
+    ))
+    assert d1.matter_key == d2.matter_key == d3.matter_key
+    assert d3.rev == 3
+    state = r.matters[d3.matter_key]
+    assert state.title == "架构方案评审"
+    assert state.scheduled_time == "14:30"
+    assert state.location == "南楼108"
+
+    d4 = r.apply(SignalEnvelope(
+        event_id="e4", source="im:ta", scope="ta", modality=Modality.TEXT,
+        observed_text="S1 · 本周数据结构课程答疑定在15:00教学楼三层教室",
+        event_time_ms=400, ingest_time_ms=400, ready_time_ms=400,
+    ))
+    assert r.matters[d4.matter_key].title == "数据结构课程答疑"
+
+
+
 
