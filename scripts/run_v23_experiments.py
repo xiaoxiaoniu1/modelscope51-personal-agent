@@ -42,6 +42,7 @@ BATCHES = (
     "batch1_s1_s12_seed51", "batch1_parametric8", "batch1_oracle_asr_diag",
     "batch1_public_windows", "batch2_s1_s12_seeds52_53", "batch3_stress_300s",
     "batch4_challenge_v1", "batch5_wechat_burst_v1", "batch6_wechat_group_v1",
+    "batch7_s1_s12_all3seeds", "batch7_parametric96",
 )
 
 
@@ -51,6 +52,10 @@ def discover_wechat_burst_v1() -> list[Path]:
 
 def discover_wechat_group_v1() -> list[Path]:
     return sorted(p.parent for p in (ROOT / "benchmarks/streambench/wechat_group_v1").glob("*/manifest.json"))
+
+
+def discover_parametric_96() -> list[Path]:
+    return sorted(p.parent for p in (ROOT / "benchmarks/parametric").glob("p*/manifest.json"))
 
 
 def sanitize_endpoint_models(value):
@@ -67,7 +72,15 @@ def sanitize_endpoint_models(value):
 
 
 def build_plan(args: argparse.Namespace) -> dict:
-    plan = v22.build_plan(args)
+    if args.batch in (
+        "batch5_wechat_burst_v1", "batch6_wechat_group_v1",
+        "batch7_s1_s12_all3seeds", "batch7_parametric96",
+    ):
+        proxy = argparse.Namespace(**{**vars(args), "batch": BATCHES[0]})
+        plan = v22.build_plan(proxy)
+        plan["selected_batches"] = {}
+    else:
+        plan = v22.build_plan(args)
     if args.batch == "batch5_wechat_burst_v1":
         wx_paths = discover_wechat_burst_v1()
         plan["selected_batches"]["batch5_wechat_burst_v1"] = {
@@ -77,10 +90,6 @@ def build_plan(args: argparse.Namespace) -> dict:
             "runs": len(wx_paths) * len(args.variants),
             "est_minutes": round(len(wx_paths) * len(args.variants) * 0.15, 1),
         }
-        plan["total_planned_runs"] = sum(v["runs"] for v in plan["selected_batches"].values())
-        plan["total_estimated_minutes"] = round(
-            sum(v["est_minutes"] for v in plan["selected_batches"].values()), 1
-        )
     elif args.batch == "batch6_wechat_group_v1":
         wg_paths = discover_wechat_group_v1()
         plan["selected_batches"]["batch6_wechat_group_v1"] = {
@@ -90,6 +99,28 @@ def build_plan(args: argparse.Namespace) -> dict:
             "runs": len(wg_paths) * len(args.variants),
             "est_minutes": round(len(wg_paths) * len(args.variants) * 0.18, 1),
         }
+    elif args.batch == "batch7_s1_s12_all3seeds":
+        s_paths = v22.discover_s1_s12()
+        plan["selected_batches"]["batch7_s1_s12_all3seeds"] = {
+            "traces": [p.name for p in s_paths],
+            "seeds": [51, 52, 53],
+            "variants": args.variants,
+            "runs": len(s_paths) * 3 * len(args.variants),
+            "est_minutes": round(len(s_paths) * 3 * len(args.variants) * 0.35, 1),
+        }
+    elif args.batch == "batch7_parametric96":
+        p96_paths = discover_parametric_96()
+        plan["selected_batches"]["batch7_parametric96"] = {
+            "traces": [p.name for p in p96_paths],
+            "seeds": [51],
+            "variants": args.variants,
+            "runs": len(p96_paths) * len(args.variants),
+            "est_minutes": round(len(p96_paths) * len(args.variants) * 0.35, 1),
+        }
+    if args.batch in (
+        "batch5_wechat_burst_v1", "batch6_wechat_group_v1",
+        "batch7_s1_s12_all3seeds", "batch7_parametric96",
+    ):
         plan["total_planned_runs"] = sum(v["runs"] for v in plan["selected_batches"].values())
         plan["total_estimated_minutes"] = round(
             sum(v["est_minutes"] for v in plan["selected_batches"].values()), 1
@@ -227,6 +258,35 @@ async def async_main(args: argparse.Namespace) -> None:
     if args.runtime_engine == "go":
         daemon = ROOT / "go-daemon"
         sources.extend([daemon / "go.mod", daemon / "go.sum", *sorted(daemon.rglob("*.go"))])
+    if args.merge_shards:
+        for name, batch in batches.items():
+            if name == "batch1_public_windows":
+                continue
+            stem = batch["output"]
+            merged_rows: list[dict] = []
+            seen: set[tuple[int, str, str]] = set()
+            for s_idx in range(args.shard_count):
+                shard_file = out / f"{stem}.shard{s_idx}of{args.shard_count}.jsonl"
+                if not shard_file.is_file():
+                    raise SystemExit(f"Missing shard file: {shard_file}")
+                for line in shard_file.read_text(encoding="utf-8").splitlines():
+                    if not line.strip():
+                        continue
+                    rec = json.loads(line)
+                    key = (int(rec["seed"]), rec["trace_id"], rec["variant"])
+                    if key not in seen:
+                        seen.add(key)
+                        merged_rows.append(rec)
+            dest_jsonl = out / f"{stem}.jsonl"
+            dest_jsonl.unlink(missing_ok=True)
+            for rec in merged_rows:
+                v22.append_jsonl(dest_jsonl, rec)
+            v22.write_json(out / f"summary_{stem}.json", v22.summarize_scored_rows(merged_rows, args.variants))
+            for s_idx in range(args.shard_count):
+                (out / f"{stem}.shard{s_idx}of{args.shard_count}.jsonl").unlink(missing_ok=True)
+            print(f"[merge-shards] merged {len(merged_rows)} runs -> {dest_jsonl.name}", flush=True)
+        return
+
     endpoint_models, warmup = None, []
     if args.backend == "openai":
         endpoint_models = sanitize_endpoint_models(v22.probe_vllm_endpoint(args.base_url))
@@ -237,7 +297,11 @@ async def async_main(args: argparse.Namespace) -> None:
     for key in ("out_dir", "public_streams_dir"):
         if public_args[key]:
             public_args[key] = Path(public_args[key]).name
-    write_batch_metadata(out, args.batch, {
+    meta_batch_label = (
+        f"{args.batch}_shard{args.shard_index}of{args.shard_count}"
+        if args.shard_count > 1 else args.batch
+    )
+    write_batch_metadata(out, meta_batch_label, {
         "experiment_version": "v2.3", "git_commit": commit, "git_clean": not dirty,
         "runtime_engine": args.runtime_engine,
         "platform": platform.platform(), "args": public_args, "plan": plan,
@@ -277,16 +341,25 @@ async def async_main(args: argparse.Namespace) -> None:
             paths = discover_wechat_burst_v1()
         elif name == "batch6_wechat_group_v1":
             paths = discover_wechat_group_v1()
+        elif name == "batch7_parametric96":
+            paths = discover_parametric_96()
         else:
             paths = v22.discover_s1_s12()
+        if args.shard_count > 1:
+            paths = [p for idx, p in enumerate(paths) if idx % args.shard_count == args.shard_index]
         stem = batch["output"]
+        jsonl_path = (
+            out / f"{stem}.shard{args.shard_index}of{args.shard_count}.jsonl"
+            if args.shard_count > 1 else out / f"{stem}.jsonl"
+        )
         rows = await execute_scored_trace_set(
-            paths, args.variants, batch["seeds"], out / f"{stem}.jsonl",
+            paths, args.variants, batch["seeds"], jsonl_path,
             backend_cfg=backend_cfg, commit=commit, perception_mode=batch["perception_mode"],
             share_audio_sha_cache=args.share_audio_sha_cache,
             sample_interval_ms=250 if name == "batch3_stress_300s" else 0,
         )
-        v22.write_json(out / f"summary_{stem}.json", v22.summarize_scored_rows(rows, args.variants))
+        if args.shard_count == 1:
+            v22.write_json(out / f"summary_{stem}.json", v22.summarize_scored_rows(rows, args.variants))
 
 
 def main() -> None:
@@ -304,6 +377,9 @@ def main() -> None:
     p.add_argument("--perception-mode", choices=["live", "cached", "oracle"], default="live",
                    help="Perception for scored batches. The separate oracle diagnostic always uses oracle.")
     p.add_argument("--share-audio-sha-cache", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--shard-index", type=int, default=0)
+    p.add_argument("--shard-count", type=int, default=1)
+    p.add_argument("--merge-shards", action="store_true")
     p.add_argument("--require-clean-git", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     asyncio.run(async_main(p.parse_args()))

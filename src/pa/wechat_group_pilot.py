@@ -341,28 +341,136 @@ def prepare_private_group_multimodal_streams(
     private_out_dir: Path,
     *,
     windows_per_archetype: int = 2,
+    multi_speaker_windows_per_archetype: int = 0,
     max_events_per_window: int = 16,
+    preserve_raw_gaps: bool = False,
 ) -> dict:
-    """Stage temporary 3-modal group windows strictly outside `.git` (`0o700`)."""
+    """Stage temporary 3-modal & multi-speaker group windows strictly outside `.git` (`0o700`)."""
     streambench._private_output(private_out_dir)
     sessions = _iter_zip_group_sessions(group_batch_zip)
     by_arch: dict[str, list[dict]] = defaultdict(list)
     for s in sessions:
         by_arch[s["archetype"]].append(s)
 
+    timing_mode = "raw_unclipped" if preserve_raw_gaps else "dense_clipped_160_1800ms"
     entries: list[dict] = []
+    used_keys: set[tuple[str, int]] = set()
+
+    def _emit_window(
+        zf: zipfile.ZipFile,
+        all_names: set[str],
+        arch: str,
+        sdir: str,
+        items: list[dict],
+        window_kind: str,
+    ) -> None:
+        kind_tag = "mm" if window_kind == "multimodal" else "ms"
+        tid = f"g{len(entries) + 1:03d}_{arch}_{kind_tag}_n{len(items):02d}"
+        folder = private_out_dir / "streams" / tid
+        folder.mkdir(parents=True, exist_ok=True)
+
+        base_sec = int(items[0]["create_time"])
+        speakers: dict[str, str] = {}
+        events_rows: list[dict] = []
+        cat_counts: Counter[str] = Counter()
+        staged_imgs = staged_wavs = 0
+        prev_ms = 900
+
+        for idx, item in enumerate(items, 1):
+            raw_dt = max(0, (int(item["create_time"]) - base_sec) * 1000)
+            if idx == 1:
+                at_ms = 1000
+            elif preserve_raw_gaps:
+                raw_ms = 1000 + raw_dt
+                at_ms = max(raw_ms, prev_ms + (120 if raw_ms <= prev_ms else 0))
+            else:
+                prev_raw = max(0, (int(items[idx - 2]["create_time"]) - base_sec) * 1000)
+                gap = max(160, min(1800, raw_dt - prev_raw))
+                at_ms = prev_ms + gap
+            prev_ms = at_ms
+
+            raw_sp = str(item.get("sender_wxid") or item.get("sender") or f"u_{idx}")
+            sp_tag = speakers.setdefault(raw_sp, f"U{len(speakers) + 1}")
+            media_info = _resolve_best_media_in_zip(zf, all_names, sdir, item)
+            if media_info and media_info[0] == "image" and staged_imgs < 4:
+                rel_ref = f"media/clip_{idx:04d}.png"
+                _stage_png(zf.read(media_info[1]), folder / rel_ref)
+                modality = "image"
+                obs_text = ""
+                staged_imgs += 1
+                cat_counts["image_live_ocr"] += 1
+            elif media_info and media_info[0] == "audio":
+                rel_ref = f"media/clip_{idx:04d}.wav"
+                _stage_wav_16k_mono(zf.read(media_info[1]), folder / rel_ref)
+                modality = "audio"
+                obs_text = ""
+                staged_wavs += 1
+                cat_counts["audio_live_asr"] += 1
+            else:
+                modality = "text"
+                rel_ref = f"obs://{idx:04d}"
+                payload = normalize_wechat_payload(item)
+                obs_text = payload if payload.startswith("[") else f"{sp_tag} · {payload}"
+                cat_counts[classify_wechat_message(item)] += 1
+
+            events_rows.append({
+                "event_id": f"e{idx:04d}",
+                "source": f"im:{arch}",
+                "scope": "group-chat",
+                "modality": modality,
+                "observed_text": obs_text,
+                "evidence_ref": rel_ref,
+                "event_time_ms": at_ms,
+                "ingest_time_ms": at_ms,
+                "ready_time_ms": at_ms,
+            })
+
+        last_ms = events_rows[-1]["ready_time_ms"]
+        duration_ms = max(12_000, last_ms + 3_000)
+        mid_ms = events_rows[len(events_rows) // 2]["ready_time_ms"] + 220
+        chats_rows = [
+            {"chat_id": "q1", "at_ms": 0, "injected_origin": "scripted_focus_probe", "text": GROUP_FOCUS_RULE},
+            {"chat_id": "q2", "at_ms": min(duration_ms - 800, mid_ms), "text": DEFAULT_MID_BURST_QUERY},
+        ]
+        for fname, rows in (("events.jsonl", events_rows), ("chat.jsonl", chats_rows)):
+            with (folder / fname).open("w", encoding="utf-8") as fh:
+                for r in rows:
+                    print(json.dumps(r, ensure_ascii=False), file=fh)
+        manifest = {
+            "trace_id": tid,
+            "duration_ms": duration_ms,
+            "counted_in_suite": False,
+            "initial_matters": [],
+            "requires_live_perception": (staged_imgs + staged_wavs) > 0,
+            "unscored": True,
+            "modalities": sorted({r["modality"] for r in events_rows}),
+        }
+        (folder / "manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        entries.append({
+            "trace_id": tid,
+            "archetype": arch,
+            "window_kind": window_kind,
+            "timing_mode": timing_mode,
+            "distinct_speakers": len(speakers),
+            "incoming_events": len(events_rows),
+            "live_images": staged_imgs,
+            "live_audios": staged_wavs,
+            "category_counts": dict(cat_counts),
+        })
+
     with zipfile.ZipFile(group_batch_zip) as zf:
         all_names = set(zf.namelist())
         for arch in ("research_lab", "college_notice", "teaching_ta", "casual_peer"):
-            candidates: list[tuple[int, int, str, str, int, list[dict]]] = []
+            media_candidates: list[tuple[int, int, int, str, str, int, list[dict]]] = []
+            multisp_candidates: list[tuple[int, int, str, str, int, list[dict]]] = []
             for s in by_arch.get(arch, []):
                 s_in = [m for m in s["messages"] if not bool(m.get("is_sender"))] or s["messages"]
                 bins: dict[int, list[dict]] = defaultdict(list)
                 for m in s_in:
                     bins[int(m["create_time"]) // 300].append(m)
                 for b_idx, items in bins.items():
-                    if len(items) < (3 if arch == "teaching_ta" else 4):
-                        continue
                     sliced = items[:max_events_per_window]
                     media_hits = [
                         _resolve_best_media_in_zip(zf, all_names, s["sess_dir"], m)
@@ -370,106 +478,42 @@ def prepare_private_group_multimodal_streams(
                     ]
                     n_audio = sum(1 for h in media_hits if h and h[0] == "audio")
                     n_img = sum(1 for h in media_hits if h and h[0] == "image")
-                    if n_audio + n_img == 0:
+                    n_sp = len({str(x.get("sender_wxid") or x.get("sender") or "") for x in sliced})
+                    min_len = 1 if n_audio > 0 else (3 if arch == "teaching_ta" else 4)
+                    if len(items) >= min_len and (n_audio + n_img > 0):
+                        media_candidates.append(
+                            (n_audio, min(n_img, 4), min(n_sp, 4), _rank(f"{s['anon_session_id']}:{b_idx}"),
+                             s["sess_dir"], b_idx, sliced)
+                        )
+                    if len(items) >= 4 and n_sp >= 3:
+                        multisp_candidates.append(
+                            (min(n_sp, 8), min(len(sliced), 16), _rank(f"ms:{s['anon_session_id']}:{b_idx}"),
+                             s["sess_dir"], b_idx, sliced)
+                        )
+
+            media_candidates.sort(key=lambda c: (-c[0], -c[1], -c[2], c[3]))
+            for _, _, _, _, sdir, b_idx, items in media_candidates[:windows_per_archetype]:
+                used_keys.add((sdir, b_idx))
+                _emit_window(zf, all_names, arch, sdir, items, "multimodal")
+
+            if multi_speaker_windows_per_archetype > 0:
+                multisp_candidates.sort(key=lambda c: (-c[0], -c[1], c[2]))
+                added_ms = 0
+                for _, _, _, sdir, b_idx, items in multisp_candidates:
+                    if (sdir, b_idx) in used_keys:
                         continue
-                    candidates.append((n_audio, min(n_img, 4), _rank(f"{s['anon_session_id']}:{b_idx}"), s["sess_dir"], b_idx, sliced))
-
-            candidates.sort(key=lambda c: (-c[0], -c[1], c[2]))
-            for _, _, _, sdir, _, items in candidates[:windows_per_archetype]:
-                tid = f"g{len(entries) + 1:02d}_{arch}_n{len(items):02d}"
-                folder = private_out_dir / "streams" / tid
-                folder.mkdir(parents=True, exist_ok=True)
-
-                base_sec = int(items[0]["create_time"])
-                speakers: dict[str, str] = {}
-                events_rows: list[dict] = []
-                cat_counts: Counter[str] = Counter()
-                staged_imgs = staged_wavs = 0
-                prev_ms = 900
-
-                for idx, item in enumerate(items, 1):
-                    raw_dt = max(0, (int(item["create_time"]) - base_sec) * 1000)
-                    if idx == 1:
-                        at_ms = 1000
-                    else:
-                        prev_raw = max(0, (int(items[idx - 2]["create_time"]) - base_sec) * 1000)
-                        gap = max(160, min(1800, raw_dt - prev_raw))
-                        at_ms = prev_ms + gap
-                    prev_ms = at_ms
-
-                    raw_sp = str(item.get("sender_wxid") or item.get("sender") or f"u_{idx}")
-                    sp_tag = speakers.setdefault(raw_sp, f"U{len(speakers) + 1}")
-                    media_info = _resolve_best_media_in_zip(zf, all_names, sdir, item)
-                    if media_info and media_info[0] == "image" and staged_imgs < 4:
-                        rel_ref = f"media/clip_{idx:04d}.png"
-                        _stage_png(zf.read(media_info[1]), folder / rel_ref)
-                        modality = "image"
-                        obs_text = ""
-                        staged_imgs += 1
-                        cat_counts["image_live_ocr"] += 1
-                    elif media_info and media_info[0] == "audio":
-                        rel_ref = f"media/clip_{idx:04d}.wav"
-                        _stage_wav_16k_mono(zf.read(media_info[1]), folder / rel_ref)
-                        modality = "audio"
-                        obs_text = ""
-                        staged_wavs += 1
-                        cat_counts["audio_live_asr"] += 1
-                    else:
-                        modality = "text"
-                        rel_ref = f"obs://{idx:04d}"
-                        payload = normalize_wechat_payload(item)
-                        obs_text = payload if payload.startswith("[") else f"{sp_tag} · {payload}"
-                        cat_counts[classify_wechat_message(item)] += 1
-
-                    events_rows.append({
-                        "event_id": f"e{idx:04d}",
-                        "source": f"im:{arch}",
-                        "scope": "group-chat",
-                        "modality": modality,
-                        "observed_text": obs_text,
-                        "evidence_ref": rel_ref,
-                        "event_time_ms": at_ms,
-                        "ingest_time_ms": at_ms,
-                        "ready_time_ms": at_ms,
-                    })
-
-                last_ms = events_rows[-1]["ready_time_ms"]
-                duration_ms = max(12_000, last_ms + 3_000)
-                mid_ms = events_rows[len(events_rows) // 2]["ready_time_ms"] + 220
-                chats_rows = [
-                    {"chat_id": "q1", "at_ms": 0, "injected_origin": "scripted_focus_probe", "text": GROUP_FOCUS_RULE},
-                    {"chat_id": "q2", "at_ms": min(duration_ms - 800, mid_ms), "text": DEFAULT_MID_BURST_QUERY},
-                ]
-                for fname, rows in (("events.jsonl", events_rows), ("chat.jsonl", chats_rows)):
-                    with (folder / fname).open("w", encoding="utf-8") as fh:
-                        for r in rows:
-                            print(json.dumps(r, ensure_ascii=False), file=fh)
-                manifest = {
-                    "trace_id": tid,
-                    "duration_ms": duration_ms,
-                    "counted_in_suite": False,
-                    "initial_matters": [],
-                    "requires_live_perception": (staged_imgs + staged_wavs) > 0,
-                    "unscored": True,
-                    "modalities": sorted({r["modality"] for r in events_rows}),
-                }
-                (folder / "manifest.json").write_text(
-                    json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-                )
-                entries.append({
-                    "trace_id": tid,
-                    "archetype": arch,
-                    "distinct_speakers": len(speakers),
-                    "incoming_events": len(events_rows),
-                    "live_images": staged_imgs,
-                    "live_audios": staged_wavs,
-                    "category_counts": dict(cat_counts),
-                })
+                    used_keys.add((sdir, b_idx))
+                    _emit_window(zf, all_names, arch, sdir, items, "multi_speaker_discussion")
+                    added_ms += 1
+                    if added_ms >= multi_speaker_windows_per_archetype:
+                        break
 
     meta = {
         "schema_version": "private_wechat_group_multimodal_index.v1",
         "unscored": True,
+        "timing_mode": timing_mode,
         "window_count": len(entries),
+        "multi_speaker_ge3_windows": sum(1 for e in entries if e["distinct_speakers"] >= 3),
         "total_incoming_events": sum(e["incoming_events"] for e in entries),
         "total_live_images": sum(e["live_images"] for e in entries),
         "total_live_audios": sum(e["live_audios"] for e in entries),
@@ -553,6 +597,8 @@ async def replay_private_group_multimodal_numeric(
             rec = {
                 "trace_id": tid,
                 "archetype": wmeta["archetype"],
+                "window_kind": wmeta.get("window_kind", "multimodal"),
+                "timing_mode": wmeta.get("timing_mode", "dense_clipped_160_1800ms"),
                 "distinct_speakers": wmeta["distinct_speakers"],
                 "live_images": wmeta["live_images"],
                 "live_audios": wmeta["live_audios"],
@@ -639,8 +685,30 @@ def _summarize_group_numeric(rows: Sequence[dict], *, variants: Sequence[str]) -
                     round(1.0 - atok / b0_atok, 6) if b0_atok > 0 else None
                 ),
             }
+        by_kind: dict[str, dict] = {}
+        for wk in sorted({r.get("window_kind", "multimodal") for r in vrows}):
+            krows = [r for r in vrows if r.get("window_kind", "multimodal") == wk]
+            ktok = sum(r["total_tokens"] for r in krows)
+            b0_ktok = sum(
+                r["total_tokens"] for r in by_var.get("B0", [])
+                if r.get("window_kind", "multimodal") == wk
+            )
+            by_kind[wk] = {
+                "windows": len(krows),
+                "signals": sum(r["signals"] for r in krows),
+                "multi_speaker_ge3_windows": sum(1 for r in krows if r["distinct_speakers"] >= 3),
+                "live_images": sum(r["live_images"] for r in krows),
+                "live_audios": sum(r["live_audios"] for r in krows),
+                "llm_calls_total": sum(r["llm_calls_total"] for r in krows),
+                "total_tokens": ktok,
+                "token_saving_vs_same_kind_b0": (
+                    round(1.0 - ktok / b0_ktok, 6) if b0_ktok > 0 else None
+                ),
+            }
         out[v] = {
             "windows": len(vrows),
+            "multi_speaker_ge3_windows": sum(1 for r in vrows if r["distinct_speakers"] >= 3),
+            "timing_modes": sorted({r.get("timing_mode", "dense_clipped_160_1800ms") for r in vrows}),
             "total_signals": sigs,
             "total_live_images": sum(r["live_images"] for r in vrows),
             "total_live_audios": sum(r["live_audios"] for r in vrows),
@@ -670,6 +738,7 @@ def _summarize_group_numeric(rows: Sequence[dict], *, variants: Sequence[str]) -
             "drain_p50_ms": _nearest_quantile(drains, 50) if drains else 0,
             "background_starvation_total": sum(r["background_starvation_count"] for r in vrows),
             "by_archetype": by_arch,
+            "by_window_kind": by_kind,
         }
     return {
         "schema_version": "wechat_group_multimodal_numeric_summary.v1",

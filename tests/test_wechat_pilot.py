@@ -252,5 +252,64 @@ def test_multispeaker_group_prefix_and_multiline_card_converge_to_single_matter(
     assert r.matters[d4.matter_key].title == "数据结构课程答疑"
 
 
+def test_group_raw_unclipped_multispeaker_and_parametric96_plan(tmp_path: Path):
+    import io
+    import subprocess
+    import sys
+    import zipfile
+    from PIL import Image
+    from pa.wechat_group_pilot import prepare_private_group_multimodal_streams
+
+    gzip = tmp_path / "batch_ms.zip"
+    img_buf = io.BytesIO()
+    Image.new("RGB", (100, 60), color=(240, 240, 240)).save(img_buf, format="PNG")
+    # Window 1 (bin 0): multimodal with 1 image; Window 2 (bin 1): 4 msgs across 3 speakers with 25s raw gap
+    msgs = [
+        {"local_id": 1, "type": 3, "type_name": "图片", "create_time": 1_700_000_001,
+         "sender_wxid": "u1", "is_sender": 0, "text": "[图片]",
+         "resources": [{"kind": "image", "path": "media/a.png", "role": "main"}]},
+        {"local_id": 2, "type": 1, "type_name": "文本", "create_time": 1_700_000_010,
+         "sender_wxid": "u2", "is_sender": 0, "text": "收到"},
+        {"local_id": 3, "type": 1, "type_name": "文本", "create_time": 1_700_000_020,
+         "sender_wxid": "u3", "is_sender": 0, "text": "+1"},
+        {"local_id": 4, "type": 1, "type_name": "文本", "create_time": 1_700_000_025,
+         "sender_wxid": "u1", "is_sender": 0, "text": "好的"},
+        # Bin 1 (300s later): 3 distinct speakers, raw 30s gap preserved
+        {"local_id": 5, "type": 1, "type_name": "文本", "create_time": 1_700_000_305,
+         "sender_wxid": "u1", "is_sender": 0, "text": "第一句"},
+        {"local_id": 6, "type": 1, "type_name": "文本", "create_time": 1_700_000_335,
+         "sender_wxid": "u2", "is_sender": 0, "text": "第二句间隔30秒"},
+        {"local_id": 7, "type": 1, "type_name": "文本", "create_time": 1_700_000_340,
+         "sender_wxid": "u3", "is_sender": 0, "text": "第三个人发言"},
+        {"local_id": 8, "type": 1, "type_name": "文本", "create_time": 1_700_000_345,
+         "sender_wxid": "u1", "is_sender": 0, "text": "第四句"},
+    ]
+    with zipfile.ZipFile(gzip, "w") as zf:
+        sdir = "root/LAB_GROUP"
+        zf.writestr(f"{sdir}/data/c000001.js", "window.msgs=" + json.dumps(msgs, ensure_ascii=False))
+        zf.writestr(f"{sdir}/media/a.png", img_buf.getvalue())
+
+    out = tmp_path / "priv_out"
+    meta = prepare_private_group_multimodal_streams(
+        gzip, out, windows_per_archetype=1, multi_speaker_windows_per_archetype=1, preserve_raw_gaps=True,
+    )
+    assert meta["timing_mode"] == "raw_unclipped"
+    assert meta["window_count"] == 2
+    assert meta["multi_speaker_ge3_windows"] == 2
+    # Check raw 30s (30,000 ms) gap was NOT clipped to 1800ms
+    ms_win = [w for w in meta["windows"] if w["window_kind"] == "multi_speaker_discussion"][0]
+    ev_rows = [json.loads(ln) for ln in (out / "streams" / ms_win["trace_id"] / "events.jsonl").read_text().splitlines()]
+    assert ev_rows[1]["ready_time_ms"] - ev_rows[0]["ready_time_ms"] == 30_000
+
+    res = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts/run_v23_experiments.py"),
+         "--batch", "batch7_parametric96", "--variants", "B0", "A-v23-m3", "--dry-run"],
+        capture_output=True, text=True, check=True,
+    )
+    plan = json.loads(res.stdout)
+    assert plan["total_planned_runs"] == 192
+
+
+
 
 

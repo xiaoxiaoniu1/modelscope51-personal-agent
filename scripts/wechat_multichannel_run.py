@@ -54,10 +54,13 @@ async def async_main(args: argparse.Namespace) -> None:
             gzip,
             private_dir,
             windows_per_archetype=args.windows_per_archetype,
+            multi_speaker_windows_per_archetype=args.multi_speaker_per_archetype,
+            preserve_raw_gaps=args.preserve_raw_gaps,
         )
         print(
-            f"[step-2] staged {meta['window_count']} ephemeral multimodal group windows "
-            f"(events={meta['total_incoming_events']}, live_imgs={meta['total_live_images']}, "
+            f"[step-2] staged {meta['window_count']} ephemeral group windows "
+            f"(timing={meta['timing_mode']}, multi_sp_ge3={meta['multi_speaker_ge3_windows']}, "
+            f"events={meta['total_incoming_events']}, live_imgs={meta['total_live_images']}, "
             f"live_wavs={meta['total_live_audios']})",
             flush=True,
         )
@@ -89,6 +92,8 @@ def main() -> None:
         default=str(ROOT / "artifacts/experiments/qwen35_9b_v10_wechat_group_multimodal_numeric"),
     )
     p.add_argument("--windows-per-archetype", type=int, default=2)
+    p.add_argument("--multi-speaker-per-archetype", type=int, default=0)
+    p.add_argument("--preserve-raw-gaps", action="store_true")
     p.add_argument("--variants", nargs="+", default=["B0", "A-v23-m3"], choices=list(PILOT_VARIANTS))
     p.add_argument("--runtime-engine", choices=["go", "python"], default="go")
     p.add_argument("--backend", choices=["openai", "mock"], default="openai")
