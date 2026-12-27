@@ -1,4 +1,4 @@
-# ModelScope AI 公开赛 2027 · 课题 5.1 报名表最终提案（`1.0` / `v1.0.0` 双栈实测定稿）
+# ModelScope AI 公开赛 2027 · 课题 5.1 报名表最终提案（`1.0` / `v1.0.1` 单卡 Go 全量 578 轮实测定稿）
 
 **报名表问题**：*“为什么选择这个课题？以及你的初步提案”*
 
@@ -9,36 +9,36 @@
 - 开题一页中文技术方案 PDF（与报名正文配套）：[ModelScope_5.1_一页技术方案.pdf](ModelScope_5.1_一页技术方案.pdf)
 
 > [!TIP]
-> 以下三个版本均采用真实自然的学生第一人称表达，清晰划分与 `Linger`、`PolyStrata`、`OpenViking / SuperAgent` 的能力分工，如实体现 **`1.0` Go + Python 双栈架构**、**本人五渠道 `65,625` 条真实微信多模态流与公开脱敏题库验证**，以及混合全集尚未达 `80%` 的真实差距；正文中的**每一个数字均可在文末核查表中直接定位到 `artifacts/experiments/` 与 `benchmarks/streambench/` 原始账本**。推荐直接复制提交**“版本二（推荐提交版，含换行 797 字符 / 不含换行 793 字符）”**（本地工作区亦同步导出了可直接粘贴的纯文本副本 `ModelScope_5.1_最终报名表正文.txt`）。
+> 以下三个版本均采用真实自然的学生第一人称表达，清晰划分与 `Linger`、`PolyStrata`、`OpenViking / SuperAgent` 的能力分工，如实体现 **`1.0` Go + Python 双栈架构**、**单提交 `578` 轮单卡 RTX 3090 真机全量实测（`265` 个独立公开/真实场景、`6,238` 条独立信号，含全部 `96` 条三模态参数化集、三档 5 分钟压测与本人真实微信 `134` 个未裁剪私聊/多人群窗口）**，以及含五急事反例的 `S1–S12` 混合集尚未达 `80%` 的真实差距；正文中的**每一个数字均可在文末核查表中直接定位到 `artifacts/experiments/` 与 `benchmarks/streambench/` 原始账本**。推荐直接复制提交**“版本二（推荐提交版，含换行 786 字符 / 不含换行 782 字符）”**（本地工作区亦同步导出了逐字节一致的纯文本副本 `ModelScope_5.1_最终报名表正文.txt`）。
 
 ---
 
-## 版本一：精简版（正文 358 字符，不含换行 357 字符）
+## 版本一：精简版（正文 369 字符，不含换行 368 字符）
 
 我本科就读于南京农业大学统计学专业，现为北京邮电大学人工智能硕士研究生（单人参赛）。低并发下模型一次只处理1个请求，后台处理消息时用户插话或改免打扰规则，续算过期提醒会堵住急事，故选课题5.1。
-对齐Linger让位、PolyStrata时间片与OpenViking归档门控分工，我搭建Go+Python 1.0双栈原型（github.com/xiaoxiaoniu1/modelscope51-personal-agent），含双栈运行时、PA-StreamBench（公开流+本人65,625条五渠道微信零文本骨架与脱敏题库）和时点只读记忆。Qwen3.5-9B单并发实测真实微信私聊窗省82.75%、课题组群窗省82.08%，12混合场景省69.11%，五分钟压测省72.62%~80.29%且41/41按时。
+对齐Linger让位、PolyStrata时间片与OpenViking归档门控分工，我搭建Go+Python 1.0双栈原型（github.com/xiaoxiaoniu1/modelscope51-personal-agent），含运行时、PA-StreamBench（公开流+本人65,625条微信零文本骨架与脱敏题库）和时点记忆。单卡3090跑Qwen3.5-9B与Go引擎578轮：96条三模态全集省81.68%、五分钟压测省81.48%且0误扰、真实微信134窗省79.75%与68.62%，12混合集省57.78%~69.11%。
 
 ---
 
-## 版本二：推荐提交版（正文 797 字符，不含换行 793 字符，严格控制在 800 字符内）
+## 版本二：推荐提交版（正文 786 字符，不含换行 782 字符，严格控制在 800 字符内）
 
 我本科就读于南京农业大学统计学专业，现为北京邮电大学人工智能硕士研究生，单人参赛。做对话项目时我发现：本地模型一次只处理1个请求，助手还在后台处理群消息，用户就插话或改了免打扰规则，做一半的工作哪些该留、哪些该停？续算过期提醒会把急事堵迟到，这是我选课题5.1的原因。
 
-研读Linger停止让位、PolyStrata时间片与OpenViking先归档后门控分工后，我聚焦业务状态变化下的取舍，在仓库（github.com/xiaoxiaoniu1/modelscope51-personal-agent）完成1.0版Go+Python双栈预研：①双栈运行时（442项测试与Go竞态通过），Go守护进程管单槽抢占网关、SSE断连续写、进槽前新鲜度检查与SQLite事务投递，Python管截图OCR、whisper.cpp短语音重验、独立集校准门控、免打扰预路由、事项防旧与紧急短提醒；②PA-StreamBench初版，含AmI与GroupAssistBench公开流（记UNSCORED），并基于本人65,625条五渠道微信（私聊+课题组等9群）零文本分布构建脱敏私聊与三模态群聊题库；③查询感知时点只读记忆（跨天记忆规划中）。
+研读Linger停止让位、PolyStrata时间片与OpenViking先归档后门控分工后，我聚焦业务状态变化下的取舍，在仓库（github.com/xiaoxiaoniu1/modelscope51-personal-agent）完成1.0版Go+Python双栈预研：①双栈运行时（443项测试与Go竞态通过），Go守护进程管单槽抢占网关、SSE断连续写、进槽前新鲜度检查与SQLite事务投递，Python管截图OCR、whisper.cpp短语音重验、独立集校准门控、免打扰预路由、事项防旧与紧急短提醒；②PA-StreamBench初版，含AmI与GroupAssistBench公开流（记UNSCORED），并基于本人65,625条五渠道微信（私聊+课题组等9群）零文本分布构建脱敏私聊与三模态群聊题库；③查询感知时点只读记忆（跨天记忆规划中）。
 
-Qwen3.5-9B单并发实测：单卡3090跑Go引擎110轮，真实微信私聊窗省82.75% Token、课题组真图群窗省82.08%（7群窗总省57.65%），公开私聊与群聊题省68.00%与55.88%，8条配对集省85.67%且问答首字中位数23.0s→169ms；12混合场景三次重复省69.11%（洪峰省89.59%，距80%差10.89个百分点），按时召回72/84，五分钟压测省72.62%~80.29%且41/41按时。当前短语音同音误识仍影响局部提醒，急事撤销时短提醒需更正；开题后将研究剩余时限有界让位冲刺80%，补齐跨天记忆与端侧实测。
+单卡3090跑Qwen3.5-9B与Go引擎单提交578轮（265场景/6,238信号）：全部96条三模态参数化集省81.68% Token且问答首字中位数30.0s→162.5ms，三档五分钟压测省81.48%（按时38/41、0误扰），本人真实微信私聊60窗省79.75%、9群未裁剪74窗（116真图+3真语音）省68.62%，公开集310轮总省78.32%；但短语音同音误识仍影响局部提醒，含五急事反例的12混合集为57.78%（双卡批69.11%，未达80%）。开题后将研究剩余时限有界让位冲刺80%，补齐跨天记忆与端侧实测。
 
 ---
 
-## 版本三：详细版（正文 1,219 字符，不含换行 1,213 字符）
+## 版本三：详细版（正文 1,262 字符，不含换行 1,256 字符）
 
 我本科毕业于南京农业大学统计学专业，现为北京邮电大学人工智能硕士研究生，单人参赛（曾开发OmniDesk与PulseFeed）。个人设备常驻助手常限1~2个并发槽位；群聊、截图和语音持续到达而用户随时插话或改免打扰规则时，续算过期提醒既费Token又堵住急事。统计学背景使我习惯用独立校准集、无真值留空和配对置信区间检验边界，故选课题5.1。
 
 研读开源项目后我明确分工：Linger（Go守护进程）已具备停止确认、重入队、槽位保留与固定窗口合并，PolyStrata提供解码时间片调度，OpenViking与SuperAgent展示了“先归档证据、后门控唤醒、发送前核验时效”的解耦。我聚焦低并发后台推理时，对话、新事件和规则变更同时到达，如何决定唤醒谁、生效哪版状态、中断任务该续写/重算/作废，并防急事迟到。
 
-我在单仓库（github.com/xiaoxiaoniu1/modelscope51-personal-agent，442项pytest与5个Go包-race全绿）推进三项1.0成果：①Go+Python双栈运行时：6,000余行Go守护进程负责单槽抢占网关、SSE断连续生、进槽前0 Token新鲜度栅栏、五动作恢复及run_id隔离SQLite事务CAS投递；Python接入差分OCR与whisper.cpp短语音重验，结合216条独立标注校准门控、免打扰预路由、事项独立时间水位线、紧急短提醒与结构化汇总；②PA-StreamBench初版：整合受控三模态集、AmI与GroupAssistBench五分钟窗（记UNSCORED）、PITCH、6探针挑战集，以及本人65,625条五渠道微信（私聊56,956条+9群8,669条含1,769张图、3条语音）零文本骨架与脱敏题库WX01-WX08、三模态群聊题库WG01-WG06；③查询感知时点只读记忆（跨天记忆规划中）。
+我在单仓库（github.com/xiaoxiaoniu1/modelscope51-personal-agent，443项pytest与5个Go包-race全绿）推进三项1.0成果：①Go+Python双栈运行时：6,000余行Go守护进程负责单槽抢占网关、SSE断连续生、进槽前0 Token新鲜度栅栏、五动作恢复及run_id隔离SQLite事务CAS投递；Python接入差分OCR与whisper.cpp短语音重验，结合216条独立校准集门控、免打扰预路由、事项独立时间水位线、紧急短提醒与高优排序结构化汇总；②PA-StreamBench初版：整合受控三模态集、AmI与GroupAssistBench五分钟窗（记UNSCORED）、PITCH、6探针挑战集，以及本人65,625条五渠道微信（私聊56,956条+9群8,669条含1,769张图、3条语音）零文本骨架与脱敏题库WX01-WX08、WG01-WG06；③查询感知时点只读记忆（跨天记忆规划中）。
 
-Qwen3.5-9B（vLLM 0.26.0，C=1，Mock=0）实测：①单卡3090（--max-num-seqs 1）跑Go引擎110轮：真实微信私聊8窗省82.75% Token，7个真图真语音群窗总省57.65%（课题组群省82.08%，零原文入库），公开题WX01-WX08省68.00%（规范召回与问答均7/7）、WG01-WG06省55.88%（问答5/5，按时4/5追平B0，唯一失分系真实Whisper同音字），parametric8省85.67%且问答首字中位数23,008→169ms，触发27次SSE抢占与13次续写；②319轮三种子评测中，S1-S12省69.11%（洪峰省89.59%，距80%差10.89个百分点），最终召回96.53%（78/84）、按时88.19%（72/84），五分钟压测省72.62%~80.29%且41/41按时。开题后将推进14天盲测、有界让位冲刺80%、跨天记忆及端侧实测。
+Qwen3.5-9B（vLLM 0.26.0，C=1，Mock=0）单卡3090（--max-num-seqs 1）跑Go引擎单提交578轮（265场景、6,238信号，总Token省77.17%）：①公开集310轮总省78.32%：全部96条三模态参数化集省81.68%（问答首字中位数30,009→162.5ms，规范最终召回139/144），三档五分钟压测省81.48%（最终40/41、按时38/41、0误扰、0饥饿），公开微信题省67.98%与57.39%（群聊QA 5/5），触发123次SSE抢占与34次进槽前0 Token作废；②本人真实微信268轮（零汉字账本）：私聊60窗省79.75%（饥饿38→0），9群未裁剪74窗（116真图+3真语音、47窗≥3人）省68.62%（多人讨论窗省76.39%）；③含五急事反例的S1-S12三种子单卡省57.78%（最终78/84、QA 86.36%，双卡批省69.11%、按时72/84，仍未达80%）。开题后将推进14天盲测、有界让位冲刺80%、跨天记忆及端侧实测。
 
 ---
 
@@ -46,14 +46,13 @@ Qwen3.5-9B（vLLM 0.26.0，C=1，Mock=0）实测：①单卡3090（--max-num-seq
 
 | 正文出现的数字 / 表述 | 精确未舍入原数与计算公式 | 对应仓库文件 / 原始日志定位 |
 |---|---|---|
-| `1个请求` / `单并发` | `PriorityModelGateway(concurrency=1)` & `vLLM --max-num-seqs 1` | `artifacts/experiments/qwen35_9b_v10_go_dualstack_eval/metadata_*.json` |
-| `442项测试与Go竞态通过` | `uv run pytest -q` → `442 passed`；`go-daemon` 5 个包 `go test -race` 全部 `ok` | `tests/` & `go-daemon/internal/*/*_test.go` |
+| `1个请求` / `单并发` | `PriorityModelGateway(concurrency=1)` & `vLLM --max-num-seqs 1` (`TP=1`) | `artifacts/experiments/qwen35_9b_v101_go_fullscale_eval/metadata_*.json` |
+| `443项测试与Go竞态通过` | `uv run pytest -q` → `443 passed`；`go-daemon` 5 个包 `go test -race` 全部 `ok` | `tests/` & `go-daemon/internal/*/*_test.go` |
 | `65,625条五渠道微信（私聊+课题组等9群）` | 私聊 `56,956` + 9 个群聊 `8,669`（含 `1,769` 张图、`3` 条语音）= `65,625`（全文件 0 中文字符） | `benchmarks/streambench/wechat_multichannel_stats.json` (`grand_total_messages`) |
-| `单卡3090跑Go引擎110轮` | 公开集 `24+16+12+16+12 = 80` 轮 + 私聊真流 `16` 轮 + 群聊真流 `14` 轮 = `110` 轮 (`Mock=0`) | `artifacts/experiments/qwen35_9b_v10_go_dualstack_eval/` + 两个 `*_numeric/` 目录 |
-| `真实微信私聊窗省82.75%` | `1 - 4,353 / 25,237 = 0.827515...`（`P50/90/95/99` 8 窗 `1.0x` 原速，`UNSCORED`） | `artifacts/experiments/qwen35_9b_v10_wechat_pilot_numeric/summary_wechat_pilot_numeric.json` |
-| `课题组真图群窗省82.08%（7群窗总省57.65%）` | `research_lab`: `1 - 830 / 4,632 = 0.820812`；7 窗总计 `1 - 7,185 / 16,964 = 0.576456` | `artifacts/experiments/qwen35_9b_v10_wechat_group_multimodal_numeric/summary_wechat_group_multimodal_numeric.json` |
-| `公开私聊与群聊题省68.00%与55.88%` | `WX01–WX08`: `1 - 8,333 / 26,042 = 0.680017`；`WG01–WG06`: `1 - 5,444 / 12,340 = 0.558833` | `qwen35_9b_v10_go_dualstack_eval/summary_batch5_*.json` & `summary_batch6_*.json` |
-| `8条配对集省85.67%且问答首字中位数23.0s→169ms` | `parametric8`: `1 - 11,901 / 83,072 = 0.856739`；`pooled_chat_ttft_p50_ms`: `23,008.0 → 169.0 ms` | `artifacts/experiments/qwen35_9b_v10_go_dualstack_eval/summary_parametric8_real_asr.json` |
-| `12混合场景三次重复省69.11%（洪峰省89.59%，距80%差10.89个百分点）` | `S1–S12` 3 种子：`1 - 46,594 / 150,834 = 69.11%`；`S1+S8`: `89.59%`；`80.00% - 69.11% = 10.89 pp` | `artifacts/experiments/qwen35_9b_v22_eval/summary_s1_s12.json` |
-| `按时召回72/84` | `S1–S12` 3 种子共 `84` 次关键机会，`A-short` 按时送达 `72/84`（宏平均 `88.19%`，最终 `78/84` / `96.53%`；注：单种子 `A-v23-m3` 进化至 `28/28`） | `artifacts/experiments/qwen35_9b_v22_eval/summary_s1_s12.json` & `qwen35_9b_v23_m2_m3_eval/summary_batch1_s1_s12_seed51_live.json` |
-| `五分钟压测省72.62%~80.29%且41/41按时` | `light/near/overloaded` 省 `72.62% / 76.61% / 80.29%`，`on_time_count = 41 / 41`，饥饿 `0` | `artifacts/experiments/qwen35_9b_v22_eval/summary_stress_300s.json` |
+| `单卡3090跑Qwen3.5-9B与Go引擎单提交578轮（265场景/6,238信号）` | 冻结提交 `95c8656`：公开集 `131` 独立轨迹（`310` 轮，`4,883` 独立信号）+ 真实微信 `134` 窗（`268` 轮，`1,355` 独立消息）= `578` 轮、`265` 场景/窗口、`6,238` 独立信号 (`Mock=0`) | `artifacts/experiments/qwen35_9b_v101_go_fullscale_eval/summary_all_310_public_runs.json` + 两个 `qwen35_9b_v101_wechat_*` 目录 |
+| `全部96条三模态参数化集省81.68% Token且问答首字中位数30.0s→162.5ms` | `1 - 184,069 / 1,004,766 = 0.816804...`（95% CI `[79.91%, 83.43%]`）；`pooled_chat_ttft_p50_ms`: `30,009.0 → 162.5 ms` (`184.7×`) | `artifacts/experiments/qwen35_9b_v101_go_fullscale_eval/summary_batch7_parametric96_live.json` |
+| `三档五分钟压测省81.48%（按时38/41、0误扰）` | `1 - 35,533 / 191,846 = 0.814784`（三档省 `75.09% / 79.61% / 83.94%`）；最终 `40/41`、按时 `38/41`、`false_interruptions_total = 0`、饥饿 `0` | `artifacts/experiments/qwen35_9b_v101_go_fullscale_eval/summary_batch3_stress_300s_live.json` |
+| `本人真实微信私聊60窗省79.75%` | `1 - 38,417 / 189,724 = 0.797511`（`P50/75/90/95/98/99 × 10` 共 60 窗 120 轮，`UNSCORED`，另有 `1.0x` 8 窗省 `82.75%`） | `artifacts/experiments/qwen35_9b_v101_wechat_1v1_60win_numeric/summary_wechat_pilot_numeric.json` |
+| `9群未裁剪74窗（116真图+3真语音）省68.62%` | `1 - 77,060 / 245,577 = 0.686208`（`43` 多模态窗 + `31` 多人讨论窗，`47` 窗 `>=3` 人，`timing_modes=["raw_unclipped"]`，`UNSCORED`） | `artifacts/experiments/qwen35_9b_v101_wechat_group_scale_numeric/summary_wechat_group_multimodal_numeric.json` |
+| `公开集310轮总省78.32%` | `1 - 303,301 / 1,399,091 = 0.783216`（95% CI `[76.06%, 80.22%]`，调用 `5,590 → 815` `-85.42%`） | `artifacts/experiments/qwen35_9b_v101_go_fullscale_eval/summary_all_310_public_runs.json` |
+| `含五急事反例的12混合集为57.78%（双卡批69.11%，未达80%）` | 单卡 `TP=1` Go 引擎 `S1–S12` 3 种子：`1 - 66,464 / 157,440 = 57.78%`（最终 `78/84=92.86%`、QA `86.36%`）；双卡 `TP=2` `v2.2` 3 种子：`1 - 46,594 / 150,834 = 69.11%`（按时 `72/84`） | `qwen35_9b_v101_go_fullscale_eval/summary_batch7_s1_s12_all3seeds_live.json` & `qwen35_9b_v22_eval/summary_s1_s12.json` |

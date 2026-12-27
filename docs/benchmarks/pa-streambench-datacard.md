@@ -5,8 +5,8 @@
 | 公开来源半合成流 | AmI 通知到达时间配腾讯或 PITCH 会话前缀 | UNSCORED。输入量、逻辑 Token、排队、排空和饥饿次数 |
 | 本机观察簿 v1 | 本人脱敏记录的半小时窗口，音频和截图仅取文字转述 | UNSCORED。另记覆盖时长和缺失情况，有有效问答时报告首字延迟 |
 | [challenge_v1](../../benchmarks/streambench/challenge_v1/) | 6 条原创中文文本探针，含一对相同输入、不同策略的对照 | 严格评分，空格诊断单列。结果限于这些探针 |
-| [wechat_real_burst_stats.json](../../benchmarks/streambench/wechat_real_burst_stats.json) + `wechat_pilot` | 本人 91.2 天 56,956 条真实微信私聊零文本时间/类型骨架 + 本地私有 8 分层窗原速回放 | UNSCORED（纯数字成本、门控过滤率、洪峰插问延迟与排空，零原文入库） |
-| [wechat_multichannel_stats.json](../../benchmarks/streambench/wechat_multichannel_stats.json) + `wechat_group_pilot` | 本人 1 私聊 + 9 研究生群聊共 65,625 条消息（含 1,769 张真群图、3 条真语音）五渠道零文本全景骨架 + 7 多模态群窗（23 真图 + 1 真语音）仓库外临时目录实跑 Vision OCR / `whisper.cpp` 原速回放 | UNSCORED（纯数字成本、三层差分 OCR 计数、非 LLM 过滤率与抢占延迟，零中文字符、零原媒体入库） |
+| [wechat_real_burst_stats.json](../../benchmarks/streambench/wechat_real_burst_stats.json) + `wechat_pilot` (`8` 窗 `1.0x` + **`60` 窗 `6.0x` 原比例扩测**) | 本人 91.2 天 56,956 条真实微信私聊零文本时间/类型骨架 + 本地私有 `60` 分层窗（`P50/75/90/95/98/99 × 10` 共 `690` 条入站）与 `8` 窗 `1.0x` 回放 | UNSCORED（纯数字成本、门控过滤率、洪峰插问延迟与排空，零原文入库） |
+| [wechat_multichannel_stats.json](../../benchmarks/streambench/wechat_multichannel_stats.json) + `wechat_group_pilot` (`7` 窗 `1.0x` + **`74` 窗 `raw_unclipped` 扩测**) | 本人 1 私聊 + 9 研究生群聊共 65,625 条消息（含 1,769 张真群图、3 条真语音）五渠道零文本全景骨架 + **`74` 真实群窗（`43` 多模态窗 + `31` `>=3` 人讨论窗，共 `47` 窗 `>=3` 发言人、`665` 条消息、`116` 真群图 + 全部 `3` 真语音，未裁剪原始时间比例 `raw_unclipped`）**仓库外临时目录实跑 Vision OCR / `whisper.cpp` 回放 | UNSCORED（纯数字成本、三层差分 OCR 计数、非 LLM 过滤率与抢占延迟，零中文字符、零原媒体入库） |
 | [wechat_burst_v1](../../benchmarks/streambench/wechat_burst_v1/) | 基于零文本真实微信私聊连发骨架（`P50..P99`）脱敏编写并 SHA-256 冻结的 8 道公开评测题（`WX01–WX08`） | 严格评分，空格诊断单列，可通过 `scripts/build_wechat_burst_v1.py --verify` 确定性复核 |
 | [wechat_group_v1](../../benchmarks/streambench/wechat_group_v1/) | 基于零文本研究生群聊多发言人骨架脱敏编写并 SHA-256 冻结的 6 道公开三模态群聊评测题（`WG01–WG06`，含独立渲染 `.png` 卡片/海报与 `.wav` 普通话语音，`requires_live_perception=true`） | 严格评分，实跑 Vision OCR + `whisper.cpp`，可通过 `scripts/build_wechat_group_v1.py --verify` 确定性复核 |
 

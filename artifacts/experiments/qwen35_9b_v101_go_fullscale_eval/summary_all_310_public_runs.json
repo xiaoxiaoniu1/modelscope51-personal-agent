@@ -1,0 +1,241 @@
+{
+  "B0": {
+    "runs": 155,
+    "total_signals": 5235,
+    "total_tokens": 1399091,
+    "llm_calls_total": 5590,
+    "server_reported_tokens": 1399091,
+    "estimated_tokens": 0,
+    "mock_simulated_tokens": 0,
+    "false_interruptions": 1435,
+    "perception_calls": 1029
+  },
+  "A-v23-m3": {
+    "runs": 155,
+    "total_signals": 5235,
+    "total_tokens": 303301,
+    "llm_calls_total": 815,
+    "server_reported_tokens": 265523,
+    "estimated_tokens": 37778,
+    "mock_simulated_tokens": 0,
+    "false_interruptions": 79,
+    "perception_calls": 1029,
+    "preroute_hits": 1565,
+    "preroute_stage_b_skipped": 1469,
+    "preroute_false_route_count": 0,
+    "stage_b_calls": 160,
+    "short_urgent_triggered_count": 104,
+    "preemptions_triggered": 123,
+    "slot_entry_discards": 34,
+    "slot_entry_rebuilds": 55,
+    "slot_entry_reroutes": 0,
+    "slot_entry_skipped_calls": 34,
+    "recovery_stats": {
+      "preemptions_triggered": 123,
+      "resumes_completed": 75,
+      "restarts_completed": 36,
+      "discards_completed": 5,
+      "reroutes_completed": 3,
+      "corrections_triggered": 1,
+      "cache_miss_fallbacks": 75,
+      "incomplete_aborts": 0,
+      "cached_tokens_on_resume": 0,
+      "total_cached_tokens": 0,
+      "slot_entry_discards": 34,
+      "slot_entry_reroutes": 0,
+      "slot_entry_rebuilds": 55
+    }
+  },
+  "token_saving_vs_b0": 0.783216,
+  "llm_call_saving_vs_b0": 0.854204,
+  "bootstrap_ci95": {
+    "parametric_96": {
+      "pairs": 96,
+      "b0_tokens": 1004766,
+      "a_tokens": 184069,
+      "saving": 0.816804,
+      "ci95": [
+        0.799079,
+        0.834286
+      ]
+    },
+    "s1_s12_3seed": {
+      "pairs": 36,
+      "b0_tokens": 157440,
+      "a_tokens": 66464,
+      "saving": 0.577846,
+      "ci95": [
+        0.470389,
+        0.670213
+      ]
+    },
+    "all_public_155_pairs": {
+      "pairs": 155,
+      "b0_tokens": 1399091,
+      "a_tokens": 303301,
+      "saving": 0.783216,
+      "ci95": [
+        0.760603,
+        0.80216
+      ]
+    },
+    "wechat_1v1_60win": {
+      "pairs": 60,
+      "b0_tokens": 189724,
+      "a_tokens": 38417,
+      "saving": 0.797511,
+      "ci95": [
+        0.775817,
+        0.816286
+      ]
+    },
+    "wechat_group_74win": {
+      "pairs": 74,
+      "b0_tokens": 245577,
+      "a_tokens": 77060,
+      "saving": 0.686208,
+      "ci95": [
+        0.635486,
+        0.730861
+      ]
+    }
+  },
+  "stress_300s_by_tier": {
+    "stress_overloaded": {
+      "B0": {
+        "total_signals": 420,
+        "total_tokens": 108259,
+        "llm_calls_total": 436,
+        "preroute_hits": 0,
+        "eventual_critical_recall": 0.16666666666666666,
+        "on_time_critical_recall": 0.05555555555555555,
+        "late_critical_count": 2,
+        "missed_critical_count": 15,
+        "false_interruptions": 85,
+        "chat_accuracy": 0.5333333333333333,
+        "digest_recall": 1.0,
+        "chat_ttft_p50_ms": 8308,
+        "chat_ttft_max_ms": 12176,
+        "duration_ms": 300000,
+        "drain_ms": 11704,
+        "background_starvation_count": 20,
+        "max_queue_depth": 13,
+        "cpu_seconds": 2.0392,
+        "peak_rss_mb": 45.64
+      },
+      "A-v23-m3": {
+        "total_signals": 420,
+        "total_tokens": 17386,
+        "llm_calls_total": 22,
+        "preroute_hits": 133,
+        "eventual_critical_recall": 1.0,
+        "on_time_critical_recall": 0.8888888888888888,
+        "late_critical_count": 2,
+        "missed_critical_count": 0,
+        "false_interruptions": 0,
+        "chat_accuracy": 0.5333333333333333,
+        "digest_recall": 1.0,
+        "chat_ttft_p50_ms": 363,
+        "chat_ttft_max_ms": 426,
+        "duration_ms": 300000,
+        "drain_ms": 4863,
+        "background_starvation_count": 0,
+        "max_queue_depth": 1,
+        "cpu_seconds": 1.8473,
+        "peak_rss_mb": 45.64
+      }
+    },
+    "stress_light": {
+      "A-v23-m3": {
+        "total_signals": 75,
+        "total_tokens": 6094,
+        "llm_calls_total": 10,
+        "preroute_hits": 35,
+        "eventual_critical_recall": 1.0,
+        "on_time_critical_recall": 1.0,
+        "late_critical_count": 0,
+        "missed_critical_count": 0,
+        "false_interruptions": 0,
+        "chat_accuracy": 0.5,
+        "digest_recall": 1.0,
+        "chat_ttft_p50_ms": 336,
+        "chat_ttft_max_ms": 394,
+        "duration_ms": 300000,
+        "drain_ms": 4969,
+        "background_starvation_count": 0,
+        "max_queue_depth": 0,
+        "cpu_seconds": 1.0173,
+        "peak_rss_mb": 45.64
+      },
+      "B0": {
+        "total_signals": 75,
+        "total_tokens": 24461,
+        "llm_calls_total": 84,
+        "preroute_hits": 0,
+        "eventual_critical_recall": 0.1111111111111111,
+        "on_time_critical_recall": 0.1111111111111111,
+        "late_critical_count": 0,
+        "missed_critical_count": 8,
+        "false_interruptions": 8,
+        "chat_accuracy": 0.5,
+        "digest_recall": 1.0,
+        "chat_ttft_p50_ms": 1570,
+        "chat_ttft_max_ms": 1947,
+        "duration_ms": 300000,
+        "drain_ms": 6547,
+        "background_starvation_count": 0,
+        "max_queue_depth": 2,
+        "cpu_seconds": 1.052,
+        "peak_rss_mb": 45.64
+      }
+    },
+    "stress_near_saturated": {
+      "B0": {
+        "total_signals": 210,
+        "total_tokens": 59126,
+        "llm_calls_total": 223,
+        "preroute_hits": 0,
+        "eventual_critical_recall": 0.14285714285714285,
+        "on_time_critical_recall": 0.14285714285714285,
+        "late_critical_count": 0,
+        "missed_critical_count": 12,
+        "false_interruptions": 44,
+        "chat_accuracy": 0.5,
+        "digest_recall": 1.0,
+        "chat_ttft_p50_ms": 5775,
+        "chat_ttft_max_ms": 7516,
+        "duration_ms": 300000,
+        "drain_ms": 6334,
+        "background_starvation_count": 0,
+        "max_queue_depth": 9,
+        "cpu_seconds": 1.3135,
+        "peak_rss_mb": 46.08
+      },
+      "A-v23-m3": {
+        "total_signals": 210,
+        "total_tokens": 12053,
+        "llm_calls_total": 17,
+        "preroute_hits": 63,
+        "eventual_critical_recall": 0.9285714285714286,
+        "on_time_critical_recall": 0.9285714285714286,
+        "late_critical_count": 0,
+        "missed_critical_count": 1,
+        "false_interruptions": 0,
+        "chat_accuracy": 0.5,
+        "digest_recall": 1.0,
+        "chat_ttft_p50_ms": 369,
+        "chat_ttft_max_ms": 421,
+        "duration_ms": 300000,
+        "drain_ms": 4908,
+        "background_starvation_count": 0,
+        "max_queue_depth": 1,
+        "cpu_seconds": 1.2729,
+        "peak_rss_mb": 46.08
+      }
+    }
+  },
+  "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253",
+  "runtime_engine": "go",
+  "model_id": "Qwen/Qwen3.5-9B",
+  "concurrency": 1
+}

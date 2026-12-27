@@ -1,0 +1,47 @@
+{
+  "batch3_stress_300s_shard0of2": {
+    "metadata": "metadata_batch3_stress_300s_shard0of2.json",
+    "updated_at_utc": "2026-12-27T08:53:41.944960+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  },
+  "batch3_stress_300s_shard1of2": {
+    "metadata": "metadata_batch3_stress_300s_shard1of2.json",
+    "updated_at_utc": "2026-12-27T08:53:45.568406+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  },
+  "batch5_wechat_burst_v1": {
+    "metadata": "metadata_batch5_wechat_burst_v1.json",
+    "updated_at_utc": "2026-12-27T09:03:57.737972+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  },
+  "batch6_wechat_group_v1": {
+    "metadata": "metadata_batch6_wechat_group_v1.json",
+    "updated_at_utc": "2026-12-27T09:12:00.791701+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  },
+  "batch7_s1_s12_all3seeds_shard1of2": {
+    "metadata": "metadata_batch7_s1_s12_all3seeds_shard1of2.json",
+    "updated_at_utc": "2026-12-27T09:13:47.901295+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  },
+  "batch7_s1_s12_all3seeds_shard0of2": {
+    "metadata": "metadata_batch7_s1_s12_all3seeds_shard0of2.json",
+    "updated_at_utc": "2026-12-27T09:14:11.121067+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  },
+  "batch4_challenge_v1": {
+    "metadata": "metadata_batch4_challenge_v1.json",
+    "updated_at_utc": "2026-12-27T09:22:59.473208+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  },
+  "batch7_parametric96_shard0of2": {
+    "metadata": "metadata_batch7_parametric96_shard0of2.json",
+    "updated_at_utc": "2026-12-27T09:24:06.858741+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  },
+  "batch7_parametric96_shard1of2": {
+    "metadata": "metadata_batch7_parametric96_shard1of2.json",
+    "updated_at_utc": "2026-12-27T09:26:37.191004+00:00",
+    "git_commit": "95c8656d8fad625cc9803bbfee3c5f529ad0c253"
+  }
+}
