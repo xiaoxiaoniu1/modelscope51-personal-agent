@@ -1,5 +1,7 @@
 # PA-StreamBench v0.1 数据卡
 
+- **魔搭社区（ModelScope）公开数据集镜像（MIT，与本 GitHub 仓库双向互链）**：<https://modelscope.cn/datasets/znwhyxb/PA-StreamBench>
+
 | 数据层 | 时间和内容 | 允许报告的结果 |
 |---|---|---|
 | 公开来源半合成流 | AmI 通知到达时间配腾讯或 PITCH 会话前缀 | UNSCORED。输入量、逻辑 Token、排队、排空和饥饿次数 |

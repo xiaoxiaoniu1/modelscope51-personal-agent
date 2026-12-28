@@ -46,7 +46,8 @@
 #### 000.1 具体修改了哪些代码与新增资产
 - [scripts/run_v23_experiments.py](scripts/run_v23_experiments.py)：新增 `batch7_parametric96`（全量 `96` 条三模态参数化轨迹）与 `batch7_s1_s12_all3seeds`（`S1–S12` 三种子 `51/52/53` 全集），并支持 `--num-shards / --shard-index` 锁定两张独立单卡物理单槽（`TP=1, --max-num-seqs 1`）零干扰分片并发执行。
 - [src/pa/wechat_group_pilot.py](src/pa/wechat_group_pilot.py) & [scripts/wechat_multichannel_run.py](scripts/wechat_multichannel_run.py) & [tests/test_wechat_pilot.py](tests/test_wechat_pilot.py)：新增 `--preserve-raw-gaps`（`timing_mode="raw_unclipped"`）与 `--multi-speaker-per-archetype`（专门抽取 `distinct_speakers >= 3` 的多人交错群讨论窗），并在汇总账本中按 `multimodal` 与 `multi_speaker_discussion` 分层统计；单测扩至 **`443 passed`**。
-- 新增单提交 `578` 轮真机原始账本（全部通过零隐私、私人账本零汉字校验）：
+- 新增单提交 `578` 轮真机原始账本与魔搭社区公开数据集同步（全部通过零隐私、私人账本零汉字校验）：
+  - **魔搭社区公开数据集镜像（MIT，双向互链）**：<https://modelscope.cn/datasets/znwhyxb/PA-StreamBench>
   - 公开打分全集 `310` 轮：[artifacts/experiments/qwen35_9b_v101_go_fullscale_eval/](artifacts/experiments/qwen35_9b_v101_go_fullscale_eval/)（含一页总汇 `summary_all_310_public_runs.json`）
   - 真实微信私聊 `60` 窗 `120` 轮纯数字账本：[artifacts/experiments/qwen35_9b_v101_wechat_1v1_60win_numeric/](artifacts/experiments/qwen35_9b_v101_wechat_1v1_60win_numeric/)
   - 真实 9 微信群 `74` 窗 `148` 轮纯数字账本：[artifacts/experiments/qwen35_9b_v101_wechat_group_scale_numeric/](artifacts/experiments/qwen35_9b_v101_wechat_group_scale_numeric/)
