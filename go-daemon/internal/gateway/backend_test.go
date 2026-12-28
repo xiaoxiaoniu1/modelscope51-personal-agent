@@ -199,3 +199,25 @@ data: [DONE]
 		})
 	}
 }
+
+func TestOpenAIRequiresContentAndTermination(t *testing.T) {
+	const delta = "data: {\"choices\":[{\"delta\":{\"content\":\"part\"}}]}\n"
+	for _, body := range []string{"", "plain text", "data: [DONE]\n", delta,
+		delta + "data: {\"error\":{\"message\":\"failed\"}}\ndata: [DONE]\n",
+		delta + "data: {\"choices\":[{\"finish_reason\":\"length\"}]}\ndata: [DONE]\n"} {
+		c := beginPipeAttempt(t, "vllm", DefaultRequest(), "")
+		c.send(t, streamHeader+body)
+		c.peer.Close()
+		c.wait(t)
+		if c.err == nil || !c.result.Incomplete || c.result.Text != "" || c.result.Usage.Status != "error" {
+			t.Errorf("body=%q result=%+v error=%v", body, c.result, c.err)
+		}
+	}
+	c := beginPipeAttempt(t, "vllm", DefaultRequest(), "")
+	c.send(t, streamHeader+delta+"data: {\"choices\":[{\"finish_reason\":\"stop\"}]}\ndata: {\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":1}}\n")
+	c.peer.Close()
+	c.wait(t)
+	if c.err != nil || c.result.Incomplete || c.result.Text != "part" || c.result.Usage.CompletionTokens != 1 {
+		t.Fatalf("finish without DONE: %+v err=%v", c.result, c.err)
+	}
+}

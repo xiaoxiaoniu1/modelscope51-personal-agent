@@ -32,9 +32,9 @@ _POLICY_TRIGGER_CUES = (
 )
 
 _TTL_PATTERNS: list[tuple[re.Pattern[str], int]] = [
-    (re.compile(r"半\s*小时|30\s*分钟"), 30 * 60 * 1000),
-    (re.compile(r"两\s*小时|二\s*小时|2\s*小时|120\s*分钟"), 120 * 60 * 1000),
-    (re.compile(r"一\s*小时|1\s*小时|60\s*分钟"), 60 * 60 * 1000),
+    (re.compile(r"半\s*小时"), 30 * 60 * 1000),
+    (re.compile(r"[两二]\s*小时"), 120 * 60 * 1000),
+    (re.compile(r"一\s*小时"), 60 * 60 * 1000),
     (re.compile(r"(\d+)\s*小时"), 60 * 60 * 1000),
     (re.compile(r"(\d+)\s*分钟"), 60 * 1000),
 ]

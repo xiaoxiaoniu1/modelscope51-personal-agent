@@ -104,3 +104,19 @@ func TestMockSemanticRevisionsAndSources(t *testing.T) {
 		t.Fatalf("incorrect revisions %s", reply)
 	}
 }
+
+func TestMockOutputBudget(t *testing.T) {
+	b := NewMockBackend("mock", 1000)
+	req := DefaultRequest()
+	req.Purpose, req.UserPrompt = "signal_matter", "新状态：荷花池荷叶调查"
+	for _, tc := range []struct {
+		maxTokens    int
+		prefix, want string
+	}{{1, "", "荷"}, {5, "荷花池荷", "荷花池荷叶"}} {
+		req.MaxTokens = tc.maxTokens
+		result, err := b.Generate(context.Background(), req, 0, func() int64 { return 1 }, nil, tc.prefix, 1)
+		if err != nil || result.Text != tc.want || result.Usage.CompletionTokens != 1 {
+			t.Errorf("result=%+v err=%v", result, err)
+		}
+	}
+}

@@ -247,7 +247,8 @@ uv run python scripts/streambench_prepare.py \
 # 4. v2.2 真机分批实验驱动（先 --dry-run 检查轮数与耗时，严禁误触旧全量消融套件）
 uv run python scripts/run_v22_experiments.py --batch all --dry-run
 uv run python scripts/run_v22_experiments.py \
-  --batch batch1_core batch2_s1_s12_3rep batch3_stress_300s batch4_challenge_v1 \
+  --batch all --public-streams-dir /tmp/pa_private_public_streams/zh_focus \
+  --out-dir /tmp/pa_private_public_streams/v22_rerun \
   --variants B0 B3 A-fix A-preroute A-short \
   --backend openai --base-url http://127.0.0.1:18029/v1 --model Qwen/Qwen3.5-9B --speedup 1.0
 ```

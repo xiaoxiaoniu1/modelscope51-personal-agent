@@ -170,11 +170,11 @@ class MockLowConcurrencyBackend:
 
         started = now_ms_fn()
         prompt_tokens = estimate_tokens(req.system_prompt) + estimate_tokens(req.user_prompt) + 8
-        if assistant_prefix:
-            prompt_tokens += estimate_tokens(assistant_prefix)
+        prefix_tokens = estimate_tokens(assistant_prefix) if assistant_prefix else 0
+        prompt_tokens += prefix_tokens
         cached = prompt_tokens - 4 if assistant_prefix else 0
         reply = self._synthesize_response(req).removeprefix(assistant_prefix)
-        target = min(req.max_tokens, estimate_tokens(reply))
+        target = max(1, min(req.max_tokens - prefix_tokens, estimate_tokens(reply)))
         prefill = self.base_overhead_ms * (0.35 if cached else 1) / 1000
         prefill += (prompt_tokens - cached) / self.prefill_tok_per_s
 
@@ -212,9 +212,15 @@ class MockLowConcurrencyBackend:
             abort_requested_ms=requested, stream_closed_ms=done if aborted else None,
             status="preempted" if aborted else "resumed_ok" if assistant_prefix else "ok",
         )
+        # Same weights as estimate_tokens, without its four-token accounting floor.
+        budget = generated * 18
+        for i, char in enumerate(reply):
+            budget -= 18 if "一" <= char <= "鿿" else 5
+            if budget < 0:
+                reply = reply[:i]
+                break
         if aborted:
-            cut = max(1, len(reply) * generated // target) if generated else 0
-            raise PreemptedStreamInterrupt(assistant_prefix + reply[:cut], usage)
+            raise PreemptedStreamInterrupt(assistant_prefix + reply, usage)
         return GenerationResult(assistant_prefix + reply, usage)
 
     @staticmethod

@@ -195,6 +195,7 @@ async def extract_universal_matter_ops(
     active_rule: PolicyRule,
     event_alias_map: dict[str, str] | None = None,
     stats_out: dict | None = None,
+    reasons_out: dict[str, str] | None = None,
 ) -> list[tuple[MatterDelta, str]]:
     """Bind operations to their evidence before applying them in event-time order."""
     stats = stats_out if stats_out is not None else {}
@@ -208,7 +209,7 @@ async def extract_universal_matter_ops(
         for start in range(0, len(ordered), 3):
             outputs.extend(await extract_universal_matter_ops(
                 gateway, trace_id, f"{req_id}-{start // 3 + 1}", ordered[start:start + 3],
-                matters, active_rule, event_alias_map, stats,
+                matters, active_rule, event_alias_map, stats, reasons_out,
             ))
         return outputs
 
@@ -253,32 +254,51 @@ async def extract_universal_matter_ops(
     res = await gateway.execute(
         req, priority_rank=0 if has_urgent else 1, slack_ms=800 if has_urgent else 2500, respect_priority=True,
     )
+    reasons = reasons_out if reasons_out is not None else {}
+
+    def mark_unbound(reason: str) -> None:
+        for e in batch:
+            reasons.setdefault(e.event_id, reason)
+
+    truncated_before = stats["truncated_json"]
     parsed = _safe_parse_json(res.text, stats)
     if not parsed:
+        mark_unbound("truncated_json" if stats["truncated_json"] > truncated_before else "parse_error")
         return []
     raw_ops = parsed.get("operations")
     if not isinstance(raw_ops, list):
         stats["parse_error"] += 1
+        mark_unbound("parse_error")
         return []
     if not raw_ops:
         stats["explicit_noop"] += 1
+        mark_unbound("explicit_noop")
     bound = []
     for index, op in enumerate(raw_ops):
-        if not isinstance(op, dict) or op.get("op") not in _OP_KINDS:
-            stats["parse_error"] += 1
-            continue
-        if op["op"] == "noop":
-            stats["explicit_noop"] += 1
-            continue
-        if not (op.get("matter_key") or op.get("title")) or any(
+        if not isinstance(op, dict) or op.get("op") not in _OP_KINDS or (
+            op["op"] != "noop" and not (op.get("matter_key") or op.get("title"))
+        ) or any(
             not isinstance(op.get(field, ""), str)
             for field in ("matter_key", "title", "scheduled_time", "location", "notify_text")
         ):
             stats["parse_error"] += 1
+            # A malformed operation may still identify the affected observations.
+            indices = _source_indices(op, aliases, batch) if isinstance(op, dict) and op.get("source_event_ids") else []
+            if indices:
+                for i in indices:
+                    reasons[batch[i].event_id] = "parse_error"
+            else:
+                mark_unbound("parse_error")
             continue
         indices = _source_indices(op, aliases, batch)
         if not indices:
             stats["unresolved_source"] += 1
+            mark_unbound("unresolved_source")
+            continue
+        if op["op"] == "noop":
+            stats["explicit_noop"] += 1
+            for i in indices:
+                reasons[batch[i].event_id] = "explicit_noop"
             continue
         sources = [batch[i] for i in indices]
         bound.append((max(e.event_time_ms for e in sources), indices[0], index, sources, op))

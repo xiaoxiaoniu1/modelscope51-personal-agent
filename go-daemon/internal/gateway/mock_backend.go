@@ -45,14 +45,16 @@ func (b *MockBackend) Generate(ctx context.Context, req GenerationRequest, submi
 		ExecStartedMs: &started, Status: "ok", PromptTokens: EstimateTokens(req.SystemPrompt) + EstimateTokens(req.UserPrompt) + 8,
 	}
 	baseMs := 35.0
+	prefixTokens := 0
 	if assistantPrefix != "" {
-		u.PromptTokens += EstimateTokens(assistantPrefix)
+		prefixTokens = EstimateTokens(assistantPrefix)
+		u.PromptTokens += prefixTokens
 		u.CachedTokens = u.PromptTokens - 4
 		u.Status = "resumed_ok"
 		baseMs *= 0.35
 	}
 	reply := strings.TrimPrefix(mockResponse(req), assistantPrefix)
-	target := max(1, min(req.MaxTokens, EstimateTokens(reply)))
+	target := max(1, min(req.MaxTokens-prefixTokens, EstimateTokens(reply)))
 	interrupted := func(ms float64) bool {
 		timer := time.NewTimer(time.Duration(ms * float64(time.Millisecond) / b.Speedup))
 		defer timer.Stop()
@@ -91,6 +93,19 @@ func (b *MockBackend) Generate(ctx context.Context, req GenerationRequest, submi
 	if u.FirstMeaningfulTokenMs == nil {
 		u.FirstTokenMs = u.DoneMs
 	}
+	// Match EstimateTokens' 3.6 non-CJK characters per token, without the billing floor.
+	budget := u.CompletionTokens * 18
+	for i, r := range reply {
+		if r >= '\u4e00' && r <= '\u9fff' {
+			budget -= 18
+		} else {
+			budget -= 5
+		}
+		if budget < 0 {
+			reply = reply[:i]
+			break
+		}
+	}
 	if stopped {
 		closed := u.DoneMs
 		u.StreamClosedMs = &closed
@@ -99,12 +114,7 @@ func (b *MockBackend) Generate(ctx context.Context, req GenerationRequest, submi
 			return GenerationResult{Usage: u}, err
 		}
 		u.Status = "preempted"
-		runes := []rune(reply)
-		cut := len(runes) * u.CompletionTokens / target
-		if u.CompletionTokens > 0 && len(runes) > 0 {
-			cut = max(1, cut)
-		}
-		return GenerationResult{}, &PreemptedStreamError{PartialText: assistantPrefix + string(runes[:cut]), PartialUsage: u}
+		return GenerationResult{}, &PreemptedStreamError{PartialText: assistantPrefix + reply, PartialUsage: u}
 	}
 	return GenerationResult{Text: assistantPrefix + reply, Usage: u}, nil
 }

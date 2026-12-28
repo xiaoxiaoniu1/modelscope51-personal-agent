@@ -606,10 +606,10 @@ class PersonalAgentRuntime:
         if not batch:
             return
         self.metrics.semantic_graph_calls += 1
-        stats = {}
+        reasons = {}
         extracted = await extract_universal_matter_ops(
             self, self.store.run_id, self._next_req_id("sem"), batch, self.reducer.matters,
-            self.policy_engine.active_rule(self.now_ms()), stats_out=stats,
+            self.policy_engine.active_rule(self.now_ms()), reasons_out=reasons,
         )
         covered = set()
         for delta, draft in extracted:
@@ -627,7 +627,7 @@ class PersonalAgentRuntime:
             self._route(delta, draft=draft)
         for env in batch:
             if env.event_id not in covered:
-                reason = next((k for k, count in stats.items() if count), "uncovered")
+                reason = reasons.get(env.event_id, "uncovered")
                 self._record(env.event_id, "semantic", reason)
                 confidence, minimum = perception_confidence(env)
                 key, _, ambiguous = self.reducer.resolve_matter(env)

@@ -282,6 +282,7 @@ def test_thinking_and_fillers_do_not_mark_meaningful_output(monkeypatch):
             yield delta("嗯，")
             time.sleep(0.01)
             yield delta("明天下午")
+            yield sse(choices=[{"finish_reason": "stop"}])
             yield sse(usage={"prompt_tokens": 0})
 
         def close(self):
@@ -478,3 +479,28 @@ def test_mock_decode_interrupt_resumes_exactly_once(store):
     assert partial.completion_tokens > 0
     assert partial.usage_source == resumed.usage_source == "mock_simulated"
     assert resumed.cached_tokens == gateway.stats.cached_tokens_on_resume > 0
+
+
+@pytest.mark.parametrize("body", [
+    b"", b"plain text", b"data: [DONE]\n", delta("部分"),
+    delta("部分") + sse(error={"message": "failed"}) + b"data: [DONE]\n",
+    delta("部分") + b"data: {bad frame}\n",
+    delta("部分") + sse(choices=[{"finish_reason": "length"}]) + b"data: [DONE]\n",
+])
+def test_failed_sse_records_one_attempt(monkeypatch, store, body):
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: io.BytesIO(body))
+    gateway = PriorityModelGateway(OpenAICompatibleBackend(), store)
+    with pytest.raises(RuntimeError, match="SSE"):
+        asyncio.run(gateway.execute(CHAT))
+    row, = store.list_usage()
+    assert row.status == "error" and row.prompt_tokens > 0
+    assert bool(row.completion_tokens) == body.startswith(delta("部分"))
+
+
+def test_mock_output_respects_remaining_budget():
+    backend = MockLowConcurrencyBackend(speedup=1000)
+    req = replace(BG, max_tokens=1, user_prompt="新状态：荷花池荷叶调查")
+    result = asyncio.run(backend.generate(req, clock_ms(), clock_ms))
+    assert result.text == "荷" and result.usage.completion_tokens == 1
+    resumed = asyncio.run(backend.generate(replace(req, max_tokens=5), clock_ms(), clock_ms, assistant_prefix="荷花池荷"))
+    assert resumed.text == "荷花池荷叶" and resumed.usage.completion_tokens == 1

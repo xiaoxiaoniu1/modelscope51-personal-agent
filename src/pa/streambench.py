@@ -395,11 +395,13 @@ DEFAULT_METHODS = ("B0", "B3", "A-fix", "A-preroute")
 
 
 async def replay_streams(streams: Path, out: Path, *, methods: Sequence[str] = DEFAULT_METHODS,
+                         variants: dict[str, replay.ReplayVariant] | None = None,
                          local_port: int | None = None, model: str = "qwen3.5-9b") -> None:
     local = local_port is not None
     if local_port is not None and not 1 <= local_port <= 65535:
         raise ValueError("Port out of range")
-    if not methods or not set(methods) <= METHODS.keys() or len(set(methods)) != len(methods):
+    supported = METHODS if variants is None else variants
+    if not methods or not set(methods) <= supported.keys() or len(set(methods)) != len(methods):
         raise ValueError("Select distinct supported methods")
     short = "enable_urgent_short_path" in inspect.signature(replay.run_replay).parameters
     if "A-short" in methods and not short:
@@ -417,7 +419,11 @@ async def replay_streams(streams: Path, out: Path, *, methods: Sequence[str] = D
                 digest.update(name.encode() + b"\0" + (folder / name).read_bytes())
             offset = i % len(methods)
             for method in (*methods[offset:], *methods[:offset]):
-                mode, pre = METHODS[method]
+                if variants is None:
+                    mode, pre = METHODS[method]
+                else:
+                    mode = variants[method]
+                    pre = mode.enable_policy_prerouting
                 manifest, events, chats, _, stats = replay.load_trace_bundle(folder, live_perception=False)
                 # None delegates to the runtime's post-run reader. Never preload a key.
                 unscored = manifest.get("unscored") is True or not (folder / "gold.json").is_file()

@@ -230,11 +230,9 @@ def _strip_leading_time_and_particles(raw_loc: str) -> str:
     s = raw_loc.strip()
     s = _DAY_RE.sub("", s, count=1).strip()
     s = re.sub(r"^(?:上午|早上|清晨|下午|傍晚|今晚|晚上)", "", s).strip()
-    s = _DIGIT_TIME_RE.sub("", s, count=1).strip()
-    if s == raw_loc.strip():
-        m = _SPOKEN_TIME_RE.match(s)
-        if m:
-            s = s[m.end():].strip()
+    m = _DIGIT_TIME_RE.match(s) or _SPOKEN_TIME_RE.match(s)
+    if m:
+        s = s[m.end():].strip()
     s = re.sub(r"^(?:在|到|去|于)", "", s).strip()
     s = re.sub(r"(?:碰面|见面|上门|集合|[吧呢哈啦呀哦])+$", "", s).strip()
     return s
@@ -690,12 +688,12 @@ class MatterReducer:
         loc = extract_location(text) or ""
         if not loc and existing and _ALNUM_RE.search(existing.location):
             loc = _assigned_code(text)
-        is_schedule = not matter_key.startswith("thread:") and (
+        is_alert = matter_key.startswith(("incident:", "urgent:"))
+        is_schedule = not is_alert and not matter_key.startswith("thread:") and (
             matter_key.startswith("meeting:") or bool(_SCHEDULE_RE.search(text))
             or existing is not None
             or bool((sched or loc) and _ASSIGN_RE.search(text))
         )
-        is_alert = matter_key.startswith(("incident:", "urgent:"))
         op = "upsert"
         if ambiguous:
             op = "conflict"

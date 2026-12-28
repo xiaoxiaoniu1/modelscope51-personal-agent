@@ -13,6 +13,7 @@ import platform
 import random
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
@@ -33,7 +34,7 @@ try:
 finally:
     sys.path.pop(0)
 
-VARIANT_SPECS = {name: ReplayVariant(*flags, False) for name, flags in v22.VARIANT_SPECS.items()}
+VARIANT_SPECS = v22.BASELINES.copy()
 VARIANT_SPECS["A-v23-m1"] = ReplayVariant("matter", True, True, True)
 VARIANT_SPECS["A-v23-m2"] = ReplayVariant("matter", True, True, True, True)
 VARIANT_SPECS["A-v23-m3"] = ReplayVariant("matter", True, True, True, True, True)
@@ -236,7 +237,54 @@ async def execute_scored_trace_set(
     return rows
 
 
+def merge_shards(out: Path, batch: dict, count: int) -> None:
+    stem = batch["output"]
+    dest = out / f"{stem}.jsonl"
+    expected = {(s, t, v) for s in batch["seeds"] for t in batch["traces"] for v in batch["variants"]}
+    records = {}
+    for i in range(count):
+        shard = out / f"{stem}.shard{i}of{count}.jsonl"
+        if not shard.is_file():
+            raise SystemExit(f"Missing shard file: {shard}")
+        lines = shard.read_text(encoding="utf-8").strip()
+        if not lines:
+            raise SystemExit(f"Empty shard file: {shard}")
+        for line in lines.splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            key = (int(row["seed"]), row["trace_id"], row["variant"])
+            if key in records and records[key] != row:
+                raise SystemExit(f"Conflicting shard records for {key}")
+            records[key] = row
+    if not records or records.keys() != expected:
+        raise SystemExit(f"Incomplete or unexpected shard records for {stem}")
+    if dest.is_file():
+        for line in dest.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                key = (int(row["seed"]), row["trace_id"], row["variant"])
+                if records.get(key) != row:
+                    raise SystemExit(f"Would overwrite a different result for {key}")
+    summary = v22.summarize_scored_rows(list(records.values()), batch["variants"])
+    # Keep the source shards intact, even if writing the summary fails.
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        ledger = Path(tmp) / dest.name
+        report = Path(tmp) / f"summary_{stem}.json"
+        with ledger.open("w", encoding="utf-8") as fp:
+            for row in records.values():
+                print(json.dumps(row, ensure_ascii=False), file=fp)
+        v22.write_json(report, summary)
+        ledger.replace(dest)
+        report.replace(out / report.name)
+    print(f"[merge-shards] merged {len(records)} runs -> {dest.name}", flush=True)
+
+
 async def async_main(args: argparse.Namespace) -> None:
+    if args.shard_count < 1 or not 0 <= args.shard_index < args.shard_count:
+        raise SystemExit("Require --shard-count >= 1 and 0 <= --shard-index < --shard-count")
+    if args.merge_shards and args.shard_count == 1:
+        raise SystemExit("--merge-shards requires --shard-count >= 2")
     if args.require_clean_git or not args.dry_run:
         dirty = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"],
                                         cwd=ROOT, text=True).strip()
@@ -262,29 +310,7 @@ async def async_main(args: argparse.Namespace) -> None:
         for name, batch in batches.items():
             if name == "batch1_public_windows":
                 continue
-            stem = batch["output"]
-            merged_rows: list[dict] = []
-            seen: set[tuple[int, str, str]] = set()
-            for s_idx in range(args.shard_count):
-                shard_file = out / f"{stem}.shard{s_idx}of{args.shard_count}.jsonl"
-                if not shard_file.is_file():
-                    raise SystemExit(f"Missing shard file: {shard_file}")
-                for line in shard_file.read_text(encoding="utf-8").splitlines():
-                    if not line.strip():
-                        continue
-                    rec = json.loads(line)
-                    key = (int(rec["seed"]), rec["trace_id"], rec["variant"])
-                    if key not in seen:
-                        seen.add(key)
-                        merged_rows.append(rec)
-            dest_jsonl = out / f"{stem}.jsonl"
-            dest_jsonl.unlink(missing_ok=True)
-            for rec in merged_rows:
-                v22.append_jsonl(dest_jsonl, rec)
-            v22.write_json(out / f"summary_{stem}.json", v22.summarize_scored_rows(merged_rows, args.variants))
-            for s_idx in range(args.shard_count):
-                (out / f"{stem}.shard{s_idx}of{args.shard_count}.jsonl").unlink(missing_ok=True)
-            print(f"[merge-shards] merged {len(merged_rows)} runs -> {dest_jsonl.name}", flush=True)
+            merge_shards(out, batch, args.shard_count)
         return
 
     endpoint_models, warmup = None, []
@@ -319,17 +345,10 @@ async def async_main(args: argparse.Namespace) -> None:
             cost_root = streams.parent if out.is_relative_to(ROOT) else out
             port = urlsplit(args.base_url).port if args.backend == "openai" else None
             # Public windows share the same variants while retaining StreamBench's private cost log.
-            previous = streambench.METHODS
-            try:
-                streambench.METHODS = {
-                    name: (replace(spec, runtime_engine=args.runtime_engine, go_daemon_url=args.go_daemon_url),
-                           spec.enable_policy_prerouting)
-                    for name, spec in VARIANT_SPECS.items()
-                }
-                await streambench.replay_streams(streams, cost_root / f"public_cost_{time.time_ns()}",
-                                                methods=args.variants, local_port=port, model=args.model)
-            finally:
-                streambench.METHODS = previous
+            variants = {key: replace(spec, runtime_engine=args.runtime_engine, go_daemon_url=args.go_daemon_url)
+                        for key, spec in VARIANT_SPECS.items()}
+            await streambench.replay_streams(streams, cost_root / f"public_cost_{time.time_ns()}",
+                                            methods=args.variants, variants=variants, local_port=port, model=args.model)
             continue
         if name in ("batch1_parametric8", "batch1_oracle_asr_diag"):
             paths = v22.discover_parametric_8()

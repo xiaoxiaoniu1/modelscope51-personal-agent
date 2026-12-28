@@ -366,3 +366,83 @@ def test_runner_rejects_false_labels_missing_stats_and_zero_calls(runner, tmp_pa
     with pytest.raises(RuntimeError, match="calls"):
         execute("live")
     assert not dest.exists()
+
+
+def test_v22_batch2_runs_only_planned_seeds_with_frozen_baselines(runner, tmp_path, monkeypatch):
+    path = trace(tmp_path / "one")
+    (path / "gold.json").write_text("{}")
+    monkeypatch.setattr(runner.v22, "discover_s1_s12", lambda: [path])
+    monkeypatch.setattr(runner.v22, "load_trace_bundle", lambda p: replay.load_trace_bundle(p, perception_mode="cached"))
+    monkeypatch.setattr(sys, "argv", ["v22", "--backend", "mock", "--speedup", "1000", "--variants", "A-short",
+                                      "--batch", "batch2_s1_s12_seeds52_53", "--out-dir", str(tmp_path)])
+    runner.v22.main()
+    rows = [json.loads(line) for line in (tmp_path / "s1_s12_runs.jsonl").read_text().splitlines()]
+    assert [row["seed"] for row in rows] == [52, 53]
+    for row in rows:
+        config = row["metadata"]["config"]
+        for field in ("enable_query_memory_view", "enable_slot_entry_freshness", "enable_structured_digest"):
+            assert config[field] == getattr(runner.VARIANT_SPECS["A-short"], field) is False
+
+
+def test_v22_public_cost_kept_outside_repo(runner, tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    source = repo / "runner.py"
+    source.touch()
+    monkeypatch.setattr(runner.v22, "ROOT", repo)
+    monkeypatch.setattr(runner.v22, "__file__", str(source))
+    monkeypatch.setattr(runner.v22, "DEFAULT_CALIBRATION_ARTIFACT", source)
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: "test")
+    streams = tmp_path / "private" / "streams"
+    streams.mkdir(parents=True)
+
+    async def capture(folder, out, **kwargs):
+        runner.streambench._private_output(out)
+        assert out.parent == streams.parent
+        assert kwargs["variants"]["A-short"] == runner.VARIANT_SPECS["A-short"]
+
+    monkeypatch.setattr(runner.streambench, "replay_streams", capture)
+    monkeypatch.setattr(sys, "argv", ["v22", "--backend", "mock", "--batch", "batch1_public_windows",
+                                      "--public-streams-dir", str(streams)])
+    runner.v22.main()
+    assert len(list(streams.parent.glob("public_cost_*"))) == 1
+
+
+def test_merge_shards_validates_before_replacing_and_keeps_inputs(runner, tmp_path, monkeypatch):
+    paths = [trace(tmp_path / name) for name in ("one", "two")]
+    for path in paths:
+        (path / "gold.json").write_text("{}")
+    monkeypatch.setattr(runner.v22, "discover_parametric_8", lambda: paths)
+    args = [str(SCRIPT), "--backend", "mock", "--variants", "B0", "--perception-mode", "cached",
+            "--speedup", "1000", "--out-dir", str(tmp_path), "--batch", "batch1_parametric8"]
+
+    def run(*flags):
+        monkeypatch.setattr(sys, "argv", [*args, *flags])
+        runner.main()
+
+    dest = tmp_path / "parametric8_cached.jsonl"
+    dest.write_text('{"preserve":true}\n')
+    for count, index in [(0, 0), (-1, 0), (2, -1), (2, 2)]:
+        with pytest.raises(SystemExit):
+            run("--merge-shards", "--shard-count", str(count), "--shard-index", str(index))
+        assert dest.read_text() == '{"preserve":true}\n'
+    dest.unlink()
+    for i in range(2):
+        run("--shard-count", "2", "--shard-index", str(i))
+    a, b = sorted(tmp_path.glob("*.shard*jsonl"))
+    first, second = a.read_text(), b.read_text()
+    merge = ["--merge-shards", "--shard-count", "2"]
+    dest.write_text(first)
+    for invalid in ("", first, second + json.dumps(dict(json.loads(first), total_tokens=-1))):
+        b.write_text(invalid)
+        with pytest.raises(SystemExit):
+            run(*merge)
+        assert dest.read_text() == a.read_text() == first and b.read_text() == invalid
+    b.write_text(second)
+    run(*merge)
+    assert dest.read_text() == first + second
+    assert a.read_text() == first and b.read_text() == second
+    b.write_text(json.dumps(dict(json.loads(second), total_tokens=-1)))
+    with pytest.raises(SystemExit):
+        run(*merge)
+    assert dest.read_text() == first + second

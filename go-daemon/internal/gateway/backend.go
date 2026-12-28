@@ -131,7 +131,8 @@ next:
 type sseFrame struct {
 	ID      string
 	Choices []struct {
-		Delta struct{ Content string }
+		Delta        struct{ Content string }
+		FinishReason string `json:"finish_reason"`
 	}
 	Usage struct {
 		Prompt     int `json:"prompt_tokens"`
@@ -146,7 +147,8 @@ type sseFrame struct {
 func (s *streamText) read(ctx context.Context, body io.Reader, usage *types.UsageRecord, now func() int64) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 4096), 1<<20)
-	visible := false
+	visible, done := false, false
+	finish := ""
 	for scanner.Scan() {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -157,6 +159,7 @@ func (s *streamText) read(ctx context.Context, body io.Reader, usage *types.Usag
 			continue
 		}
 		if data == "[DONE]" {
+			done = true
 			break
 		}
 		var frame sseFrame
@@ -173,7 +176,13 @@ func (s *streamText) read(ctx context.Context, body io.Reader, usage *types.Usag
 			usage.PromptTokens, usage.CompletionTokens = u.Prompt, u.Completion
 			usage.CachedTokens, usage.UsageSource = u.Details.Cached, "server_reported"
 		}
-		if len(frame.Choices) == 0 || frame.Choices[0].Delta.Content == "" {
+		if len(frame.Choices) == 0 {
+			continue
+		}
+		if reason := frame.Choices[0].FinishReason; reason != "" {
+			finish = reason
+		}
+		if frame.Choices[0].Delta.Content == "" {
 			continue
 		}
 		s.append(frame.Choices[0].Delta.Content)
@@ -187,7 +196,16 @@ func (s *streamText) read(ctx context.Context, body io.Reader, usage *types.Usag
 			}
 		}
 	}
-	return scanner.Err()
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+	if finish != "" && finish != "stop" {
+		return fmt.Errorf("incomplete upstream generation: %s", finish)
+	}
+	if !done && finish == "" {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
 }
 
 func (b *OpenAIBackend) Generate(ctx context.Context, req GenerationRequest, submittedMs int64,
@@ -279,6 +297,9 @@ func (b *OpenAIBackend) Generate(ctx context.Context, req GenerationRequest, sub
 	} else if err == nil && !text.thinking {
 		text.visible.WriteString(text.pending)
 	}
+	if err == nil && strings.TrimSpace(text.visible.String()) == "" {
+		err = fmt.Errorf("upstream generation returned no text")
+	}
 	combined := assistantPrefix + text.visible.String()
 	if requested != nil && ctx.Err() == nil {
 		usage.Status = "preempted"
@@ -291,5 +312,8 @@ func (b *OpenAIBackend) Generate(ctx context.Context, req GenerationRequest, sub
 	} else if assistantPrefix != "" {
 		usage.Status = "resumed_ok"
 	}
-	return GenerationResult{Text: strings.TrimSpace(combined), Usage: usage}, err
+	if err != nil {
+		return GenerationResult{Usage: usage, Incomplete: true}, err
+	}
+	return GenerationResult{Text: strings.TrimSpace(combined), Usage: usage}, nil
 }

@@ -97,6 +97,12 @@ class GenerationResult:
     bound_policy_rev: int | None = None
 
 
+class StreamGenerationError(RuntimeError):
+    def __init__(self, partial_usage: UsageRecord) -> None:
+        super().__init__("OpenAI SSE generation failed or ended without a complete reply")
+        self.partial_usage = partial_usage
+
+
 class PreemptedStreamInterrupt(Exception):
     """Raised internally when a background SSE stream yields its single slot to an arriving foreground Chat."""
 
@@ -274,7 +280,7 @@ class OpenAICompatibleBackend:
         abort_requested_ms = None
         chunks: list[str] = []
         server_request_id = ""
-        reported = {}
+        reported = None
         first_visible_ns = first_meaningful_ns = None
         started = now_ms_fn()
         start_ns = time.monotonic_ns()
@@ -305,6 +311,8 @@ class OpenAICompatibleBackend:
 
         def _stream_call() -> None:
             nonlocal first_visible_ns, first_meaningful_ns, server_request_id, reported
+            finished = False
+            finish_reason = None
             try:
                 if abort_event is None:
                     resp = urllib.request.urlopen(http_req, timeout=self.timeout_s)
@@ -317,20 +325,26 @@ class OpenAICompatibleBackend:
                     for raw_line in resp:
                         if abort_event is not None and abort_event.is_set():
                             break
-                        line = raw_line.decode("utf-8", errors="ignore").strip()
+                        line = raw_line.decode("utf-8").strip()
                         if not line.startswith("data:"):
                             continue
                         data = line[5:].strip()
                         if data == "[DONE]":
+                            finished = True
                             break
                         if not data:
                             continue
                         obj = json.loads(data)
+                        if obj.get("error") is not None:
+                            raise ValueError("Upstream generation failed")
                         server_request_id = str(obj.get("id") or server_request_id)
                         choices = obj.get("choices") or []
                         if choices:
+                            finish_reason = choices[0].get("finish_reason") or finish_reason
                             delta = choices[0].get("delta") or {}
                             content = delta.get("content") or ""
+                            if not isinstance(content, str):
+                                raise ValueError("Expected text delta")
                             if content:
                                 chunks.append(content)
                                 if first_visible_ns is None and content.strip():
@@ -339,7 +353,13 @@ class OpenAICompatibleBackend:
                                     first_meaningful_ns = time.monotonic_ns()
                         usage = obj.get("usage")
                         if isinstance(usage, dict) and int(usage.get("prompt_tokens") or 0) > 0:
-                            reported = usage
+                            details = usage.get("prompt_tokens_details") or {}
+                            reported = (int(usage["prompt_tokens"]), int(usage.get("completion_tokens") or 0),
+                                        int(details.get("cached_tokens") or 0))
+                    if finish_reason and finish_reason != "stop":
+                        raise ValueError("Incomplete generation")
+                    if not finished and not finish_reason:
+                        raise ValueError("Unexpected EOF in SSE stream")
                 finally:
                     resp.close()
             except _SOCKET_ERRORS:
@@ -350,8 +370,11 @@ class OpenAICompatibleBackend:
                     active_resp_holder.clear()
 
         watcher = asyncio.create_task(watch_abort(abort_event)) if abort_event is not None else None
+        stream_error = None
         try:
             await asyncio.to_thread(_stream_call)
+        except (*_SOCKET_ERRORS, AttributeError, KeyError, TypeError, OverflowError) as exc:
+            stream_error = exc
         except asyncio.CancelledError:
             if abort_event is not None:
                 abort_event.set()
@@ -372,12 +395,10 @@ class OpenAICompatibleBackend:
             return min(done, started + (ns - start_ns) // 1_000_000)
 
         raw = "".join(chunks)
-        combined = assistant_prefix + strip_think_blocks(raw, strip_edges=False)
+        visible = strip_think_blocks(raw, strip_edges=False)
+        combined = assistant_prefix + visible
         if reported:
-            prompt_tokens = int(reported["prompt_tokens"])
-            completion_tokens = int(reported.get("completion_tokens") or 0)
-            details = reported.get("prompt_tokens_details") or {}
-            cached_tokens = int(details.get("cached_tokens") or 0)
+            prompt_tokens, completion_tokens, cached_tokens = reported
         else:
             prompt_tokens = sum(self.tokenizer.count(m["content"]) for m in messages)
             completion_tokens = self.tokenizer.count(raw)
@@ -395,6 +416,9 @@ class OpenAICompatibleBackend:
         )
         if aborted:
             raise PreemptedStreamInterrupt(combined, usage)
+        if stream_error is not None or not visible.strip():
+            usage.status = "error"
+            raise StreamGenerationError(usage) from stream_error
         return GenerationResult(combined.strip(), usage)
 
 
@@ -639,6 +663,9 @@ class PriorityModelGateway:
                 ))
                 try:
                     res = await asyncio.shield(generation)
+                except StreamGenerationError as exc:
+                    usage = exc.partial_usage
+                    raise
                 except asyncio.CancelledError:
                     # Let the backend account for work up to socket close (or
                     # request boundary for non-abortable calls) before release.
@@ -646,7 +673,7 @@ class PriorityModelGateway:
                         abort_ev.set()
                     try:
                         usage = (await generation).usage
-                    except PreemptedStreamInterrupt as intr:
+                    except (PreemptedStreamInterrupt, StreamGenerationError) as intr:
                         usage = intr.partial_usage
                     usage.status = "cancelled"
                     raise

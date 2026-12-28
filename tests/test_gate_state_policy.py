@@ -466,3 +466,44 @@ def test_malformed_operation_does_not_mask_valid_sibling():
     [delta] = extract(batch, [malformed, op("upsert", "D")], initial(), stats)
     assert stats["parse_error"] == 1
     assert delta.changed_fields["location"] == ("A", "D")
+
+
+@pytest.mark.parametrize("duration,minutes", [("12小时", 720), ("21小时", 1260), ("130分钟", 130)])
+def test_policy_uses_entire_numeric_duration(duration, minutes):
+    from pa.policy import parse_policy_instruction
+
+    assert parse_policy_instruction("免打扰" + duration, 1, 5).expires_at_ms == 5 + minutes * 60000
+
+
+def test_location_after_day_period_and_spoken_time():
+    assert extract_location("改到明天下午三点图书馆") == "图书馆"
+
+
+@pytest.mark.parametrize("key,tag", [("incident:svc", "incident.alert"), ("urgent:svc", "urgent.task")])
+def test_alert_updates_preserve_policy_kind(key, tag):
+    reducer = MatterReducer()
+    for t, text in enumerate(["进程异常", "正在重启"], 1):
+        delta = reducer.apply(env(str(t), text, t, metadata={"matter_key": key}))
+        assert delta.kind_tag == tag
+
+
+@pytest.mark.parametrize("other,reason", [
+    ({"op": "upsert", "title": "排练", "source_event_ids": ["ev#099"]}, "unresolved_source"),
+    ({"op": "invalid", "source_event_ids": ["ev#002"]}, "parse_error"),
+])
+def test_semantic_noop_only_suppresses_its_own_fallback(other, reason):
+    from pa.scheduler import PersonalAgentRuntime
+
+    routed, reasons = [], {}
+    noop = {"op": "noop", "source_event_ids": ["ev#001"]}
+    runtime = SimpleNamespace(
+        execute=Fixed({"operations": [noop, other]}).execute,
+        reducer=MatterReducer(), policy_engine=PolicyEngine(),
+        store=SimpleNamespace(run_id="test"), metrics=SimpleNamespace(semantic_graph_calls=0),
+        _next_req_id=lambda _: "req", now_ms=lambda: 10, _route=routed.append,
+        _record=lambda eid, phase, value: reasons.update({eid: value}),
+    )
+    batch = [env("a", "不用了", 1), env("b", "排练改到明天下午三点", 2)]
+    asyncio.run(PersonalAgentRuntime._run_semantic_microbatch(runtime, batch))
+    assert reasons == {"a": "explicit_noop", "b": reason}
+    assert [delta.event_id for delta in routed] == ["b"]

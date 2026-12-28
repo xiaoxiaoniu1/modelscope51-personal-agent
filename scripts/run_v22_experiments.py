@@ -18,11 +18,12 @@ from collections import defaultdict
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pa import evaluator, streambench
 from pa.evaluator import evaluate_run_spacing_diagnostic
 from pa.model import GenerationRequest, OpenAICompatibleBackend
-from pa.replay import load_trace_bundle, run_replay, run_stress_test
+from pa.replay import ReplayVariant, load_trace_bundle, run_replay, run_stress_test
 from pa.schema import Modality
 from pa.wake_gate import DEFAULT_CALIBRATION_ARTIFACT
 
@@ -36,6 +37,8 @@ VARIANT_SPECS: dict[str, tuple[str, bool, bool]] = {
     "A-preroute": ("matter", True, False),
     "A-short": ("matter", True, True),
 }
+
+BASELINES = {name: ReplayVariant(*flags, False) for name, flags in VARIANT_SPECS.items()}
 
 PARAMETRIC_8 = ("p001", "p003", "p025", "p027", "p049", "p051", "p057", "p059")
 
@@ -224,13 +227,14 @@ async def execute_scored_trace_set(
                 rows.append(rec)
                 completed_keys.add((int(rec["seed"]), rec["trace_id"], rec["variant"]))
 
-    for seed_idx, seed in enumerate(seeds):
+    for seed in seeds:
         ordered_paths = paths.copy()
         random.Random(seed).shuffle(ordered_paths)
         for trace_idx, path in enumerate(ordered_paths):
             manifest_preview = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
             tid = manifest_preview["trace_id"]
-            v_order = rotated(variants, seed_idx + trace_idx)
+            # Keep the original 51/52/53 rotation even when running batch 2 alone.
+            v_order = rotated(variants, seed - 51 + trace_idx)
             if all((seed, tid, v) in completed_keys for v in v_order):
                 continue
             manifest, events, chats, _, pstats = load_trace_bundle(path)
@@ -257,17 +261,14 @@ async def execute_scored_trace_set(
             for v in v_order:
                 if (seed, tid, v) in completed_keys:
                     continue
-                mode, pre, short = VARIANT_SPECS[v]
                 wall_t0 = time.monotonic()
                 rep = await run_replay(
                     path,
-                    mode,
+                    BASELINES[v],
                     concurrency=1,
                     db_path=":memory:",
                     max_context_tokens=600,
                     conformal_alpha=0.03,
-                    enable_policy_prerouting=pre,
-                    enable_urgent_short_path=short,
                     preloaded_bundle=bundle,
                     git_commit=commit,
                     dataset_hash=dsha,
@@ -336,6 +337,8 @@ async def async_main(args: argparse.Namespace) -> None:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return
 
+    if "batch1_public_windows" in plan["selected_batches"] and not args.public_streams_dir:
+        raise ValueError("--public-streams-dir is required for batch1_public_windows")
     out = Path(args.out_dir).expanduser().resolve()
     out.mkdir(parents=True, exist_ok=True)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -395,17 +398,18 @@ async def async_main(args: argparse.Namespace) -> None:
         write_json(out / "summary_parametric8_oracle_asr_diag.json", summarize_scored_rows(rows, args.variants))
 
     if args.batch in ("all", "batch1_public_windows"):
-        if not args.public_streams_dir:
-            raise ValueError("--public-streams-dir is required for batch1_public_windows")
-        pub_out = out / f"public_cost_{int(time.time())}"
-        port = int(args.base_url.rstrip("/").split(":")[-1].split("/")[0]) if args.backend == "openai" else None
+        streams = Path(args.public_streams_dir).expanduser().resolve()
+        cost_root = streams.parent if out.is_relative_to(ROOT) else out
+        port = urlsplit(args.base_url).port if args.backend == "openai" else None
         await streambench.replay_streams(
-            Path(args.public_streams_dir), pub_out, methods=args.variants, local_port=port, model=args.model,
+            streams, cost_root / f"public_cost_{time.time_ns()}", methods=args.variants,
+            variants=BASELINES, local_port=port, model=args.model,
         )
 
     if args.batch in ("all", "batch2_s1_s12_seeds52_53"):
+        seeds = plan["selected_batches"]["batch2_s1_s12_seeds52_53"]["seeds"]
         rows = await execute_scored_trace_set(
-            discover_s1_s12(), args.variants, [51, 52, 53], out / "s1_s12_runs.jsonl",
+            discover_s1_s12(), args.variants, seeds, out / "s1_s12_runs.jsonl",
             backend_cfg=backend_cfg, commit=commit,
         )
         write_json(out / "summary_s1_s12.json", summarize_scored_rows(rows, args.variants))

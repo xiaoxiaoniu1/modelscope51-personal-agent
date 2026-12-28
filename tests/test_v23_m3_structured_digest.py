@@ -12,7 +12,7 @@ import pytest
 from pa.cli import build_parser
 from pa.evaluator import evaluate_run_semantic_diagnostics
 from pa.mock_backend import MockLowConcurrencyBackend
-from pa.model import PriorityModelGateway
+from pa.model import PriorityModelGateway, estimate_tokens
 from pa.replay import run_replay
 from pa.scheduler import PersonalAgentRuntime
 from pa.schema import ActionRoute, ChatTurn, MatterState, Modality, OutboxEntry, SignalEnvelope
@@ -147,7 +147,10 @@ def test_serial_feed_audio_priority_and_legacy_parity(store, enabled):
         usage, = store.list_usage()
         assert req.purpose == usage.purpose == "digest" and req.max_tokens == 128
         entry, = store.list_outbox()
-        assert entry["request_id"] == req.request_id and audio.observed_text in entry["content"]
+        assert entry["request_id"] == req.request_id
+        assert estimate_tokens(entry["content"]) <= req.max_tokens
+        # Only the priority ordering puts item 32 within the simulated output budget.
+        assert (audio.observed_text in entry["content"]) is enabled
         lines = req.user_prompt.splitlines()
         assert "private-" not in req.user_prompt and "media/" not in req.user_prompt
         if not enabled:

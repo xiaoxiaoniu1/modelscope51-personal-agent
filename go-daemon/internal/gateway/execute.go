@@ -224,7 +224,7 @@ func (g *PriorityModelGateway) runSlot(ctx context.Context, w *waiter, req *Gene
 		res.PreemptCount++
 		err = nil
 	} else {
-		res.Text, res.Usage = out.Text, out.Usage
+		res.Text, res.Usage, res.Incomplete = out.Text, out.Usage, out.Incomplete
 	}
 	u := &res.Usage
 	u.RunID, u.RequestID, u.Attempt = g.cfg.RunID, req.RequestID, attempt
