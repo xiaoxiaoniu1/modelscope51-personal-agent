@@ -257,9 +257,10 @@ def test_single_slot_stream_preemption_and_prefix_cache_resume() -> None:
     assert by_mode["prefix_resume"].cached_tokens_on_resume > 0
 
 
+@pytest.mark.skipif(not _has_live_ocr_and_asr(), reason="Requires local OCR + Whisper ASR binaries/weights")
 def test_unseen_domain_guided_json_matter_graph_and_policy_ast() -> None:
     s6_trace = REPO_ROOT / "benchmarks" / "traces" / "s6_unseen_domains_ci_and_flight"
-    bundle = load_trace_bundle(s6_trace, live_perception=_has_live_ocr_and_asr())
+    bundle = load_trace_bundle(s6_trace, live_perception=True)
     reports = [asyncio.run(run_replay(s6_trace, mode, speedup=20, preloaded_bundle=bundle,
                                       use_llm_policy_compiler=True)) for mode in ("direct", "matter")]
     for report in reports:
@@ -423,9 +424,10 @@ def test_physical_gold_isolation(monkeypatch):
     assert len(calls) == report.llm_calls_total + 1
 
 
+@pytest.mark.skipif(not _has_live_ocr_and_asr(), reason="Requires local OCR + Whisper ASR binaries/weights")
 def test_s12_dependent_vs_independent_chat():
     trace, = (REPO_ROOT / "benchmarks/blind_test").glob("s12_*")
-    report = asyncio.run(run_replay(trace, "matter", speedup=15, live_perception=_has_live_ocr_and_asr()))
+    report = asyncio.run(run_replay(trace, "matter", speedup=15, live_perception=True))
     turns = {c["query_kind"]: c for c in report.chat_replies}
     assert turns["independent"]["waited_dependency_ms"] == 0
     assert not turns["independent"]["inferred_dependent"]
