@@ -6,6 +6,15 @@
 
 ---
 
+## 2027-01-01　GitHub Actions 云端 Linux CI 绿标、交互式三模态可视化回放看板与魔搭创空间上线
+
+- **新增真实 GitHub Actions 云端 Linux CI（`.github/workflows/ci.yml`）**：在干净的 `ubuntu-latest` 环境中自动执行 Go 守护进程 `go vet` + `go test -race -count=1 ./...` + 二进制构建、安装 `tesseract-ocr` + 中文包实测跨平台 Linux PNG 截图 OCR 回退链路、运行 Python/Go 双栈测试套件、`10` 项独立反例门禁（`0` 触发）与脱敏微信公开题库校验；`tests/test_runtime.py` 对依赖本地 Whisper 权重文件的 `3` 条实测语音用例补齐跨平台跳过标记，确保本地 macOS（`464 passed`）与云端 Ubuntu Linux（`461 passed, 3 skipped`）双平台全绿。
+- **新增零 GPU 三模态单槽抢占可视化回放看板（`studio/` + `scripts/build_studio_data.py` + `uv run pa dashboard`）**：完全基于 `v1.0.1` 的 `Qwen/Qwen3.5-9B` 单卡 RTX 3090 真实落盘账本（`Mock = 0`、零外链 CDN、零隐私文本）生成静态看板，包含 ① 6 个代表性三模态场景（支持点开 11 张真实 PNG 截图、在线播放 5 段真实 WAV 中文语音、拖拽 `B0 vs 1.0 Go` 毫秒级单槽抢占甘特图并核验门控/预路由/作废草稿）、② 578 轮真机总榜与 5 分钟三档压测对照、③ Go + Python 双栈架构与五动作恢复统计；新增 `tests/test_studio_dashboard.py`（总用例 `462 -> 464`）。
+- **上线公开魔搭创空间并完成双平台互链**：将看板部署至 [ModelScope Studio `znwhyxb/PA-StreamBench-Studio`](https://modelscope.cn/studios/znwhyxb/PA-StreamBench-Studio)（`Static` 免费 CPU 运行中，20/20 静态与媒体文件已验证 HTTP 200），同步置顶到个人主页 [`znwhyxb`](https://modelscope.cn/profile/znwhyxb) 并与 GitHub `README.md` 双向互挂徽章，提前满足大赛结题“魔搭创空间应用展示”与“魔搭-GitHub 双平台互链”要求。
+- **实验范围与指标说明**：本次为工程 CI、可视化展示与平台托管升级，未重跑新的 3090 大模型推理实验；`v1.0.1` 冻结单提交 `578` 轮真实实验指标（总逻辑 Token 节省 `-77.17%`、`96` 条参数化全集 `-81.68%`、三档 5 分钟压测 `-81.48%`、最终/按时召回、QA 准确率、TTFT P50 与排空/饥饿指标）保持不变。
+
+---
+
 ## 2026-12-28　流式回复、事件归属与实验复跑修复
 
 - Python 和 Go 网关拒绝空回复、未正常结束的流和错误帧，保留失败尝试的用量。模拟后端按本次剩余预算截断文本，修正原先用量封顶而正文超长的问题。

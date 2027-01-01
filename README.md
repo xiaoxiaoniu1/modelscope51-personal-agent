@@ -3,11 +3,12 @@
 **Go + Python 双栈低并发事件驱动 Personal Agent 运行时、多模态流式评测基准与时点记忆边界（ModelScope AI 公开赛 2027 · 方向五课题 5.1）**
 
 [![CI](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/actions/workflows/ci.yml)
-[![Release: v1.0.1](https://img.shields.io/badge/release-v1.0.1-2ea44f.svg)](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/releases/tag/v1.0.1)
+[![ModelScope Studio: Interactive Demo](https://img.shields.io/badge/ModelScope%20Studio-PA--StreamBench--Studio-ff6a00.svg)](https://modelscope.cn/studios/znwhyxb/PA-StreamBench-Studio)
 [![ModelScope Dataset: PA-StreamBench](https://img.shields.io/badge/ModelScope%20Dataset-PA--StreamBench-624aff.svg)](https://modelscope.cn/datasets/znwhyxb/PA-StreamBench)
+[![Release: v1.0.1](https://img.shields.io/badge/release-v1.0.1-2ea44f.svg)](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/releases/tag/v1.0.1)
 [![Go 1.23+](https://img.shields.io/badge/Go-1.23%2B%20Control%2FData%20Plane-00ADD8.svg)](go-daemon/go.mod)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B%20AI%20Agent%20Plane-3776AB.svg)](pyproject.toml)
-[![Tests: 443 pytest + Go -race](https://img.shields.io/badge/tests-443%20pytest%20%2B%20Go%20--race-brightgreen.svg)](tests/)
+[![Tests: 464 pytest + Go -race](https://img.shields.io/badge/tests-464%20pytest%20%2B%20Go%20--race-brightgreen.svg)](tests/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#9-参考项目论文与许可证)
 [![Changelog: 历次修改与指标变化](https://img.shields.io/badge/CHANGELOG-%E5%8E%86%E6%AC%A1%E4%BF%AE%E6%94%B9%E4%B8%8E%E6%8C%87%E6%A0%87%E5%8F%98%E5%8C%96-orange.svg)](CHANGELOG.md)
 
@@ -27,7 +28,7 @@
 
 | 核心方向 | `1.0` (`v1.0.1`) 真实状态 | Go 后端控制面 / 数据面 (`go-daemon/`) | Python AI 感知 / Agent 编排面 (`src/pa/`) | 尚未完成 / 下一阶段边界 |
 |---|---|---|---|---|
-| **1. Personal Agent Runtime**<br>（双栈事件驱动运行时） | **已实现 · 单提交 `578` 轮单卡 3090 Go 引擎全量实测 + 双栈 `-race` 验证**<br>（`443` 项 `pytest` + `5` 个 Go 包 `-race` 全绿） | 单槽抢占网关（[gateway.go](go-daemon/internal/gateway/gateway.go)、[execute.go](go-daemon/internal/gateway/execute.go)）、SSE 中断与前缀续生（[backend.go](go-daemon/internal/gateway/backend.go)）、进槽前新鲜度与五动作恢复（[recovery.go](go-daemon/internal/gateway/recovery.go)）、SQLite WAL 单事务 Outbox 与 CAS 投递（[store.go](go-daemon/internal/store/store.go)、[commit_verify.go](go-daemon/internal/store/commit_verify.go)）、Unix Socket/TCP 服务（[main.go](go-daemon/cmd/pa-daemon/main.go)） | 三模态粗细粒度感知（[perception.py](src/pa/perception.py)）、CRC 风险校准门控（[wake_gate.py](src/pa/wake_gate.py)）、策略预路由与规则编译（[policy.py](src/pa/policy.py)）、Guided-JSON 提取与版本归约（[semantic.py](src/pa/semantic.py)、[reducer.py](src/pa/reducer.py)）、紧急短提醒与高优排序结构化汇总（[scheduler.py](src/pa/scheduler.py)）、跨栈桥接（[go_bridge.py](src/pa/go_bridge.py)） | 单卡 Go 引擎 `578` 轮（`265` 独立场景/窗口、`6,238` 独立信号）总省 **`77.17%`**：**`96` 条三模态参数化全集省 `81.68%`、三档 5 分钟压测省 `81.48%`（过载档省 `83.94%`）、真实微信私聊 `60` 窗省 `79.75%`、真实 9 群 `74` 窗（`116` 真图+`3` 真语音，`47` 窗 `>=3` 人未裁剪原始间隔）省 `68.62%`**；但含零冗余五急事反例的 `S1–S12` 混合集为 `57.78%~69.11%`；外接麦克风与端侧对比待开题后补齐 |
+| **1. Personal Agent Runtime**<br>（双栈事件驱动运行时） | **已实现 · 单提交 `578` 轮单卡 3090 Go 引擎全量实测 + 双栈 `-race` 验证**<br>（`464` 项 `pytest` + `5` 个 Go 包 `-race` 全绿 · 云端 Linux CI 实测通过） | 单槽抢占网关（[gateway.go](go-daemon/internal/gateway/gateway.go)、[execute.go](go-daemon/internal/gateway/execute.go)）、SSE 中断与前缀续生（[backend.go](go-daemon/internal/gateway/backend.go)）、进槽前新鲜度与五动作恢复（[recovery.go](go-daemon/internal/gateway/recovery.go)）、SQLite WAL 单事务 Outbox 与 CAS 投递（[store.go](go-daemon/internal/store/store.go)、[commit_verify.go](go-daemon/internal/store/commit_verify.go)）、Unix Socket/TCP 服务（[main.go](go-daemon/cmd/pa-daemon/main.go)） | 三模态粗细粒度感知（[perception.py](src/pa/perception.py)）、CRC 风险校准门控（[wake_gate.py](src/pa/wake_gate.py)）、策略预路由与规则编译（[policy.py](src/pa/policy.py)）、Guided-JSON 提取与版本归约（[semantic.py](src/pa/semantic.py)、[reducer.py](src/pa/reducer.py)）、紧急短提醒与高优排序结构化汇总（[scheduler.py](src/pa/scheduler.py)）、跨栈桥接（[go_bridge.py](src/pa/go_bridge.py)） | 单卡 Go 引擎 `578` 轮（`265` 独立场景/窗口、`6,238` 独立信号）总省 **`77.17%`**：**`96` 条三模态参数化全集省 `81.68%`、三档 5 分钟压测省 `81.48%`（过载档省 `83.94%`）、真实微信私聊 `60` 窗省 `79.75%`、真实 9 群 `74` 窗（`116` 真图+`3` 真语音，`47` 窗 `>=3` 人未裁剪原始间隔）省 `68.62%`**；但含零冗余五急事反例的 `S1–S12` 混合集为 `57.78%~69.11%`；外接麦克风与端侧对比待开题后补齐 |
 | **2. PA-StreamBench (v0.1)**<br>（多模态高频流式基准） | **初版已发布 · 已同步开源至 [魔搭社区数据集](https://modelscope.cn/datasets/znwhyxb/PA-StreamBench)** | 通过 `pa-daemon` 原生支持高密度并发压测与 `run_id` 账本物理隔离 | 三源公开数据适配器（[streambench.py](src/pa/streambench.py)）+ 零真值泄漏独立评分器（[evaluator.py](src/pa/evaluator.py)）+ 冻结挑战集（[challenge_v1/](benchmarks/streambench/challenge_v1/)）+ 数据卡（[pa-streambench-datacard.md](docs/benchmarks/pa-streambench-datacard.md)）+ 离线采集台（[tools/diary.html](tools/diary.html)） | 第三方原始语料按许可证保留在仓库外私有目录；**2026-12-26 至 2027-01-09** 执行 14 天个人多模态采集试点 |
 | **3. Personal Agent Memory**<br>（时点与作用域记忆边界） | **查询感知只读时点接口已实测 · 跨天记忆规划中** | SQLite 时间点索引查询 `QueryMemoryAsOf`（[memory.go](go-daemon/internal/store/memory.go)） | 查询感知关联事项排序与预算裁剪 `ReadOnlyMemoryView`（[memory.py](src/pa/memory.py)）+ 记忆架构文档（[personal-agent-memory-design.md](docs/architecture/personal-agent-memory-design.md)） | 本版不引入外部向量库或独立 GPU 记忆服务；跨天偏好归纳、冲突遗忘与 OpenViking 后端对接列为开题后工作 |
 
@@ -35,7 +36,9 @@
 
 ---
 
-## 2. 60–90 秒可复现三模态回放与双栈体验（Quick Demo）
+## 2. 60–90 秒可复现三模态回放与可视化看板体验（Quick Demo）
+
+> **在线零安装体验**：已上线 [**魔搭创空间交互式可视化回放台 (`PA-StreamBench-Studio`)**](https://modelscope.cn/studios/znwhyxb/PA-StreamBench-Studio)（`Static` 免费 CPU 托管，100% 源自 `Qwen/Qwen3.5-9B` 单卡 RTX 3090 真实落盘账本，`Mock = 0`），浏览器直接点开即可在线查看 6 个三模态场景的真实截图、收听中文语音、拖拽单槽毫秒抢占甘特图（`B0` vs `1.0 Go`）并浏览 578 轮全量榜单与 5 分钟三档压测。
 
 演示还原单槽冲突典型场景：用户设定**“只提醒我面试变化，其他消息晚点汇总”** → 群聊与日历截图（`.png`）先后把面试改到 `14:30` → 语音备忘（`.wav`）再次更新为 `15:30` → 用户中途插话追问时间 → 运行时撤销过期的 `14:30` 草稿，**仅送达最新有效版本 `rev=3`（`0` 次误打扰，首字延迟 `98 ms`）**，并在结束时输出完整晚点汇总与 `B0 vs A` 对账单：
 
@@ -44,10 +47,13 @@
 uv venv && uv pip install -e ".[dev]"
 (cd go-daemon && go build -o bin/pa-daemon ./cmd/pa-daemon)
 
-# 2. 零 GPU 即刻回放 Qwen/Qwen3.5-9B (vLLM 0.26.0, C=1) 真实落盘账本
+# 2. 本地零 GPU 一键启动交互式可视化回放看板（< 20 MB 内存，打开 http://127.0.0.1:7860）
+uv run pa dashboard --open
+
+# 3. 命令行零 GPU 即刻回放 Qwen/Qwen3.5-9B (vLLM 0.26.0, C=1) 真实落盘账本
 uv run python scripts/demo_v22_replay.py --mode recorded --pace-seconds 0
 
-# 3. 使用 Go 后端引擎 (--runtime-engine go) 运行单场景回放或与直推基线对比（自动拉起 Unix Socket pa-daemon）
+# 4. 使用 Go 后端引擎 (--runtime-engine go) 运行单场景回放或与直推基线对比（自动拉起 Unix Socket pa-daemon）
 uv run pa replay --trace benchmarks/traces/s4_coding_focus_hot_policy --policy matter --runtime-engine go
 uv run pa compare --trace benchmarks/traces/s1_lab_meeting_storm --runtime-engine go
 ```

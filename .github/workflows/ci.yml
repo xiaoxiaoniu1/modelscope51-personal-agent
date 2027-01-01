@@ -1,4 +1,4 @@
-name: CI (Go -race + Python 443 Tests + Counterexamples)
+name: CI (Go -race + Python Tests + Counterexamples)
 
 on:
   push:
