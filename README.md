@@ -2,6 +2,7 @@
 
 **Go + Python 双栈低并发事件驱动 Personal Agent 运行时、多模态流式评测基准与时点记忆边界（ModelScope AI 公开赛 2027 · 方向五课题 5.1）**
 
+[![CI](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/actions/workflows/ci.yml)
 [![Release: v1.0.1](https://img.shields.io/badge/release-v1.0.1-2ea44f.svg)](https://github.com/xiaoxiaoniu1/modelscope51-personal-agent/releases/tag/v1.0.1)
 [![ModelScope Dataset: PA-StreamBench](https://img.shields.io/badge/ModelScope%20Dataset-PA--StreamBench-624aff.svg)](https://modelscope.cn/datasets/znwhyxb/PA-StreamBench)
 [![Go 1.23+](https://img.shields.io/badge/Go-1.23%2B%20Control%2FData%20Plane-00ADD8.svg)](go-daemon/go.mod)

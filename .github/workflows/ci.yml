@@ -1,0 +1,75 @@
+name: CI (Go -race + Python 443 Tests + Counterexamples)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-daemon:
+    name: Go Daemon (vet + test -race + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go-daemon
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go-daemon/go.mod
+          cache-dependency-path: go-daemon/go.sum
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run Go race detector tests
+        run: go test -race -count=1 ./...
+
+      - name: Build pa-daemon binary
+        run: go build -o bin/pa-daemon ./cmd/pa-daemon
+
+  python-and-dualstack:
+    name: Python + Go Dual-Stack Tests & Counterexample Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go-daemon/go.mod
+          cache-dependency-path: go-daemon/go.sum
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Build Go pa-daemon for cross-stack tests
+        working-directory: go-daemon
+        run: go build -o bin/pa-daemon ./cmd/pa-daemon
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run full pytest suite (including Unix Socket/TCP Go bridge)
+        run: pytest -q
+
+      - name: Run 10-counterexample verification gate
+        run: |
+          python scripts/verify_counterexamples.py
+          python scripts/check_pa_51.py .
+          python scripts/build_wechat_burst_v1.py --verify
