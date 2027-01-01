@@ -53,6 +53,11 @@ def build_parser():
     cal.add_argument("--calibration-root", default="benchmarks/calibration")
     cal.add_argument("--eval-root", default="benchmarks/blind_test")
     cal.add_argument("--traces-root", "--dev-root", default="benchmarks/traces")
+    dash = sub.add_parser("dashboard", help="Serve the local interactive visual replay dashboard (zero GPU)")
+    dash.add_argument("--host", default="127.0.0.1")
+    dash.add_argument("--port", type=int, default=7860)
+    dash.add_argument("--studio-dir", default="studio")
+    dash.add_argument("--open", action="store_true", help="Open the dashboard URL in the default browser")
     for name in ("benchmark-preempt", "go-daemon", "replay", "compare", "suite", "stress"):
         p = sub.add_parser(name)
         p.add_argument("--backend", default="mock", choices=["mock", "openai"])
@@ -132,6 +137,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "calibrate":
         _calibrate(args)
+        return 0
+    if args.cmd == "dashboard":
+        import functools
+        import http.server
+        import webbrowser
+
+        studio_dir = Path(args.studio_dir).resolve()
+        if not (studio_dir / "index.html").is_file():
+            raise FileNotFoundError(f"Studio dashboard not found at {studio_dir / 'index.html'}")
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(studio_dir))
+        server = http.server.ThreadingHTTPServer((args.host, args.port), handler)
+        url = f"http://{args.host}:{args.port}/"
+        print(f"PA-51 Interactive Studio serving {studio_dir} at {url} (Ctrl+C to stop)")
+        if args.open:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
         return 0
     if args.cmd == "go-daemon":
         from pa.go_bridge import daemon_command

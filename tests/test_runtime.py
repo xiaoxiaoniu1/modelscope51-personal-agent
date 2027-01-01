@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
+import shutil
+import sys
 from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,6 +15,7 @@ import pytest
 
 from pa import evaluator
 from pa.model import GenerationRequest, GenerationResult, MockLowConcurrencyBackend, estimate_tokens
+from pa.perception import DEFAULT_WHISPER_MODEL
 from pa.policy import PolicyEngine
 from pa.reducer import MatterReducer, is_low_value_ack, select_effective_time
 from pa.replay import (
@@ -26,6 +30,19 @@ from pa.wake_gate import ConformalWakeGate, WakeAction
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GOLDEN_TRACE = REPO_ROOT / "benchmarks" / "traces" / "golden_meeting_storm"
+
+
+def _has_live_ocr_and_asr() -> bool:
+    has_ocr = (
+        sys.platform == "darwin"
+        or importlib.util.find_spec("rapidocr_onnxruntime") is not None
+        or shutil.which("tesseract") is not None
+    )
+    has_asr = (
+        ((shutil.which("whisper-cli") or shutil.which("whisper-cpp")) is not None and DEFAULT_WHISPER_MODEL.exists())
+        or importlib.util.find_spec("faster_whisper") is not None
+    )
+    return has_ocr and has_asr
 
 
 def test_ack_filter_and_spoken_chinese_time_extraction() -> None:
@@ -171,6 +188,7 @@ def test_end_to_end_golden_trace_achieves_80pct_token_saving_and_nonblocking_cha
     assert rep_a.chat_ttft_p50_ms < rep_b0.chat_ttft_p50_ms * 0.4
 
 
+@pytest.mark.skipif(not _has_live_ocr_and_asr(), reason="Requires local OCR + Whisper ASR binaries/weights")
 def test_live_ocr_and_whisper_multimodal_pipeline() -> None:
     s3_trace = REPO_ROOT / "benchmarks" / "traces" / "s3_internship_interview_dedup"
     s1_trace = REPO_ROOT / "benchmarks" / "traces" / "s1_lab_meeting_storm"
@@ -241,7 +259,7 @@ def test_single_slot_stream_preemption_and_prefix_cache_resume() -> None:
 
 def test_unseen_domain_guided_json_matter_graph_and_policy_ast() -> None:
     s6_trace = REPO_ROOT / "benchmarks" / "traces" / "s6_unseen_domains_ci_and_flight"
-    bundle = load_trace_bundle(s6_trace, live_perception=True)
+    bundle = load_trace_bundle(s6_trace, live_perception=_has_live_ocr_and_asr())
     reports = [asyncio.run(run_replay(s6_trace, mode, speedup=20, preloaded_bundle=bundle,
                                       use_llm_policy_compiler=True)) for mode in ("direct", "matter")]
     for report in reports:
@@ -407,7 +425,7 @@ def test_physical_gold_isolation(monkeypatch):
 
 def test_s12_dependent_vs_independent_chat():
     trace, = (REPO_ROOT / "benchmarks/blind_test").glob("s12_*")
-    report = asyncio.run(run_replay(trace, "matter", speedup=15))
+    report = asyncio.run(run_replay(trace, "matter", speedup=15, live_perception=_has_live_ocr_and_asr()))
     turns = {c["query_kind"]: c for c in report.chat_replies}
     assert turns["independent"]["waited_dependency_ms"] == 0
     assert not turns["independent"]["inferred_dependent"]

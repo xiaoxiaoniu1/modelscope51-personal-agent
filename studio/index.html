@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PA-51 · 低并发单槽 Go+Python 双栈 Personal Agent 可视化回放台</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-row">
+          <h1>PA-51 · 低并发单槽事件驱动 Personal Agent 可视化回放台</h1>
+          <span class="pill pill-go">1.0 (v1.0.1) Go + Python 双栈</span>
+          <span class="pill pill-emerald">Qwen3.5-9B 真实落盘 · Mock = 0</span>
+        </div>
+        <div class="brand-sub">
+          ModelScope AI 公开赛 2027（方向五 · 课题 5.1）｜ 真实三模态截图/语音回放 · Go 单槽毫秒抢占甘特图 · 578 轮 RTX 3090 实测总榜
+        </div>
+      </div>
+      <div class="top-links">
+        <a href="https://github.com/xiaoxiaoniu1/modelscope51-personal-agent" target="_blank" rel="noopener">GitHub 开源仓库</a>
+        <a href="https://modelscope.cn/datasets/znwhyxb/PA-StreamBench" target="_blank" rel="noopener">魔搭数据集 PA-StreamBench</a>
+        <a href="https://modelscope.cn/profile/znwhyxb" target="_blank" rel="noopener">作者魔搭主页</a>
+      </div>
+    </div>
+    <nav class="nav-tabs" aria-label="主视图切换">
+      <button class="tab-btn active" data-tab="replay">🎬 三模态单槽抢占交互回放台（6 个真机场景）</button>
+      <button class="tab-btn" data-tab="benchmarks">📊 578 轮单卡 Qwen3.5-9B 真机总榜与 5 分钟压测</button>
+      <button class="tab-btn" data-tab="architecture">🏗️ Go + Python 双栈流水线与五动作恢复原理</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: Interactive Multimodal Replay -->
+    <section id="tab-replay" class="tab-panel active">
+      <div id="scenario-strip" class="scenario-strip"></div>
+
+      <div id="highlight-banner" class="highlight-banner">
+        <div id="highlight-text" class="highlight-text">正在加载真实 Qwen3.5-9B 落盘账本...</div>
+        <div id="highlight-hw" class="highlight-hw mono"></div>
+      </div>
+
+      <div class="transport-bar">
+        <button id="btn-play" class="btn btn-primary">▶ 播放回放</button>
+        <button id="btn-step" class="btn">⏭ 下一步</button>
+        <button id="btn-preempt" class="btn btn-amber">⚡ 跳至抢占点</button>
+        <button id="btn-reset" class="btn">⏮ 重置到 0ms</button>
+        <div class="speed-group" role="group" aria-label="回放倍率">
+          <button class="speed-btn active" data-speed="1">1×</button>
+          <button class="speed-btn" data-speed="2">2×</button>
+          <button class="speed-btn" data-speed="4">4×</button>
+        </div>
+        <div class="scrubber-wrap">
+          <input id="scrubber" type="range" min="0" max="10000" value="10000" step="20">
+          <div id="clock-readout" class="clock-readout mono">t = 0 ms</div>
+        </div>
+      </div>
+
+      <div id="kpi-grid" class="kpi-grid"></div>
+
+      <div class="workbench">
+        <!-- Column 1: Multimodal Input Stream -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2>1. 三模态真实输入流（文字 · 截图 · 语音 · 插话）</h2>
+            <span id="stream-count" class="pill pill-slate mono">0 / 0</span>
+          </div>
+          <div id="stream-list" class="panel-body"></div>
+        </div>
+
+        <!-- Column 2: Single-Slot Preemption Gantt + Decision Trace -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2>2. 单槽抢占甘特图（B0 vs 1.0 Go）与门控轨迹</h2>
+            <span id="gantt-badge" class="pill pill-go">点击色块看真实调用</span>
+          </div>
+          <div class="gantt-wrap">
+            <div class="gantt-legend">
+              <span><i class="legend-dot" style="background:#2563eb"></i>前台用户插话 (Foreground)</span>
+              <span><i class="legend-dot" style="background:#0284c7"></i>1.0 后台语义/提醒 (Go)</span>
+              <span><i class="legend-dot" style="background:#d97706"></i>被 SSE 毫秒抢占截断</span>
+              <span><i class="legend-dot" style="background:#64748b"></i>B0 逐条直推阻塞队列</span>
+            </div>
+            <div class="gantt-track-label">
+              <span>B0 逐条直推基线（FCFS 排队拥堵）</span>
+              <span id="gantt-b0-summary" class="mono"></span>
+            </div>
+            <div id="gantt-b0" class="gantt-track"></div>
+
+            <div class="gantt-track-label">
+              <span>1.0 Go 守护进程单槽抢占网关（C=1）</span>
+              <span id="gantt-a-summary" class="mono"></span>
+            </div>
+            <div id="gantt-a" class="gantt-track"></div>
+
+            <div id="gantt-inspector" class="gantt-inspector">
+              点击上方甘特图任意请求色块，查看真实 <span class="mono">Qwen/Qwen3.5-9B</span> 毫秒级入队、首字、中断与 Token 明细。
+            </div>
+          </div>
+          <div id="decision-list" class="panel-body" style="max-height: 470px;"></div>
+        </div>
+
+        <!-- Column 3: Chat Replies & Outbox Notifications -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2>3. 前台回答与 Outbox 主动提醒对照</h2>
+            <div class="view-toggle">
+              <button id="toggle-a" class="active">1.0 Go 投递</button>
+              <button id="toggle-b0">B0 直推对比</button>
+            </div>
+          </div>
+          <div id="outbox-list" class="panel-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 578-Run Single-Card Qwen3.5-9B Benchmark Explorer -->
+    <section id="tab-benchmarks" class="tab-panel">
+      <div id="bench-hero" class="hero-stats"></div>
+
+      <div class="bench-section">
+        <h2>全量 8 组单卡 RTX 3090（--max-num-seqs 1）逻辑 Token 降幅总览（红虚线 = 80% 目标）</h2>
+        <div id="bench-hw-note" class="bench-sub"></div>
+        <div id="bench-bars" class="bar-chart"></div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>评测批次（提交 95c8656 · Go 引擎）</th>
+                <th class="num">轮数 (信号)</th>
+                <th class="num">B0 逻辑 Token</th>
+                <th class="num">1.0 Go Token</th>
+                <th class="num">省 Token [95% CI]</th>
+                <th class="num">问答 TTFT P50</th>
+                <th>质量、召回与诚实边界备注</th>
+              </tr>
+            </thead>
+            <tbody id="bench-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bench-section">
+        <h2>三档 5 分钟持续开环压测拆解（1.0× 原速 300s · 41 次关键提醒机会）</h2>
+        <div class="bench-sub">按预设时间开放式注入事件（不等待上一请求完成），同时定时插入普通问答、关联问答与规则变更。</div>
+        <div id="stress-grid" class="stress-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Go + Python Dual-Stack Architecture -->
+    <section id="tab-architecture" class="tab-panel">
+      <div class="bench-section">
+        <h2>Go 后端控制/数据面 + Python 多模态感知/Agent 编排面双栈流水线</h2>
+        <div class="bench-sub">对齐 Simplex AI Linger（Go 停止让位/槽位保留）、PolyStrata（解码时间片）与 OpenViking（先归档后门控）分工，聚焦业务状态变化下的取舍。</div>
+        <div class="arch-flow">
+          <div class="arch-box">
+            <h3>① Python 三模态粗细感知</h3>
+            <p>Tier-1 SHA-256 像素秒去重 → Tier-2 Apple Vision 帧差 → Tier-3 2.2× ROI 重检；RMS VAD + <code>whisper.cpp</code> 短语音低置信有界重验；所有 ID/路径映射为不透明别名 <code>ev#k/ref#k</code>。</p>
+          </div>
+          <div class="arch-box">
+            <h3>② 独立集 CRC 门控 &amp; 策略预路由</h3>
+            <p>零模板重叠独立校准集 <code>C1–C6</code> 标定固定丢弃线 <code>τ_drop=0.735</code>；免打扰期无告警、无否定反转的普通消息经 10 条安全红线校验后直接跳过 Stage-B 入待汇总缓冲。</p>
+          </div>
+          <div class="arch-box">
+            <h3>③ 事项水位线 &amp; M1/M3 记忆汇总</h3>
+            <p>按事项独立维护 <code>event_time_ms</code> 防旧事件回滚新状态，支持多发言人合并、取消重开与同名消歧；<code>M1</code> 查询感知时点只读记忆 + <code>M3</code> 高优排序结构化汇总。</p>
+          </div>
+          <div class="arch-box go-plane">
+            <h3>④ Go 单槽抢占网关 [M2]</h3>
+            <p><code>go-daemon</code>（6,000+ 行 Go，5 包 <code>-race</code> 全绿）承载 LST 最小堆、优先级继承租约、Aging 防饥饿、<code>context.WithCancel</code> SSE 毫秒断连 + 进槽前 <strong>0-Token 新鲜度栅栏</strong>。</p>
+          </div>
+          <div class="arch-box go-plane">
+            <h3>⑤ Go WAL 单事务 &amp; CAS 投递</h3>
+            <p>8 张 SQLite WAL 表按 <code>run_id</code> 物理隔离；<code>CommitAndVerify</code> 单事务落盘并撤销过期草稿，投递前 CAS 核验最新 <code>(matter_rev, policy_rev)</code>，杜绝半截或过期误发。</p>
+          </div>
+        </div>
+
+        <h2 style="margin-top:16px;">业务状态有效性感知的五动作恢复统计（310 轮公开单卡 Go 实测）</h2>
+        <div id="recovery-grid" class="recovery-grid"></div>
+      </div>
+
+      <div class="bench-section">
+        <h2>本地零 GPU 一键复现与测试门禁（GitHub Actions Linux CI 实测通过）</h2>
+        <pre class="code-block"><code># 1. 克隆并安装双栈环境（无需 GPU，16GB 笔记本峰值内存 &lt; 100 MB）
+git clone https://github.com/xiaoxiaoniu1/modelscope51-personal-agent.git
+cd modelscope51-personal-agent
+uv venv &amp;&amp; uv pip install -e ".[dev]"
+(cd go-daemon &amp;&amp; go build -o bin/pa-daemon ./cmd/pa-daemon)
+
+# 2. 运行 Go 并发竞态检测 + 全量 443 项 Python 跨栈测试 + 10 项反例门禁
+(cd go-daemon &amp;&amp; go vet ./... &amp;&amp; go test -race -count=1 ./...)
+uv run pytest -q
+uv run python scripts/verify_counterexamples.py
+
+# 3. 本地一键打开本可视化网页看板（免 GPU 回放 578 轮真实 Qwen3.5-9B 账本）
+uv run pa dashboard --port 7860</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <div id="img-modal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong id="modal-caption" style="font-size:13px;"></strong>
+        <button id="modal-close" class="btn">关闭 ✕</button>
+      </div>
+      <img id="modal-img" alt="原始多模态截图">
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

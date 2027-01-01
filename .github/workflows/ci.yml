@@ -60,10 +60,19 @@ jobs:
         working-directory: go-daemon
         run: go build -o bin/pa-daemon ./cmd/pa-daemon
 
+      - name: Install cross-platform Linux OCR (Tesseract + Chinese pack)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-chi-sim
+
       - name: Install package and dev dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+
+      - name: Verify Linux Tesseract OCR fallback on real PNG
+        run: |
+          python -c "from pathlib import Path; from pa.perception import run_ocr_detailed; txt, eng, conf, _ = run_ocr_detailed(Path('benchmarks/demo_interview_focus/media/iv_1430.png')); print(eng, conf, txt); assert eng == 'tesseract' and '14:30' in txt"
 
       - name: Run full pytest suite (including Unix Socket/TCP Go bridge)
         run: pytest -q
